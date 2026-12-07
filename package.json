@@ -1,0 +1,12 @@
+{
+  "name": "techstar-account-portfolio",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Account Portfolio Review con accesso utente/password e storico delle modifiche",
+  "main": "server.js",
+  "engines": { "node": ">=22.5" },
+  "scripts": {
+    "start": "node --no-warnings=ExperimentalWarning server.js",
+    "user": "node --no-warnings=ExperimentalWarning scripts/user.js"
+  }
+}

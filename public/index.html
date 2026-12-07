@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Techstar Account Portfolio</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Libre+Caslon+Text:wght@400;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+
+<!-- Accesso -->
+<section class="login" id="loginView" hidden>
+  <form id="loginForm" autocomplete="on">
+    <h1>Account Portfolio</h1>
+    <p class="sub">Techstar · accedi con il tuo utente</p>
+    <label class="f"><span>Utente</span><input id="l_user" name="username" autocomplete="username" required autofocus></label>
+    <label class="f"><span>Password</span><input id="l_pass" name="password" type="password" autocomplete="current-password" required></label>
+    <p class="msg err" id="loginMsg" role="alert"></p>
+    <button class="btn pri" type="submit" style="width:100%">Accedi</button>
+  </form>
+</section>
+
+<!-- Applicazione -->
+<div id="appView" hidden>
+  <div class="ubar">
+    <span>Collegato come <b id="uName"></b> <span class="role" id="uRole"></span></span>
+    <button class="lnk" id="usersBtn" type="button" hidden>Utenti</button>
+    <button class="lnk" id="pwBtn" type="button">Cambia password</button>
+    <button class="lnk" id="logoutBtn" type="button">Esci</button>
+  </div>
+  <main class="band">
+    <div class="top">
+      <div>
+        <h1>Account Portfolio Review</h1>
+        <p class="sub">Techstar · Value Realization × Expansion Potential · fonte: Excel di Luca Chiabrera, 2 dicembre 2026</p>
+      </div>
+      <div class="topacts"><button class="btn pri" id="addBtn" type="button">+ Nuovo account</button></div>
+    </div>
+    <p class="msg" id="msg" role="status"></p>
+    <section class="hero" aria-label="Riepilogo">
+      <div class="mx" id="mx"></div>
+      <div class="figs" id="figs"></div>
+    </section>
+    <div class="tools">
+      <input id="q" type="search" placeholder="Cerca cliente, sub contractor, owner, note…" aria-label="Cerca">
+      <select id="fQuad" aria-label="Filtra per quadrante"></select>
+      <select id="fOwner" aria-label="Filtra per Future Owner"></select>
+      <select id="fStato" aria-label="Filtra per stato"></select>
+      <select id="fTarget" aria-label="Filtra per quadrante target"></select>
+      <button class="chipf" id="clr" type="button" hidden>Azzera filtri</button>
+    </div>
+    <table class="stack">
+      <thead><tr><th>#</th><th>Cliente</th><th>Quadrante</th><th>Azione</th><th>Quadrante target</th><th>Owner attuale</th><th>Future owner (3 mesi)</th><th>Stato</th></tr></thead>
+      <tbody id="tb"></tbody>
+    </table>
+    <p class="note">Tocca una riga per rinominare, cambiare quadrante attuale e target, owner o stato. Ogni modifica viene salvata sul server con autore e data, nello storico dell'account. Gli account "Chiuso" restano in elenco ma escono dai conteggi.</p>
+    <div style="margin-top:14px;display:flex;gap:10px;flex-wrap:wrap"><button class="btn" id="csv" type="button">Copia come CSV (per Excel)</button><span class="sm" id="csvMsg" style="align-self:center"></span></div>
+  </main>
+</div>
+
+<div class="scrim" id="scrim"></div>
+
+<!-- Modifica account -->
+<aside class="dr" id="dr" aria-label="Modifica account" aria-hidden="true">
+  <form id="fm" autocomplete="off">
+    <h2 id="drT">Account</h2>
+    <label class="f"><span>Nome cliente</span><input id="e_name" required maxlength="80"></label>
+    <label class="f"><span>Sub contractor</span><input id="e_sub" maxlength="60" placeholder="es. KPMG, oppure -"></label>
+    <div class="f"><span>Quadrante attuale (Value × Expansion)</span><div class="pick" id="pick"></div></div>
+    <div class="f"><span>Quadrante target</span><div class="pick" id="pickT"></div></div>
+    <div class="row2">
+      <label class="f"><span>Previous owner</span><select id="e_prev"></select></label>
+      <label class="f"><span>Current owner</span><select id="e_curr"></select></label>
+    </div>
+    <div class="row2">
+      <label class="f"><span>Future owner (3 mesi)</span><select id="e_future"></select></label>
+      <label class="f"><span>Stato</span><select id="e_stato"></select></label>
+    </div>
+    <label class="f"><span>Nuovo owner (se non è in elenco)</span><input id="e_newOwner" maxlength="40" placeholder="es. Giulia R. — diventa il Future owner"></label>
+    <label class="f"><span>Note</span><textarea id="e_note" maxlength="1000"></textarea></label>
+    <p class="msg" id="fmMsg"></p>
+    <div class="acts">
+      <button class="btn pri" type="submit" id="save">Salva</button>
+      <button class="btn" type="button" data-close>Annulla</button>
+    </div>
+    <div class="hist" id="hist" hidden><h3>Storico modifiche</h3><ul id="histL"></ul></div>
+  </form>
+</aside>
+
+<!-- Cambio password -->
+<aside class="dr" id="pwDr" aria-label="Cambia password" aria-hidden="true">
+  <form id="pwForm">
+    <h2>Cambia password</h2>
+    <label class="f"><span>Password attuale</span><input id="pw_cur" type="password" autocomplete="current-password" required></label>
+    <label class="f"><span>Nuova password (almeno 8 caratteri)</span><input id="pw_new" type="password" autocomplete="new-password" minlength="8" required></label>
+    <label class="f"><span>Ripeti la nuova password</span><input id="pw_new2" type="password" autocomplete="new-password" minlength="8" required></label>
+    <p class="msg" id="pwMsg"></p>
+    <div class="acts"><button class="btn pri" type="submit">Salva password</button><button class="btn" type="button" data-close>Chiudi</button></div>
+  </form>
+</aside>
+
+<!-- Utenti (admin) -->
+<aside class="dr" id="usDr" aria-label="Gestione utenti" aria-hidden="true">
+  <h2>Utenti</h2>
+  <p class="sm">Admin: gestisce utenti e account. Editor: modifica gli account. Viewer: sola lettura.</p>
+  <ul class="ulist" id="uList"></ul>
+  <h3>Nuovo utente</h3>
+  <form id="uForm" autocomplete="off">
+    <div class="row2">
+      <label class="f"><span>Utente (per l'accesso)</span><input id="u_user" required maxlength="40" pattern="[\w.@\-]{2,40}"></label>
+      <label class="f"><span>Nome visualizzato</span><input id="u_name" maxlength="60" placeholder="es. Leo P."></label>
+    </div>
+    <div class="row2">
+      <label class="f"><span>Password iniziale</span><input id="u_pass" type="text" minlength="8" required></label>
+      <label class="f"><span>Ruolo</span><select id="u_role"><option value="editor">Editor</option><option value="viewer">Viewer</option><option value="admin">Admin</option></select></label>
+    </div>
+    <p class="msg" id="uMsg"></p>
+    <div class="acts"><button class="btn pri" type="submit">Crea utente</button><button class="btn" type="button" data-close>Chiudi</button></div>
+  </form>
+</aside>
+
+<script src="/app.js"></script>
+</body>
+</html>
