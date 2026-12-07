@@ -25,9 +25,6 @@
 <!-- Applicazione -->
 <div id="appView" hidden>
   <div class="ubar">
-    <span>Collegato come <b id="uName"></b> <span class="role" id="uRole"></span></span>
-    <button class="lnk" id="usersBtn" type="button" hidden>Utenti</button>
-    <button class="lnk" id="pwBtn" type="button">Cambia password</button>
     <button class="lnk" id="logoutBtn" type="button">Esci</button>
   </div>
   <main class="band">
@@ -55,7 +52,7 @@
       <thead><tr><th>#</th><th>Cliente</th><th>Quadrante</th><th>Azione</th><th>Quadrante target</th><th>Owner attuale</th><th>Future owner (3 mesi)</th><th>Stato</th></tr></thead>
       <tbody id="tb"></tbody>
     </table>
-    <p class="note">Tocca una riga per rinominare, cambiare quadrante attuale e target, owner o stato. Ogni modifica viene salvata sul server con autore e data, nello storico dell'account. Gli account "Chiuso" restano in elenco ma escono dai conteggi.</p>
+    <p class="note">Tocca una riga per rinominare, cambiare quadrante attuale e target, owner o stato. Ogni modifica viene salvata subito e la vedono tutti. Gli account "Chiuso" restano in elenco ma escono dai conteggi.</p>
     <div style="margin-top:14px;display:flex;gap:10px;flex-wrap:wrap"><button class="btn" id="csv" type="button">Copia come CSV (per Excel)</button><span class="sm" id="csvMsg" style="align-self:center"></span></div>
   </main>
 </div>
@@ -85,39 +82,7 @@
       <button class="btn pri" type="submit" id="save">Salva</button>
       <button class="btn" type="button" data-close>Annulla</button>
     </div>
-    <div class="hist" id="hist" hidden><h3>Storico modifiche</h3><ul id="histL"></ul></div>
-  </form>
-</aside>
-
-<!-- Cambio password -->
-<aside class="dr" id="pwDr" aria-label="Cambia password" aria-hidden="true">
-  <form id="pwForm">
-    <h2>Cambia password</h2>
-    <label class="f"><span>Password attuale</span><input id="pw_cur" type="password" autocomplete="current-password" required></label>
-    <label class="f"><span>Nuova password (almeno 8 caratteri)</span><input id="pw_new" type="password" autocomplete="new-password" minlength="8" required></label>
-    <label class="f"><span>Ripeti la nuova password</span><input id="pw_new2" type="password" autocomplete="new-password" minlength="8" required></label>
-    <p class="msg" id="pwMsg"></p>
-    <div class="acts"><button class="btn pri" type="submit">Salva password</button><button class="btn" type="button" data-close>Chiudi</button></div>
-  </form>
-</aside>
-
-<!-- Utenti (admin) -->
-<aside class="dr" id="usDr" aria-label="Gestione utenti" aria-hidden="true">
-  <h2>Utenti</h2>
-  <p class="sm">Admin: gestisce utenti e account. Editor: modifica gli account. Viewer: sola lettura.</p>
-  <ul class="ulist" id="uList"></ul>
-  <h3>Nuovo utente</h3>
-  <form id="uForm" autocomplete="off">
-    <div class="row2">
-      <label class="f"><span>Utente (per l'accesso)</span><input id="u_user" required maxlength="40" pattern="[\w.@\-]{2,40}"></label>
-      <label class="f"><span>Nome visualizzato</span><input id="u_name" maxlength="60" placeholder="es. Leo P."></label>
-    </div>
-    <div class="row2">
-      <label class="f"><span>Password iniziale</span><input id="u_pass" type="text" minlength="8" required></label>
-      <label class="f"><span>Ruolo</span><select id="u_role"><option value="editor">Editor</option><option value="viewer">Viewer</option><option value="admin">Admin</option></select></label>
-    </div>
-    <p class="msg" id="uMsg"></p>
-    <div class="acts"><button class="btn pri" type="submit">Crea utente</button><button class="btn" type="button" data-close>Chiudi</button></div>
+    <p class="sm" id="lastMod"></p>
   </form>
 </aside>
 

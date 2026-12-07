@@ -1,68 +1,48 @@
 # Techstar · Account Portfolio Review
 
-Il sito che prima era l'artifact "Techstar Account Portfolio" (matrice Value Realization × Expansion Potential), con in più:
+La pagina dell'artifact "Techstar Account Portfolio" (matrice Value Realization × Expansion Potential),
+pubblicata su **Vercel** con:
 
-- **accesso con utente e password**: le password sono salvate cifrate (scrypt), le sessioni durano 7 giorni, dopo 10 tentativi sbagliati l'accesso si blocca per 15 minuti;
-- **database interno** (SQLite, file `data/portfolio.db`) con account e **storico di ogni modifica** (chi, quando, cosa è cambiato);
-- **ruoli**: `admin` (gestisce utenti e account), `editor` (modifica gli account), `viewer` (sola lettura);
-- avviso se due persone modificano lo stesso account insieme, invece di sovrascrivere;
-- la pagina si aggiorna da sola ogni 15 secondi con le modifiche degli altri.
+- **accesso protetto** da un utente e una password condivisi;
+- **dati salvati su Upstash Redis**: ogni account conserva sempre il suo stato più recente, visibile a tutti;
+- avviso se due persone modificano lo stesso account nello stesso momento, invece di sovrascrivere;
+- aggiornamento automatico della pagina ogni 15 secondi.
 
-Al primo avvio il database viene creato con i 13 account e lo storico copiati dall'artifact (`data/seed.json`).
+Al primo avvio vengono caricati i 13 account copiati dall'artifact (`lib/seed.json`).
 
-## Requisiti
+## Messa online (una volta sola)
 
-Node.js **22.5 o successivo**. Nessuna dipendenza da installare: niente `npm install`.
+1. **Vercel → Add New → Project**, importa questo repository da GitHub. Framework preset: *Other*. Nessun build command.
+2. **Storage**: nel progetto apri *Storage* (o *Marketplace*) e aggiungi **Upstash Redis** (c'è il piano gratuito), collegandolo al progetto.
+   Vercel aggiunge da solo le variabili `KV_REST_API_URL` e `KV_REST_API_TOKEN`.
+3. **Settings → Environment Variables**, aggiungi:
+   - `APP_USER` = l'utente di accesso
+   - `APP_PASSWORD` = la password di accesso
+4. **Deployments → Redeploy**, così il sito legge le nuove variabili.
 
-## Avvio
+Da quel momento ogni push su `main` ripubblica il sito.
 
-```bash
-ADMIN_USER=leo ADMIN_PASSWORD='una-password-lunga' npm start
-# poi apri http://localhost:3000
-```
+Utente e password **non** sono scritti nel codice perché il repository è pubblico: stanno solo nelle variabili di Vercel.
+Per cambiare la password basta modificare `APP_PASSWORD` e rifare il deploy: chi era collegato dovrà rientrare.
+L'accesso resta valido 30 giorni su ogni dispositivo, finché non si preme **Esci**.
 
-`ADMIN_USER` e `ADMIN_PASSWORD` servono solo al primo avvio, per creare il primo amministratore.
-Se non imposti `ADMIN_PASSWORD`, il server ne genera una e la stampa nel terminale.
+## Prova in locale
 
-Gli altri utenti si creano dal sito (link **Utenti**, solo per gli admin) oppure dal terminale:
-
-```bash
-npm run user -- mattia 'password-iniziale' editor "Mattia V."
-```
-
-Lo stesso comando, su un utente esistente, reimposta la password.
-
-## Variabili d'ambiente
-
-| Variabile | Default | Uso |
-|---|---|---|
-| `PORT` | `3000` | porta HTTP |
-| `DATA_DIR` | `./data` | cartella del database |
-| `ADMIN_USER` / `ADMIN_PASSWORD` / `ADMIN_NAME` | `admin` / generata / `Amministratore` | primo amministratore |
-| `COOKIE_SECURE` | vuoto | metti `1` quando il sito è servito in HTTPS |
-
-## Pubblicazione online
-
-Serve un server che esegua Node (GitHub Pages non va bene: ospita solo pagine statiche, senza login né database).
-Con Docker:
+Serve Node.js 20 o successivo, senza dipendenze da installare.
 
 ```bash
-docker build -t portfolio .
-docker run -d -p 3000:3000 -v portfolio-data:/data \
-  -e ADMIN_USER=leo -e ADMIN_PASSWORD='una-password-lunga' -e COOKIE_SECURE=1 portfolio
+APP_USER=prova APP_PASSWORD=prova npm run dev     # http://localhost:3000
 ```
 
-Va bene anche un servizio come Render, Railway o Fly.io, purché abbia un **disco persistente** montato su `DATA_DIR`:
-senza disco persistente il database si azzera a ogni riavvio.
-Pubblicalo sempre dietro HTTPS: altrimenti le password passano in chiaro.
-
-**Backup**: basta copiare `data/portfolio.db` (a server fermo, oppure con `sqlite3 portfolio.db ".backup copia.db"`).
+Senza le variabili di Redis i dati restano in memoria e si perdono alla chiusura.
+Per lavorare sui dati veri, copia in locale `KV_REST_API_URL` e `KV_REST_API_TOKEN` da Vercel.
 
 ## Struttura
 
 ```
-server.js          server HTTP, API, login, database
-public/            pagina (index.html, style.css, app.js)
-scripts/user.js    crea o aggiorna utenti da terminale
-data/seed.json     dati iniziali importati dall'artifact
+public/            la pagina (index.html, style.css, app.js)
+api/               funzioni Vercel: login, logout, me, accounts
+lib/               accesso (cookie firmato), archivio Redis, dati iniziali
+dev-server.js      server per la prova in locale
+vercel.json        configurazione Vercel
 ```
