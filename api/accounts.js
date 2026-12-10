@@ -17,7 +17,10 @@ function clean(b) {
     stato: STATI.includes(b.stato) ? b.stato : "Attivo",
     target: QUADS.includes(b.target) ? b.target : "",
     note: str(b.note, 1000),
+    forecast: b.forecast === null || b.forecast === undefined || b.forecast === "" ? null : Math.round(Number(b.forecast) * 10) / 10,
   };
+  if (d.forecast !== null && !(Number.isFinite(d.forecast) && d.forecast >= 0 && d.forecast < 1e9))
+    throw Object.assign(new Error("Il forecast deve essere un numero in k€ non negativo."), { status: 400 });
   if (!d.name) throw Object.assign(new Error("Il nome del cliente è obbligatorio."), { status: 400 });
   return d;
 }

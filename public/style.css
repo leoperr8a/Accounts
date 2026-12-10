@@ -53,6 +53,7 @@ tr.closed td{color:var(--mut)}tr.closed .nm{text-decoration:line-through}
 .chip{display:inline-block;padding:3px 10px;border-radius:99px;font-size:13px;font-weight:600;white-space:nowrap}
 .tbd{background:var(--adpb);color:var(--adp);padding:2px 8px;border-radius:6px;font-weight:600}
 .st{font-size:14px;white-space:nowrap}
+.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .note{color:var(--mut);font-size:13px;margin-top:10px}
 .empty{padding:28px;text-align:center;color:var(--mut)}
 .msg{padding:10px 14px;border-radius:8px;background:var(--soft);margin:0 0 12px;font-size:14px}
@@ -93,6 +94,7 @@ h1{font-size:30px}.sub{font-size:13px}
 .stack .c-t .tgt::before{content:"target: "}
 .stack .c-cur,.stack .c-fut,.stack .c-st{font-size:13px}
 .stack .c-cur::before{content:"Owner ";color:var(--mut)}.stack .c-fut::before{content:"Future ";color:var(--mut)}.stack .c-st{color:var(--mut)}.stack .c-st::before{content:"· "}
+.stack .c-fc{order:6;font-size:13px}.stack .c-fc::before{content:"· 2027 ";color:var(--mut)}.stack .c-fc::after{content:" k€";color:var(--mut)}.stack .c-fc:has(.sm){display:none}
 .stack .c-q{order:1}.stack .c-t{order:2}.stack tbody tr[data-id]::after{content:"";flex-basis:100%;order:2;height:0}.stack .c-cur{order:3;margin-right:6px}.stack .c-fut{order:4}.stack .c-st{order:5}
 .row2{grid-template-columns:1fr}
 .dr{padding:18px}

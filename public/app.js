@@ -10,6 +10,7 @@ const quad=a=>(Q.find(q=>q.v===a.value&&q.e===a.exp)||{}).k||"";
 const act=k=>(Q.find(q=>q.k===k)||{}).a||"";
 const cls=k=>"q-"+k.replace(/\s/g,"");
 const tgt=a=>a.target||ND;
+const fmtK=v=>v==null||v===""?"":Number(v).toLocaleString("it-IT",{maximumFractionDigits:1});
 const fmtDate=t=>new Date(t).toLocaleString("it-IT",{dateStyle:"short",timeStyle:"short"});
 
 let A=[],editing=null,pickQ="",pickT="",fQ="",poll=null;
@@ -46,10 +47,10 @@ function render(){
   const L=live(),cnt=k=>L.filter(a=>quad(a)===k).length;
   const c=k=>{const q=Q.find(x=>x.k===k);return `<button type="button" class="cell ${cls(k)} ${fQ===k?"on":""}" data-q="${k}" aria-pressed="${fQ===k}"><span>${k}</span><b>${cnt(k)}</b><small>${q.a}</small></button>`};
   $("mx").innerHTML=`<div class="ax v">Expansion alta</div>${c("Adopt")}${c("Grow")}<div class="ax v">Expansion bassa</div>${c("At Risk")}${c("Retain")}<div></div><div class="ax">Value basso</div><div class="ax">Value alto</div>`;
-  const tbd=L.filter(a=>a.future==="TBD").length,saul=L.filter(a=>quad(a)==="At Risk"&&a.prev==="Saul M.").length,closed=A.length-L.length;
+  const tbd=L.filter(a=>a.future==="TBD").length,fcTot=A.reduce((s,a)=>s+(Number(a.forecast)||0),0),closed=A.length-L.length;
   $("figs").innerHTML=`<div class="fg"><b>${L.length}</b><span>account attivi${closed?` · ${closed} chiusi`:""}</span></div>
   <div class="fg"><button type="button" data-f="tbd"><b>${tbd}</b><span>senza Future Owner (TBD)</span></button></div>
-  <div class="fg"><b>${saul} di ${cnt("At Risk")}</b><span>At Risk ereditati da Saul M.</span></div>
+  <div class="fg"><b>${fmtK(fcTot)} k€</b><span>forecast ricavi 2027 (totale)</span></div>
   <div class="fg"><button type="button" data-f="tnd"><b>${L.filter(a=>!a.target).length}</b><span>con quadrante target da definire</span></button></div>`;
   const os=owners();
   $("fOwner").innerHTML=`<option value="">Tutti i future owner</option>`+os.map(o=>`<option ${st.owner===o?"selected":""}>${esc(o)}</option>`).join("");
@@ -64,8 +65,8 @@ function render(){
     <td class="sm c-n">${esc(a.n||"")}</td><td class="c-name"><span class="nm">${esc(a.name)}</span>${a.sub&&a.sub!=="-"&&a.sub!=="NA"?`<br><span class="sm">via ${esc(a.sub)}</span>`:""}</td>
     <td class="c-q">${k?`<span class="chip ${cls(k)}">${k}</span>`:""}</td><td class="sm c-act">${esc(act(k))}</td>
     <td class="c-t">${a.target&&Q.some(q=>q.k===a.target)?`<span class="chip ${cls(a.target)}">→ ${esc(a.target)}</span>`:`<span class="tgt">${ND}</span>`}</td>
-    <td class="c-cur">${esc(a.curr)}</td><td class="c-fut">${a.future==="TBD"?`<span class="tbd">TBD</span>`:esc(a.future)}</td><td class="st c-st">${esc(a.stato||"Attivo")}</td></tr>`}).join("")
-    :`<tr><td colspan="8" class="empty">${A.length?"Nessun account corrisponde ai filtri.":"Ancora nessun account."}</td></tr>`;
+    <td class="c-cur">${esc(a.curr)}</td><td class="c-fut">${a.future==="TBD"?`<span class="tbd">TBD</span>`:esc(a.future)}</td><td class="st c-st">${esc(a.stato||"Attivo")}</td><td class="num c-fc">${a.forecast!=null?fmtK(a.forecast):`<span class="sm">—</span>`}</td></tr>`}).join("")
+    :`<tr><td colspan="9" class="empty">${A.length?"Nessun account corrisponde ai filtri.":"Ancora nessun account."}</td></tr>`;
 }
 
 // ---------- pannelli ----------
@@ -79,7 +80,7 @@ function openDr(a){
   const x=a||{name:"",sub:"-",value:"High",exp:"High",prev:"TBD",curr:"TBD",future:"TBD",stato:"Attivo",note:""};
   openPanel("dr");editing=a||null;
   $("drT").textContent=a?"Modifica account":"Nuovo account";
-  $("e_name").value=x.name||"";$("e_sub").value=x.sub||"";$("e_note").value=x.note||"";$("e_newOwner").value="";
+  $("e_name").value=x.name||"";$("e_sub").value=x.sub||"";$("e_note").value=x.note||"";$("e_fc").value=x.forecast??"";$("e_newOwner").value="";
   const os=owners();opt($("e_prev"),os,x.prev);opt($("e_curr"),os,x.curr);opt($("e_future"),os,x.future);opt($("e_stato"),STATI,x.stato||"Attivo");
   pickQ=quad(x);drawPick();pickT=Q.some(q=>q.k===x.target)?x.target:"";drawPickT();$("fmMsg").textContent="";
   $("lastMod").textContent=a&&a.updatedAt?"Ultima modifica: "+fmtDate(a.updatedAt):"";
@@ -89,8 +90,9 @@ async function save(ev){
   ev.preventDefault();
   const name=$("e_name").value.trim();if(!name){$("fmMsg").textContent="Il nome del cliente è obbligatorio.";return}
   if(!pickQ){$("fmMsg").textContent="Scegli un quadrante.";return}
-  const q=Q.find(x=>x.k===pickQ),no=$("e_newOwner").value.trim();
-  const d={name,sub:$("e_sub").value.trim()||"-",value:q.v,exp:q.e,prev:$("e_prev").value,curr:$("e_curr").value,future:no||$("e_future").value,stato:$("e_stato").value,target:pickT,note:$("e_note").value.trim()};
+  const q=Q.find(x=>x.k===pickQ),no=$("e_newOwner").value.trim(),fcRaw=$("e_fc").value.trim();
+  if(fcRaw!==""&&!(Number(fcRaw)>=0)){$("fmMsg").textContent="Il forecast deve essere un numero in k€ (es. 120).";return}
+  const d={name,sub:$("e_sub").value.trim()||"-",value:q.v,exp:q.e,prev:$("e_prev").value,curr:$("e_curr").value,future:no||$("e_future").value,stato:$("e_stato").value,target:pickT,note:$("e_note").value.trim(),forecast:fcRaw===""?null:Number(fcRaw)};
   $("save").disabled=true;$("fmMsg").textContent="Salvataggio…";
   try{
     if(editing)await api(`/api/accounts?id=${encodeURIComponent(editing.id)}`,{method:"PUT",body:{...d,baseUpdatedAt:editing.updatedAt}});
@@ -101,9 +103,9 @@ async function save(ev){
 }
 
 function csv(){
-  const h=["#","Cliente","Sub contractor","Value Realization","Expansion Potential","Account","Azione","Previous Account Owner","Current Account Owner","Future Account Owner (3 months)","Stato","Quadrante target","Note"];
-  const c=v=>{v=String(v??"");return /[";\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
-  const body=[...A].sort((x,y)=>(x.n||999)-(y.n||999)).map(a=>[a.n,a.name,a.sub,a.value,a.exp,quad(a),act(quad(a)),a.prev,a.curr,a.future,a.stato,tgt(a),a.note].map(c).join(";"));
+  const h=["#","Cliente","Sub contractor","Value Realization","Expansion Potential","Account","Azione","Previous Account Owner","Current Account Owner","Future Account Owner (3 months)","Stato","Quadrante target","Forecast ricavi 2027 (k€)","Note"];
+  const c=v=>{v=typeof v==="number"?v.toLocaleString("it-IT",{useGrouping:false}):String(v??"");return /[";\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+  const body=[...A].sort((x,y)=>(x.n||999)-(y.n||999)).map(a=>[a.n,a.name,a.sub,a.value,a.exp,quad(a),act(quad(a)),a.prev,a.curr,a.future,a.stato,tgt(a),a.forecast,a.note].map(c).join(";"));
   return [h.join(";"),...body].join("\n");
 }
 
