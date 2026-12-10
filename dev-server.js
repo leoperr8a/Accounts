@@ -4,7 +4,7 @@
 const http = require("node:http");
 const fs = require("node:fs");
 const path = require("node:path");
-const routes = { "/api/login": require("./api/login"), "/api/logout": require("./api/logout"), "/api/me": require("./api/me"), "/api/accounts": require("./api/accounts") };
+const routes = { "/api/login": require("./api/login"), "/api/logout": require("./api/logout"), "/api/me": require("./api/me"), "/api/accounts": require("./api/accounts"), "/api/prospects": require("./api/prospects") };
 const PUB = path.join(__dirname, "public");
 const TYPES = { ".html": "text/html; charset=utf-8", ".css": "text/css", ".js": "text/javascript" };
 http.createServer((req, res) => {

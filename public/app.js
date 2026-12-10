@@ -4,6 +4,11 @@ const Q=[{k:"Grow",v:"High",e:"High",a:"Proactive expansion"},{k:"Retain",v:"Hig
 const STATI=["Attivo","In valutazione","In pausa","Chiuso"];
 const BASE_OWNERS=["Luca C.","Luca G.","Leo P.","Mattia V.","Saul M.","TBD"];
 const ND="Da definire";
+const FASI=["Qualificato","Primo incontro","Proposta inviata","Negoziazione","Vinto","Perso"];
+const APERTE=FASI.slice(0,4);
+const PROB={"Qualificato":10,"Primo incontro":25,"Proposta inviata":50,"Negoziazione":75,"Vinto":100,"Perso":0};
+const FONTI=["Evento","Referral","Inbound","Outbound","Sub contractor","Altro"];
+const SUB={clienti:"Techstar · Value Realization × Expansion Potential",prospect:"Techstar · pipeline dei lead qualificati, non ancora clienti"};
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const quad=a=>(Q.find(q=>q.v===a.value&&q.e===a.exp)||{}).k||"";
@@ -13,8 +18,15 @@ const tgt=a=>a.target||ND;
 const fmtK=v=>v==null||v===""?"":Number(v).toLocaleString("it-IT",{maximumFractionDigits:1});
 const fmtDate=t=>new Date(t).toLocaleString("it-IT",{dateStyle:"short",timeStyle:"short"});
 
-let A=[],editing=null,pickQ="",pickT="",fQ="",poll=null;
+let A=[],P=[],editing=null,pEditing=null,pickQ="",pickT="",pickF="",fQ="",poll=null,tab="clienti";
 const st={q:"",owner:"",stato:"",target:""};
+const pst={q:"",fase:"open",owner:"",fonte:"",due:false};
+const fcls=f=>"f-"+f.replace(/\s/g,"");
+const isOpen=p=>APERTE.includes(p.fase);
+const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`};
+const fmtDay=s=>{if(!s)return"";const[y,m,d]=s.split("-");return `${d}/${m}/${y.slice(2)}`};
+const probOf=p=>p.prob??PROB[p.fase]??0;
+const weighted=p=>(Number(p.valore)||0)*probOf(p)/100;
 
 // ---------- API ----------
 async function api(path,opts={}){
@@ -36,14 +48,21 @@ async function showApp(){
   clearInterval(poll);poll=setInterval(()=>{if(!document.hidden)load(true)},15000);
 }
 async function load(quiet){
-  try{const d=await api("/api/accounts");A=d.accounts;render()}
+  try{const [a,p]=await Promise.all([api("/api/accounts"),api("/api/prospects")]);A=a.accounts;P=p.prospects;render()}
   catch(e){if(!quiet&&e.status!==401)$("msg").textContent="Impossibile leggere i dati: "+e.message}
 }
 
 // ---------- rendering ----------
-function owners(){const s=new Set(BASE_OWNERS);for(const a of A)for(const f of["prev","curr","future"])if(a[f])s.add(String(a[f]));return[...s].sort((x,y)=>x==="TBD"?1:y==="TBD"?-1:x.localeCompare(y))}
+function owners(){const s=new Set(BASE_OWNERS);for(const a of A)for(const f of["prev","curr","future"])if(a[f])s.add(String(a[f]));for(const p of P)if(p.owner)s.add(String(p.owner));return[...s].sort((x,y)=>x==="TBD"?1:y==="TBD"?-1:x.localeCompare(y))}
 function live(){return A.filter(a=>a.stato!=="Chiuso")}
-function render(){
+function render(){renderTabs();renderClienti();renderProspect()}
+function renderTabs(){
+  for(const b of document.querySelectorAll(".tabs [data-tab]")){const on=b.dataset.tab===tab;b.setAttribute("aria-selected",on);b.tabIndex=on?0:-1}
+  $("vClienti").hidden=tab!=="clienti";$("vProspect").hidden=tab!=="prospect";
+  $("nClienti").textContent=`(${live().length})`;$("nProspect").textContent=`(${P.filter(isOpen).length})`;
+  $("sub").textContent=SUB[tab];$("addBtn").textContent=tab==="prospect"?"+ Nuovo prospect":"+ Nuovo account";
+}
+function renderClienti(){
   const L=live(),cnt=k=>L.filter(a=>quad(a)===k).length;
   const c=k=>{const q=Q.find(x=>x.k===k);return `<button type="button" class="cell ${cls(k)} ${fQ===k?"on":""}" data-q="${k}" aria-pressed="${fQ===k}"><span>${k}</span><b>${cnt(k)}</b><small>${q.a}</small></button>`};
   $("mx").innerHTML=`<div class="ax v">Expansion alta</div>${c("Adopt")}${c("Grow")}<div class="ax v">Expansion bassa</div>${c("At Risk")}${c("Retain")}<div></div><div class="ax">Value basso</div><div class="ax">Value alto</div>`;
@@ -71,7 +90,7 @@ function render(){
 
 // ---------- pannelli ----------
 function openPanel(id){closeAll(true);$(id).classList.add("open");$(id).setAttribute("aria-hidden","false");document.body.classList.add("open")}
-function closeAll(keepScrim){for(const d of document.querySelectorAll(".dr")){d.classList.remove("open");d.setAttribute("aria-hidden","true")}if(!keepScrim)document.body.classList.remove("open");editing=null}
+function closeAll(keepScrim){for(const d of document.querySelectorAll(".dr")){d.classList.remove("open");d.setAttribute("aria-hidden","true")}if(!keepScrim)document.body.classList.remove("open");editing=null;pEditing=null}
 
 function opt(sel,list,val){sel.innerHTML=list.map(o=>`<option ${o===val?"selected":""}>${esc(o)}</option>`).join("")}
 function drawPickT(){$("pickT").innerHTML=["Adopt","Grow","At Risk","Retain"].map(k=>`<button type="button" class="${cls(k)} ${pickT===k?"on":""}" data-k="${k}" aria-pressed="${pickT===k}">${k}</button>`).join("")+`<button type="button" class="nd ${pickT===""?"on":""}" data-k="" aria-pressed="${pickT===""}">${ND}</button>`}
@@ -130,12 +149,115 @@ $("pick").addEventListener("click",e=>{const b=e.target.closest("[data-k]");if(b
 const openRow=tr=>{const a=A.find(x=>x.id===tr.dataset.id);if(a)openDr(a)};
 $("tb").addEventListener("click",e=>{const tr=e.target.closest("tr[data-id]");if(tr)openRow(tr)});
 $("tb").addEventListener("keydown",e=>{const tr=e.target.closest("tr[data-id]");if(tr&&(e.key==="Enter"||e.key===" ")){e.preventDefault();openRow(tr)}});
-$("addBtn").addEventListener("click",()=>openDr(null));
+$("addBtn").addEventListener("click",()=>tab==="prospect"?openPr(null):openDr(null));
 $("fm").addEventListener("submit",save);
 document.addEventListener("click",e=>{if(e.target.closest("[data-close]"))closeAll()});
 $("scrim").addEventListener("click",()=>closeAll());
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&document.body.classList.contains("open"))closeAll()});
 $("csv").addEventListener("click",async()=>{try{await navigator.clipboard.writeText(csv());$("csvMsg").textContent="Copiato: incollalo in Excel (separatore ;)."}catch{$("csvMsg").textContent="Copia non consentita dal browser."}});
+
+// ---------- prospect ----------
+function renderProspect(){
+  const O=P.filter(isOpen),t0=today();
+  const tot=O.reduce((s,p)=>s+(Number(p.valore)||0),0),w=O.reduce((s,p)=>s+weighted(p),0);
+  const due=O.filter(p=>p.nextDate&&p.nextDate<t0).length,noNext=O.filter(p=>!p.nextDate).length;
+  const won=P.filter(p=>p.fase==="Vinto");
+  $("pFigs").innerHTML=`<div class="fg"><b>${fmtK(tot)} k€</b><span>pipeline 2027 · ${O.length} prospect aperti</span></div>
+  <div class="fg"><b>${fmtK(Math.round(w*10)/10)} k€</b><span>pipeline pesata (valore × probabilità)</span></div>
+  <div class="fg"><button type="button" data-f="due"><b class="${due?"due":""}">${due}</b><span>prossime azioni scadute${noNext?` · ${noNext} senza data`:""}</span></button></div>
+  <div class="fg"><b>${won.length}</b><span>vinti · ${fmtK(won.reduce((s,p)=>s+(Number(p.valore)||0),0))} k€</span></div>`;
+  $("pPhases").innerHTML=FASI.map(f=>{const L=P.filter(p=>p.fase===f),v=L.reduce((s,p)=>s+(Number(p.valore)||0),0);
+    return `<button type="button" class="${fcls(f)} ${pst.fase===f?"on":""}" data-fase="${f}" aria-pressed="${pst.fase===f}"><span>${f}</span><b>${L.length}</b><small>${fmtK(v)||0} k€</small></button>`}).join("");
+  const os=owners();
+  $("pFase").innerHTML=[["open","Aperti (pipeline)"],["","Tutte le fasi"],...FASI.map(f=>[f,f])].map(([v,l])=>`<option value="${v}" ${pst.fase===v?"selected":""}>${l}</option>`).join("");
+  $("pOwner").innerHTML=`<option value="">Tutti gli owner</option>`+os.map(o=>`<option ${pst.owner===o?"selected":""}>${esc(o)}</option>`).join("");
+  $("pFonte").innerHTML=`<option value="">Tutte le fonti</option>`+FONTI.map(f=>`<option ${pst.fonte===f?"selected":""}>${f}</option>`).join("");
+  const t=pst.q.toLowerCase();
+  const rows=P.filter(p=>(pst.fase==="open"?isOpen(p):!pst.fase||p.fase===pst.fase)&&(!pst.owner||p.owner===pst.owner)&&(!pst.fonte||p.fonte===pst.fonte)
+      &&(!pst.due||(isOpen(p)&&p.nextDate&&p.nextDate<t0))&&(!t||[p.name,p.contact,p.role,p.owner,p.nextAction,p.note,p.lostReason].join(" ").toLowerCase().includes(t)))
+    .sort((x,y)=>(isOpen(y)-isOpen(x))||(isOpen(x)?((x.nextDate||"9999")<(y.nextDate||"9999")?-1:(x.nextDate||"9999")>(y.nextDate||"9999")?1:0):(y.updatedAt||0)-(x.updatedAt||0))||String(x.name).localeCompare(y.name));
+  $("pClr").hidden=!(pst.fase!=="open"||pst.owner||pst.fonte||pst.due||pst.q);
+  $("ptb").innerHTML=rows.length?rows.map(p=>{const o=isOpen(p),late=o&&p.nextDate&&p.nextDate<t0,tod=o&&p.nextDate===t0;
+    return `<tr tabindex="0" data-id="${esc(p.id)}" class="${o?"":"done"}">
+    <td class="c-pn"><span class="nm">${esc(p.name)}</span>${p.contact?`<br><span class="sm">${esc(p.contact)}${p.role?` · ${esc(p.role)}`:""}</span>`:""}</td>
+    <td class="c-f"><span class="chip ${fcls(p.fase)}">${esc(p.fase)}</span></td>
+    <td class="c-own">${esc(p.owner)}</td><td class="sm c-src">${esc(p.fonte)}</td>
+    <td class="num c-val">${p.valore!=null?fmtK(p.valore):""}</td><td class="num sm c-prob">${p.valore!=null||p.prob!=null?probOf(p)+"%":""}</td>
+    <td class="num sm c-w">${p.valore!=null?fmtK(Math.round(weighted(p)*10)/10):""}</td>
+    <td class="c-nx">${p.fase==="Perso"?`<span class="sm">${esc(p.lostReason||"Perso")}</span>`:p.fase==="Vinto"?`<span class="sm">${p.convertedTo?"Convertito in cliente":"Vinto, da convertire"}</span>`:`${esc(p.nextAction)}${p.nextDate?` <span class="${late?"late":tod?"today":"sm"}">${late?"scaduta ":tod?"oggi ":"entro "}${fmtDay(p.nextDate)}</span>`:p.nextAction?"":`<span class="sm">—</span>`}`}</td>
+    <td class="sm c-close">${fmtDay(p.closeDate)}</td></tr>`}).join("")
+    :`<tr><td colspan="9" class="empty">${P.length?"Nessun prospect corrisponde ai filtri.":"Ancora nessun prospect: aggiungi il primo con \"+ Nuovo prospect\"."}</td></tr>`;
+}
+function drawPickF(){$("pPick").innerHTML=FASI.map(f=>`<button type="button" class="${fcls(f)} ${pickF===f?"on":""}" data-k="${f}" aria-pressed="${pickF===f}">${f}</button>`).join("");$("p_lostWrap").hidden=pickF!=="Perso"}
+function openPr(p){
+  const x=p||{name:"",fase:"Qualificato",owner:"TBD",fonte:"",prob:null};
+  openPanel("prDr");pEditing=p||null;
+  $("prT").textContent=p?"Modifica prospect":"Nuovo prospect";
+  for(const[k,f]of[["p_name","name"],["p_contact","contact"],["p_role","role"],["p_lost","lostReason"],["p_next","nextAction"],["p_nextDate","nextDate"],["p_close","closeDate"],["p_note","note"]])$(k).value=x[f]||"";
+  $("p_val").value=x.valore??"";$("p_prob").value=x.prob??PROB[x.fase]??"";$("p_newOwner").value="";
+  opt($("p_owner"),owners(),x.owner||"TBD");
+  $("p_fonte").innerHTML=`<option value="">—</option>`+FONTI.map(f=>`<option ${x.fonte===f?"selected":""}>${f}</option>`).join("");
+  pickF=x.fase||"Qualificato";drawPickF();$("pfmMsg").textContent="";
+  const acc=p&&p.convertedTo?A.find(a=>a.id===p.convertedTo):null;
+  $("pConv").hidden=!(p&&p.convertedTo);
+  $("pConv").innerHTML=p&&p.convertedTo?`Convertito in cliente${p.convertedAt?" il "+esc(fmtDate(p.convertedAt)):""}. ${acc?`<button type="button" class="lnkb" id="pGoAcc">Apri l'account ${esc(acc.name)}</button>`:""}`:"";
+  $("pConvert").hidden=!p||!!p.convertedTo||p.fase==="Perso";
+  $("pLastMod").textContent=p&&p.updatedAt?"Ultima modifica: "+fmtDate(p.updatedAt):"";
+  setTimeout(()=>$("p_name").focus(),60);
+}
+function readPr(){
+  const name=$("p_name").value.trim();if(!name)throw new Error("Il nome dell'azienda è obbligatorio.");
+  const v=$("p_val").value.trim(),pr=$("p_prob").value.trim();
+  if(v!==""&&!(Number(v)>=0))throw new Error("Il valore deve essere un numero in k€ (es. 60).");
+  if(pr!==""&&!(Number(pr)>=0&&Number(pr)<=100))throw new Error("La probabilità deve essere tra 0 e 100.");
+  return {name,contact:$("p_contact").value.trim(),role:$("p_role").value.trim(),fase:pickF,owner:$("p_newOwner").value.trim()||$("p_owner").value,fonte:$("p_fonte").value,
+    valore:v===""?null:Number(v),prob:pr===""?null:Number(pr),nextAction:$("p_next").value.trim(),nextDate:$("p_nextDate").value,closeDate:$("p_close").value,
+    lostReason:pickF==="Perso"?$("p_lost").value.trim():"",note:$("p_note").value.trim()};
+}
+// Salva il prospect; restituisce l'id, oppure null se qualcosa non va (il messaggio è già nel pannello).
+async function savePr(){
+  let d;try{d=readPr()}catch(e){$("pfmMsg").textContent=e.message;return null}
+  $("pSave").disabled=$("pConvert").disabled=true;$("pfmMsg").textContent="Salvataggio…";
+  try{
+    if(pEditing){await api(`/api/prospects?id=${encodeURIComponent(pEditing.id)}`,{method:"PUT",body:{...d,baseUpdatedAt:pEditing.updatedAt}});return pEditing.id}
+    return (await api("/api/prospects",{method:"POST",body:d})).id;
+  }catch(e){$("pfmMsg").textContent=e.message;if(e.status===409)load(true);return null}
+  finally{$("pSave").disabled=$("pConvert").disabled=false}
+}
+function pCsv(){
+  const h=["Azienda","Referente","Ruolo","Fase","Owner","Fonte","Valore stimato 2027 (k€)","Probabilità %","Pesato (k€)","Prossima azione","Entro il","Chiusura prevista","Motivo perso","Note"];
+  const c=v=>{v=typeof v==="number"?v.toLocaleString("it-IT",{useGrouping:false}):String(v??"");return /[";\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+  return [h.join(";"),...P.map(p=>[p.name,p.contact,p.role,p.fase,p.owner,p.fonte,p.valore,probOf(p),p.valore!=null?Math.round(weighted(p)*10)/10:"",p.nextAction,fmtDay(p.nextDate),fmtDay(p.closeDate),p.lostReason,p.note].map(c).join(";"))].join("\n");
+}
+
+function setTab(t,push){tab=t==="prospect"?"prospect":"clienti";closeAll();if(push&&location.hash!=="#"+tab)history.replaceState(null,"","#"+tab);renderTabs()}
+$("appView").querySelector(".tabs").addEventListener("click",e=>{const b=e.target.closest("[data-tab]");if(b)setTab(b.dataset.tab,true)});
+$("appView").querySelector(".tabs").addEventListener("keydown",e=>{if(e.key==="ArrowRight"||e.key==="ArrowLeft"){setTab(tab==="clienti"?"prospect":"clienti",true);document.querySelector(`[data-tab=${tab}]`).focus()}});
+window.addEventListener("hashchange",()=>setTab(location.hash.slice(1)));
+tab=location.hash==="#prospect"?"prospect":"clienti";
+
+$("pFigs").addEventListener("click",e=>{if(e.target.closest("[data-f=due]")){pst.due=!pst.due;if(pst.due)pst.fase="open";renderProspect()}});
+$("pPhases").addEventListener("click",e=>{const b=e.target.closest("[data-fase]");if(!b)return;pst.fase=pst.fase===b.dataset.fase?"open":b.dataset.fase;renderProspect()});
+$("pFase").addEventListener("change",e=>{pst.fase=e.target.value;renderProspect()});
+$("pOwner").addEventListener("change",e=>{pst.owner=e.target.value;renderProspect()});
+$("pFonte").addEventListener("change",e=>{pst.fonte=e.target.value;renderProspect()});
+$("pq").addEventListener("input",e=>{pst.q=e.target.value;renderProspect()});
+$("pClr").addEventListener("click",()=>{Object.assign(pst,{q:"",fase:"open",owner:"",fonte:"",due:false});$("pq").value="";renderProspect()});
+const openPRow=tr=>{const p=P.find(x=>x.id===tr.dataset.id);if(p)openPr(p)};
+$("ptb").addEventListener("click",e=>{const tr=e.target.closest("tr[data-id]");if(tr)openPRow(tr)});
+$("ptb").addEventListener("keydown",e=>{const tr=e.target.closest("tr[data-id]");if(tr&&(e.key==="Enter"||e.key===" ")){e.preventDefault();openPRow(tr)}});
+$("pPick").addEventListener("click",e=>{const b=e.target.closest("[data-k]");if(!b)return;pickF=b.dataset.k;$("p_prob").value=PROB[pickF];drawPickF()});
+$("pfm").addEventListener("submit",async e=>{e.preventDefault();if(await savePr()){closeAll();await load()}});
+$("pConvert").addEventListener("click",async()=>{
+  const name=$("p_name").value.trim()||"questo prospect";
+  if(!confirm(`Convertire "${name}" in cliente?\n\nViene creato un nuovo account nella vista Clienti (quadrante iniziale Adopt, da rivedere) e il prospect passa a Vinto.`))return;
+  const id=await savePr();if(!id)return;
+  try{const {accountId}=await api(`/api/prospects?id=${encodeURIComponent(id)}&action=convert`,{method:"POST",body:{}});
+    await load();setTab("clienti",true);const a=A.find(x=>x.id===accountId);if(a)openDr(a);$("fmMsg").textContent="Account creato dal prospect: controlla quadrante, owner e forecast, poi salva.";}
+  catch(e){$("pfmMsg").textContent=e.message}
+});
+$("pConv").addEventListener("click",e=>{if(e.target.id==="pGoAcc"){const a=A.find(x=>x.id===pEditing?.convertedTo);if(a){setTab("clienti",true);openDr(a)}}});
+$("pCsv").addEventListener("click",async()=>{try{await navigator.clipboard.writeText(pCsv());$("pCsvMsg").textContent="Copiato: incollalo in Excel (separatore ;)."}catch{$("pCsvMsg").textContent="Copia non consentita dal browser."}});
 
 // avvio: se la sessione è valida si entra direttamente
 fetch("/api/me",{credentials:"same-origin"}).then(r=>r.ok?r.json():null).then(d=>d?showApp():showLogin()).catch(showLogin);
