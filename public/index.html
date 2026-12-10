@@ -31,11 +31,16 @@
     <div class="top">
       <div>
         <h1>Account Portfolio Review</h1>
-        <p class="sub">Techstar · Value Realization × Expansion Potential</p>
+        <p class="sub" id="sub">Techstar · Value Realization × Expansion Potential</p>
       </div>
       <div class="topacts"><button class="btn pri" id="addBtn" type="button">+ Nuovo account</button></div>
     </div>
+    <nav class="tabs" role="tablist" aria-label="Viste">
+      <button type="button" role="tab" id="tabClienti" data-tab="clienti" aria-controls="vClienti">Clienti <span id="nClienti"></span></button>
+      <button type="button" role="tab" id="tabProspect" data-tab="prospect" aria-controls="vProspect">Prospect <span id="nProspect"></span></button>
+    </nav>
     <p class="msg" id="msg" role="status"></p>
+    <section id="vClienti" role="tabpanel" aria-labelledby="tabClienti">
     <section class="hero" aria-label="Riepilogo">
       <div class="mx" id="mx"></div>
       <div class="figs" id="figs"></div>
@@ -54,6 +59,25 @@
     </table>
     <p class="note">Tocca una riga per rinominare, cambiare quadrante attuale e target, owner o stato. Ogni modifica viene salvata subito e la vedono tutti. Gli account "Chiuso" restano in elenco ma escono dai conteggi.</p>
     <div style="margin-top:14px;display:flex;gap:10px;flex-wrap:wrap"><button class="btn" id="csv" type="button">Copia come CSV (per Excel)</button><span class="sm" id="csvMsg" style="align-self:center"></span></div>
+    </section>
+
+    <section id="vProspect" role="tabpanel" aria-labelledby="tabProspect" hidden>
+      <div class="figs figs4" id="pFigs"></div>
+      <div class="phases" id="pPhases" aria-label="Prospect per fase"></div>
+      <div class="tools">
+        <input id="pq" type="search" placeholder="Cerca azienda, referente, owner, prossima azione, note…" aria-label="Cerca prospect">
+        <select id="pFase" aria-label="Filtra per fase"></select>
+        <select id="pOwner" aria-label="Filtra per owner"></select>
+        <select id="pFonte" aria-label="Filtra per fonte"></select>
+        <button class="chipf" id="pClr" type="button" hidden>Azzera filtri</button>
+      </div>
+      <table class="stack pstack">
+        <thead><tr><th>Azienda</th><th>Fase</th><th>Owner</th><th>Fonte</th><th class="num">Valore 2027 (k€)</th><th class="num">Prob.</th><th class="num">Pesato (k€)</th><th>Prossima azione</th><th>Chiusura prevista</th></tr></thead>
+        <tbody id="ptb"></tbody>
+      </table>
+      <p class="note">Ordinati per data della prossima azione: in rosso quelle scadute. La pipeline conta solo i prospect aperti (non Vinti né Persi). Quando un prospect è vinto, aprilo e usa "Converti in cliente".</p>
+      <div style="margin-top:14px;display:flex;gap:10px;flex-wrap:wrap"><button class="btn" id="pCsv" type="button">Copia come CSV (per Excel)</button><span class="sm" id="pCsvMsg" style="align-self:center"></span></div>
+    </section>
   </main>
 </div>
 
@@ -82,10 +106,61 @@
     <div class="acts">
       <button class="btn pri" type="submit" id="save">Salva</button>
       <button class="btn" type="button" data-close>Annulla</button>
+      <button class="btn danger push" type="button" id="del" hidden>Elimina</button>
     </div>
     <p class="sm" id="lastMod"></p>
   </form>
 </aside>
+
+<!-- Modifica prospect -->
+<aside class="dr" id="prDr" aria-label="Modifica prospect" aria-hidden="true">
+  <form id="pfm" autocomplete="off">
+    <h2 id="prT">Prospect</h2>
+    <label class="f"><span>Azienda</span><input id="p_name" required maxlength="80"></label>
+    <div class="row2">
+      <label class="f"><span>Referente</span><input id="p_contact" maxlength="60" placeholder="es. Maria Rossi"></label>
+      <label class="f"><span>Ruolo</span><input id="p_role" maxlength="60" placeholder="es. HR Director"></label>
+    </div>
+    <div class="f"><span>Fase</span><div class="pick pick3" id="pPick"></div></div>
+    <label class="f" id="p_lostWrap"><span>Motivo (perso)</span><input id="p_lost" maxlength="300" placeholder="es. budget, scelto un concorrente…"></label>
+    <div class="row2">
+      <label class="f"><span>Owner</span><select id="p_owner"></select></label>
+      <label class="f"><span>Fonte</span><select id="p_fonte"></select></label>
+    </div>
+    <label class="f"><span>Nuovo owner (se non è in elenco)</span><input id="p_newOwner" maxlength="40" placeholder="es. Giulia R."></label>
+    <div class="row2">
+      <label class="f"><span>Valore stimato 2027 (k€)</span><input id="p_val" type="number" inputmode="decimal" min="0" step="0.1" placeholder="es. 60"></label>
+      <label class="f"><span>Probabilità (%)</span><input id="p_prob" type="number" inputmode="numeric" min="0" max="100" step="1"></label>
+    </div>
+    <div class="row2">
+      <label class="f"><span>Prossima azione</span><input id="p_next" maxlength="200" placeholder="es. inviare proposta"></label>
+      <label class="f"><span>Entro il</span><input id="p_nextDate" type="date"></label>
+    </div>
+    <label class="f"><span>Chiusura prevista</span><input id="p_close" type="date"></label>
+    <label class="f"><span>Note</span><textarea id="p_note" maxlength="1000"></textarea></label>
+    <p class="msg" id="pfmMsg"></p>
+    <p class="msg" id="pConv" hidden></p>
+    <div class="acts">
+      <button class="btn pri" type="submit" id="pSave">Salva</button>
+      <button class="btn" type="button" id="pConvert" hidden>Converti in cliente</button>
+      <button class="btn" type="button" data-close>Annulla</button>
+      <button class="btn danger push" type="button" id="pDel" hidden>Elimina</button>
+    </div>
+    <p class="sm" id="pLastMod"></p>
+  </form>
+</aside>
+
+<!-- Finestra di conferma (eliminazione, conversione) -->
+<dialog class="cfm" id="cfm" aria-labelledby="cfmT" aria-describedby="cfmX">
+  <form method="dialog">
+    <h2 id="cfmT"></h2>
+    <p id="cfmX"></p>
+    <div class="cfmActs">
+      <button class="btn" value="no" id="cfmNo" autofocus>Annulla</button>
+      <button class="btn" value="yes" id="cfmYes"></button>
+    </div>
+  </form>
+</dialog>
 
 <script src="/app.js"></script>
 </body>

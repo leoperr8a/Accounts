@@ -4,7 +4,8 @@ La pagina dell'artifact "Techstar Account Portfolio" (matrice Value Realization 
 pubblicata su **Vercel** con:
 
 - **accesso protetto** da un utente e una password condivisi;
-- **dati salvati su Upstash Redis**: ogni account conserva sempre il suo stato più recente, visibile a tutti;
+- due viste: **Clienti** (matrice, Forecast ricavi 2027) e **Prospect** (lead qualificati non ancora clienti: fasi, pipeline e pipeline pesata, prossime azioni, conversione in cliente);
+- **dati salvati su Upstash Redis**: ogni account e ogni prospect conserva sempre il suo stato più recente, visibile a tutti;
 - avviso se due persone modificano lo stesso account nello stesso momento, invece di sovrascrivere;
 - aggiornamento automatico della pagina ogni 15 secondi.
 
@@ -41,8 +42,8 @@ Per lavorare sui dati veri, copia in locale `KV_REST_API_URL` e `KV_REST_API_TOK
 
 ```
 public/            la pagina (index.html, style.css, app.js)
-api/               funzioni Vercel: login, logout, me, accounts
-lib/               accesso (cookie firmato), archivio Redis, dati iniziali
+api/               funzioni Vercel: login, logout, me, accounts, prospects
+lib/               accesso (cookie firmato), archivio Redis, controlli sui dati, dati iniziali
 dev-server.js      server per la prova in locale
 vercel.json        configurazione Vercel
 ```

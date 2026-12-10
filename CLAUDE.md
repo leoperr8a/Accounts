@@ -12,13 +12,14 @@
 Sito "Account Portfolio Review" di Techstar, pubblicato su Vercel.
 
 - `public/` — la pagina (index.html, style.css, app.js), senza framework.
-- `api/` — funzioni serverless Vercel (CommonJS): `login`, `logout`, `me`, `accounts`.
-- `lib/` — accesso con cookie firmato (`auth.js`), archivio su Upstash Redis (`store.js`), dati iniziali (`seed.json`).
+- `api/` — funzioni serverless Vercel (CommonJS): `login`, `logout`, `me`, `accounts`, `prospects` (anche `action=convert`: prospect → cliente).
+- `lib/` — accesso con cookie firmato (`auth.js`), archivio su Upstash Redis (`store.js`, hash `portfolio:accounts` e `portfolio:prospects`), controlli sui dati (`validate.js`), dati iniziali (`seed.json`).
 - `dev-server.js` — prova in locale: `APP_USER=prova APP_PASSWORD=prova npm run dev`. Senza variabili Redis i dati restano in memoria.
 - Nessuna dipendenza npm: usare solo moduli integrati in Node.
 
 ## Attenzione
 
 - Il repository è pubblico: mai scrivere nel codice password, token o chiavi. Utente e password stanno nelle variabili Vercel `APP_USER` e `APP_PASSWORD`, la connessione a Redis in `KV_REST_API_URL` / `KV_REST_API_TOKEN`.
-- Ogni campo nuovo degli account va validato anche in `api/accounts.js` (funzione `clean`), non solo nella pagina.
+- Ogni campo nuovo va validato anche in `lib/validate.js` (`cleanAccount` / `cleanProspect`), non solo nella pagina.
+- Pipeline (Prospect) e Forecast 2027 (Clienti) restano separati: non sommarli in un unico totale.
 - Interfaccia e messaggi sono in italiano.
