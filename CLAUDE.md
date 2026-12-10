@@ -1,0 +1,24 @@
+# Istruzioni per Claude
+
+## Regola di lavoro: solo branch e pull request
+
+- **Mai** fare commit o push direttamente su `main`.
+- Per ogni modifica: crea un branch dedicato (es. `claude/<argomento>`), fai lì i commit, apri una **pull request** verso `main`.
+- Il merge lo fa sempre una persona del team, dopo aver controllato l'anteprima che Vercel crea per la pull request. Non fare merge e non approvare pull request.
+- Ogni push su `main` va subito online in produzione su Vercel: per questo `main` si tocca solo tramite pull request approvate.
+
+## Il progetto
+
+Sito "Account Portfolio Review" di Techstar, pubblicato su Vercel.
+
+- `public/` — la pagina (index.html, style.css, app.js), senza framework.
+- `api/` — funzioni serverless Vercel (CommonJS): `login`, `logout`, `me`, `accounts`.
+- `lib/` — accesso con cookie firmato (`auth.js`), archivio su Upstash Redis (`store.js`), dati iniziali (`seed.json`).
+- `dev-server.js` — prova in locale: `APP_USER=prova APP_PASSWORD=prova npm run dev`. Senza variabili Redis i dati restano in memoria.
+- Nessuna dipendenza npm: usare solo moduli integrati in Node.
+
+## Attenzione
+
+- Il repository è pubblico: mai scrivere nel codice password, token o chiavi. Utente e password stanno nelle variabili Vercel `APP_USER` e `APP_PASSWORD`, la connessione a Redis in `KV_REST_API_URL` / `KV_REST_API_TOKEN`.
+- Ogni campo nuovo degli account va validato anche in `api/accounts.js` (funzione `clean`), non solo nella pagina.
+- Interfaccia e messaggi sono in italiano.
