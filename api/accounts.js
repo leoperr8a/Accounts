@@ -2,6 +2,7 @@
 // GET  /api/accounts          elenco
 // POST /api/accounts          nuovo account
 // PUT  /api/accounts?id=a01   aggiorna (con baseUpdatedAt per non sovrascrivere modifiche altrui)
+// DELETE /api/accounts?id=a01 elimina definitivamente
 const crypto = require("node:crypto");
 const { accounts } = require("../lib/store");
 const { cleanAccount } = require("../lib/validate");
@@ -21,11 +22,12 @@ module.exports = handler(async (req, res) => {
 
   if (req.method === "POST") return send(res, 201, { id: await createAccount(cleanAccount(await body(req))) });
 
-  if (req.method === "PUT") {
+  if (req.method === "PUT" || req.method === "DELETE") {
     const id = new URL(req.url, "http://x").searchParams.get("id") || "";
     if (!/^[\w-]{1,40}$/.test(id)) return send(res, 400, { error: "Id non valido." });
     const old = await accounts.get(id);
-    if (!old) return send(res, 404, { error: "Account non trovato." });
+    if (!old) return send(res, 404, { error: "Account non trovato: forse è già stato eliminato." });
+    if (req.method === "DELETE") { await accounts.remove(id); return send(res, 200, { ok: true }); }
     const b = await body(req);
     if (b.baseUpdatedAt && old.updatedAt && Number(b.baseUpdatedAt) !== old.updatedAt)
       return send(res, 409, { error: "Qualcun altro ha modificato questo account mentre lo stavi modificando. Ho ricaricato i dati: riapri l'account e riprova." });

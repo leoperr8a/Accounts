@@ -2,6 +2,7 @@
 // GET  /api/prospects                         elenco
 // POST /api/prospects                         nuovo prospect
 // PUT  /api/prospects?id=p…                   aggiorna (con baseUpdatedAt)
+// DELETE /api/prospects?id=p…                 elimina definitivamente
 // POST /api/prospects?id=p…&action=convert    crea il cliente corrispondente e segna il prospect come Vinto
 const crypto = require("node:crypto");
 const { prospects } = require("../lib/store");
@@ -25,7 +26,9 @@ module.exports = handler(async (req, res) => {
   }
 
   const old = id ? await prospects.get(id) : null;
-  if (id && !old) return send(res, 404, { error: "Prospect non trovato." });
+  if (id && !old) return send(res, 404, { error: "Prospect non trovato: forse è già stato eliminato." });
+
+  if (req.method === "DELETE" && old) { await prospects.remove(id); return send(res, 200, { ok: true }); }
 
   if (req.method === "PUT" && old) {
     const b = await body(req);

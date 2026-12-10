@@ -106,6 +106,7 @@
     <div class="acts">
       <button class="btn pri" type="submit" id="save">Salva</button>
       <button class="btn" type="button" data-close>Annulla</button>
+      <button class="btn danger push" type="button" id="del" hidden>Elimina</button>
     </div>
     <p class="sm" id="lastMod"></p>
   </form>
@@ -143,10 +144,23 @@
       <button class="btn pri" type="submit" id="pSave">Salva</button>
       <button class="btn" type="button" id="pConvert" hidden>Converti in cliente</button>
       <button class="btn" type="button" data-close>Annulla</button>
+      <button class="btn danger push" type="button" id="pDel" hidden>Elimina</button>
     </div>
     <p class="sm" id="pLastMod"></p>
   </form>
 </aside>
+
+<!-- Finestra di conferma (eliminazione, conversione) -->
+<dialog class="cfm" id="cfm" aria-labelledby="cfmT" aria-describedby="cfmX">
+  <form method="dialog">
+    <h2 id="cfmT"></h2>
+    <p id="cfmX"></p>
+    <div class="cfmActs">
+      <button class="btn" value="no" id="cfmNo" autofocus>Annulla</button>
+      <button class="btn" value="yes" id="cfmYes"></button>
+    </div>
+  </form>
+</dialog>
 
 <script src="/app.js"></script>
 </body>

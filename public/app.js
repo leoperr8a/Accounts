@@ -88,6 +88,18 @@ function renderClienti(){
     :`<tr><td colspan="9" class="empty">${A.length?"Nessun account corrisponde ai filtri.":"Ancora nessun account."}</td></tr>`;
 }
 
+// ---------- finestra di conferma ----------
+// Restituisce true solo se l'utente conferma. Il pulsante già selezionato è "Annulla":
+// premere Invio o Esc per distrazione non elimina niente.
+function confirmBox({title,html,ok,danger}){
+  return new Promise(res=>{
+    const d=$("cfm");$("cfmT").textContent=title;$("cfmX").innerHTML=html;
+    $("cfmYes").textContent=ok;$("cfmYes").className="btn "+(danger?"danger solid":"pri");
+    d.returnValue="";d.addEventListener("close",()=>res(d.returnValue==="yes"),{once:true});
+    d.showModal();$("cfmNo").focus();
+  });
+}
+
 // ---------- pannelli ----------
 function openPanel(id){closeAll(true);$(id).classList.add("open");$(id).setAttribute("aria-hidden","false");document.body.classList.add("open")}
 function closeAll(keepScrim){for(const d of document.querySelectorAll(".dr")){d.classList.remove("open");d.setAttribute("aria-hidden","true")}if(!keepScrim)document.body.classList.remove("open");editing=null;pEditing=null}
@@ -103,6 +115,7 @@ function openDr(a){
   const os=owners();opt($("e_prev"),os,x.prev);opt($("e_curr"),os,x.curr);opt($("e_future"),os,x.future);opt($("e_stato"),STATI,x.stato||"Attivo");
   pickQ=quad(x);drawPick();pickT=Q.some(q=>q.k===x.target)?x.target:"";drawPickT();$("fmMsg").textContent="";
   $("lastMod").textContent=a&&a.updatedAt?"Ultima modifica: "+fmtDate(a.updatedAt):"";
+  $("del").hidden=!a;
   setTimeout(()=>$("e_name").focus(),60);
 }
 async function save(ev){
@@ -153,7 +166,7 @@ $("addBtn").addEventListener("click",()=>tab==="prospect"?openPr(null):openDr(nu
 $("fm").addEventListener("submit",save);
 document.addEventListener("click",e=>{if(e.target.closest("[data-close]"))closeAll()});
 $("scrim").addEventListener("click",()=>closeAll());
-document.addEventListener("keydown",e=>{if(e.key==="Escape"&&document.body.classList.contains("open"))closeAll()});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&document.body.classList.contains("open")&&!$("cfm").open)closeAll()});
 $("csv").addEventListener("click",async()=>{try{await navigator.clipboard.writeText(csv());$("csvMsg").textContent="Copiato: incollalo in Excel (separatore ;)."}catch{$("csvMsg").textContent="Copia non consentita dal browser."}});
 
 // ---------- prospect ----------
@@ -203,6 +216,7 @@ function openPr(p){
   $("pConv").innerHTML=p&&p.convertedTo?`Convertito in cliente${p.convertedAt?" il "+esc(fmtDate(p.convertedAt)):""}. ${acc?`<button type="button" class="lnkb" id="pGoAcc">Apri l'account ${esc(acc.name)}</button>`:""}`:"";
   $("pConvert").hidden=!p||!!p.convertedTo||p.fase==="Perso";
   $("pLastMod").textContent=p&&p.updatedAt?"Ultima modifica: "+fmtDate(p.updatedAt):"";
+  $("pDel").hidden=!p;
   setTimeout(()=>$("p_name").focus(),60);
 }
 function readPr(){
@@ -250,7 +264,8 @@ $("pPick").addEventListener("click",e=>{const b=e.target.closest("[data-k]");if(
 $("pfm").addEventListener("submit",async e=>{e.preventDefault();if(await savePr()){closeAll();await load()}});
 $("pConvert").addEventListener("click",async()=>{
   const name=$("p_name").value.trim()||"questo prospect";
-  if(!confirm(`Convertire "${name}" in cliente?\n\nViene creato un nuovo account nella vista Clienti (quadrante iniziale Adopt, da rivedere) e il prospect passa a Vinto.`))return;
+  if(!await confirmBox({title:"Convertire in cliente?",ok:"Converti in cliente",
+    html:`Viene creato un nuovo account <b>${esc(name)}</b> nella vista Clienti (quadrante iniziale Adopt, da rivedere) e il prospect passa a Vinto.`}))return;
   const id=await savePr();if(!id)return;
   try{const {accountId}=await api(`/api/prospects?id=${encodeURIComponent(id)}&action=convert`,{method:"POST",body:{}});
     await load();setTab("clienti",true);const a=A.find(x=>x.id===accountId);if(a)openDr(a);$("fmMsg").textContent="Account creato dal prospect: controlla quadrante, owner e forecast, poi salva.";}
@@ -258,6 +273,20 @@ $("pConvert").addEventListener("click",async()=>{
 });
 $("pConv").addEventListener("click",e=>{if(e.target.id==="pGoAcc"){const a=A.find(x=>x.id===pEditing?.convertedTo);if(a){setTab("clienti",true);openDr(a)}}});
 $("pCsv").addEventListener("click",async()=>{try{await navigator.clipboard.writeText(pCsv());$("pCsvMsg").textContent="Copiato: incollalo in Excel (separatore ;)."}catch{$("pCsvMsg").textContent="Copia non consentita dal browser."}});
+
+// ---------- eliminazione ----------
+async function removeItem(kind,item,msgEl){
+  const isAcc=kind==="accounts";
+  const extra=isAcc?(P.some(p=>p.convertedTo===item.id)?"\nIl prospect da cui è nato resta nella vista Prospect, come Vinto.":"")
+    :(item.convertedTo?"\nL'account cliente creato dalla conversione non viene toccato.":"");
+  if(!await confirmBox({title:isAcc?"Eliminare questo account?":"Eliminare questo prospect?",ok:"Elimina definitivamente",danger:true,
+    html:`Stai per eliminare <b>${esc(item.name)}</b>. L'operazione non si può annullare: i dati spariscono per tutti.${extra}`}))return;
+  try{await api(`/api/${kind}?id=${encodeURIComponent(item.id)}`,{method:"DELETE",body:{}});closeAll();await load();
+    $("msg").textContent=`"${item.name}" è stato eliminato.`;setTimeout(()=>{if($("msg").textContent.endsWith("è stato eliminato."))$("msg").textContent=""},6000)}
+  catch(e){msgEl.textContent=e.message;if(e.status===404){closeAll();load(true)}}
+}
+$("del").addEventListener("click",()=>{if(editing)removeItem("accounts",editing,$("fmMsg"))});
+$("pDel").addEventListener("click",()=>{if(pEditing)removeItem("prospects",pEditing,$("pfmMsg"))});
 
 // avvio: se la sessione è valida si entra direttamente
 fetch("/api/me",{credentials:"same-origin"}).then(r=>r.ok?r.json():null).then(d=>d?showApp():showLogin()).catch(showLogin);
