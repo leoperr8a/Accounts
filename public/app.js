@@ -274,6 +274,35 @@ $("pConvert").addEventListener("click",async()=>{
 $("pConv").addEventListener("click",e=>{if(e.target.id==="pGoAcc"){const a=A.find(x=>x.id===pEditing?.convertedTo);if(a){setTab("clienti",true);openDr(a)}}});
 $("pCsv").addEventListener("click",async()=>{try{await navigator.clipboard.writeText(pCsv());$("pCsvMsg").textContent="Copiato: incollalo in Excel (separatore ;)."}catch{$("pCsvMsg").textContent="Copia non consentita dal browser."}});
 
+// ---------- notifiche ----------
+let nInfo=null;
+async function loadSubs(){
+  try{nInfo=await api("/api/notify");
+    $("nState").hidden=nInfo.enabled&&!nInfo.dry;
+    $("nState").textContent=!nInfo.enabled?"Le notifiche non sono ancora attive: manca la configurazione dell'invio email su Vercel (vedi README).":nInfo.dry?"Modalità prova in locale: le email vengono stampate nel terminale, non inviate.":"";
+    $("nSub").disabled=!nInfo.enabled;$("n_email").placeholder=`nome.cognome@${nInfo.domain}`;
+    $("nList").innerHTML=nInfo.subscribers.length?nInfo.subscribers.map(s=>`<li><span class="em">${esc(s.email)}</span>${s.confirmed?"":`<span class="pend">in attesa di conferma</span>`}<button class="btn sm2 danger" type="button" data-email="${esc(s.email)}">Rimuovi</button></li>`).join("")
+      :`<li class="sm">Ancora nessun iscritto.</li>`;
+  }catch(e){$("nMsg").textContent=e.message}
+}
+$("nBtn").addEventListener("click",()=>{$("nMsg").textContent="";openPanel("nDr");loadSubs();setTimeout(()=>$("n_email").focus(),60)});
+$("nForm").addEventListener("submit",async e=>{
+  e.preventDefault();const email=$("n_email").value.trim().toLowerCase();
+  if(nInfo&&!email.endsWith("@"+nInfo.domain)){$("nMsg").textContent=`Sono ammessi solo indirizzi @${nInfo.domain}.`;return}
+  $("nSub").disabled=true;$("nMsg").textContent="Invio…";
+  try{const r=await api("/api/notify",{method:"POST",body:{email}});
+    $("nMsg").textContent=r.status==="already"?`${email} è già iscritto.`:`Fatto: ho inviato a ${email} un'email per confermare l'iscrizione. Controlla la posta (anche lo spam).`;
+    $("n_email").value="";loadSubs()}
+  catch(err){$("nMsg").textContent=err.message}
+  finally{$("nSub").disabled=!(nInfo&&nInfo.enabled)}
+});
+$("nList").addEventListener("click",async e=>{
+  const b=e.target.closest("[data-email]");if(!b)return;const email=b.dataset.email;
+  if(!await confirmBox({title:"Rimuovere dalle notifiche?",ok:"Rimuovi",danger:true,html:`<b>${esc(email)}</b> non riceverà più le email sui prospect. Potrà iscriversi di nuovo quando vuole.`}))return;
+  try{await api(`/api/notify?e=${encodeURIComponent(email)}`,{method:"DELETE",body:{}});$("nMsg").textContent=`${email} rimosso.`;loadSubs()}
+  catch(err){$("nMsg").textContent=err.message}
+});
+
 // ---------- eliminazione ----------
 async function removeItem(kind,item,msgEl){
   const isAcc=kind==="accounts";

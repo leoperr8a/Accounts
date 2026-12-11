@@ -70,6 +70,7 @@
         <select id="pOwner" aria-label="Filtra per owner"></select>
         <select id="pFonte" aria-label="Filtra per fonte"></select>
         <button class="chipf" id="pClr" type="button" hidden>Azzera filtri</button>
+        <button class="btn push" id="nBtn" type="button">🔔 Notifiche</button>
       </div>
       <table class="stack pstack">
         <thead><tr><th>Azienda</th><th>Fase</th><th>Owner</th><th>Fonte</th><th class="num">Valore 2027 (k€)</th><th class="num">Prob.</th><th class="num">Pesato (k€)</th><th>Prossima azione</th><th>Chiusura prevista</th></tr></thead>
@@ -148,6 +149,21 @@
     </div>
     <p class="sm" id="pLastMod"></p>
   </form>
+</aside>
+
+<!-- Notifiche prospect -->
+<aside class="dr" id="nDr" aria-label="Notifiche prospect" aria-hidden="true">
+  <h2>Notifiche</h2>
+  <p>Ricevi un'email quando un prospect viene <b>creato</b>, <b>cambia fase</b>, <b>cambia data di chiusura prevista</b> o viene <b>eliminato</b>.</p>
+  <p class="msg" id="nState" hidden></p>
+  <form id="nForm" autocomplete="on">
+    <label class="f"><span id="nLabel">La tua email aziendale</span><input id="n_email" type="email" autocomplete="email" required maxlength="120" placeholder="nome.cognome@techstar.it"></label>
+    <p class="msg" id="nMsg"></p>
+    <div class="acts"><button class="btn pri" type="submit" id="nSub">Iscrivimi</button><button class="btn" type="button" data-close>Chiudi</button></div>
+  </form>
+  <p class="sm">Dopo l'iscrizione arriva un'email con il link per confermarla. Ogni notifica contiene il link per smettere di riceverle.</p>
+  <h3>Iscritti</h3>
+  <ul class="nlist" id="nList"></ul>
 </aside>
 
 <!-- Finestra di conferma (eliminazione, conversione) -->
