@@ -12,14 +12,15 @@
 Sito "Account Portfolio Review" di Techstar, pubblicato su Vercel.
 
 - `public/` — la pagina (index.html, style.css, app.js), senza framework.
-- `api/` — funzioni serverless Vercel (CommonJS): `login`, `logout`, `me`, `accounts`, `prospects` (anche `action=convert`: prospect → cliente).
-- `lib/` — accesso con cookie firmato (`auth.js`), archivio su Upstash Redis (`store.js`, hash `portfolio:accounts` e `portfolio:prospects`), controlli sui dati (`validate.js`), dati iniziali (`seed.json`).
+- `api/` — funzioni serverless Vercel (CommonJS): `login`, `logout`, `me`, `accounts`, `prospects` (anche `action=convert`: prospect → cliente), `notify` (iscrizioni alle notifiche).
+- `lib/` — accesso con cookie firmato (`auth.js`), archivio su Upstash Redis (`store.js`, hash `portfolio:accounts` e `portfolio:prospects`), controlli sui dati (`validate.js`), notifiche email via Resend (`notify.js`, iscritti nell'hash `portfolio:subscribers`), dati iniziali (`seed.json`).
 - `dev-server.js` — prova in locale: `APP_USER=prova APP_PASSWORD=prova npm run dev`. Senza variabili Redis i dati restano in memoria.
 - Nessuna dipendenza npm: usare solo moduli integrati in Node.
 
 ## Attenzione
 
-- Il repository è pubblico: mai scrivere nel codice password, token o chiavi. Utente e password stanno nelle variabili Vercel `APP_USER` e `APP_PASSWORD`, la connessione a Redis in `KV_REST_API_URL` / `KV_REST_API_TOKEN`.
+- Il repository è pubblico: mai scrivere nel codice password, token o chiavi. Utente e password stanno nelle variabili Vercel `APP_USER` e `APP_PASSWORD`, la connessione a Redis in `KV_REST_API_URL` / `KV_REST_API_TOKEN`, l'invio email in `RESEND_API_KEY` / `NOTIFY_FROM`.
 - Ogni campo nuovo va validato anche in `lib/validate.js` (`cleanAccount` / `cleanProspect`), non solo nella pagina.
+- Le notifiche non devono mai far fallire un salvataggio, e i link nelle email (conferma, disiscrizione) agiscono solo con un POST: i filtri antivirus aprono i link da soli.
 - Pipeline (Prospect) e Forecast 2027 (Clienti) restano separati: non sommarli in un unico totale.
 - Interfaccia e messaggi sono in italiano.
