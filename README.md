@@ -4,7 +4,7 @@ La pagina dell'artifact "Techstar Account Portfolio" (matrice Value Realization 
 pubblicata su **Vercel** con:
 
 - **accesso protetto** da un utente e una password condivisi;
-- tre viste: **Clienti** (matrice, ricavi da contratti firmati per quarter), **Prospect** (lead qualificati non ancora clienti: fasi, pipeline e pipeline pesata, prossime azioni, conversione in cliente) e **Dashboard** (andamento per quarter rispetto al budget);
+- tre viste: **Prospect** (la prima, aperta all'accesso: lead qualificati non ancora clienti, fasi, pipeline e pipeline pesata, prossime azioni, conversione in cliente), **Clienti** (matrice, ricavi da contratti firmati per quarter) e **Dashboard** (andamento per quarter rispetto al budget);
 - **dati salvati su Upstash Redis**: ogni account e ogni prospect conserva sempre il suo stato più recente, visibile a tutti;
 - **notifiche email sui prospect** (creazione, cambio fase, cambio data di chiusura, eliminazione) per chi si iscrive con un indirizzo @techstar.it;
 - avviso se due persone modificano lo stesso account nello stesso momento, invece di sovrascrivere;
@@ -12,13 +12,21 @@ pubblicata su **Vercel** con:
 
 Al primo avvio vengono caricati i 13 account copiati dall'artifact (`lib/seed.json`) e il budget 2027 (500 k€ per quarter).
 
+## Filtri e ordinamento (Prospect e Clienti)
+
+- Ogni filtro è un menu a tendina con caselle: se ne spuntano quante si vuole. Dentro lo stesso filtro vale "o", tra filtri diversi vale "e". Senza caselle spuntate il filtro non è attivo ("Tutti").
+- Prospect · Fase: di partenza sono spuntate le 4 fasi aperte; scorciatoie "Aperti", "Tutte", "Nessuna".
+- Ordinamento: clic sull'intestazione di una colonna → crescente ▲, di nuovo → decrescente ▼, di nuovo → ordine predefinito. Lo stesso con "Ordina per" e il pulsante della direzione (utile da telefono). Le righe senza valore vanno sempre in fondo; quadrante, target, stato e fase seguono il loro ordine logico.
+- Il Kanban usa gli stessi filtri (tranne la fase) e, dentro ogni fase, l'ordinamento scelto.
+- Filtri e ordinamento non vengono ricordati: ricaricando la pagina si riparte da zero.
+
 ## Prospect: vista Kanban (beta)
 
-- Nel tab Prospect l'interruttore **Tabella | Kanban** cambia vista; la scelta resta ricordata su quel browser (la Tabella è la predefinita).
+- Il tab Prospect si apre sempre in vista **Kanban** (anche tornandoci da Clienti o Dashboard); l'interruttore **Tabella | Kanban** passa alla Tabella finché si resta nel tab.
 - Si cambia fase **trascinando** la scheda (da telefono: tenere premuto e trascinare; vicino al bordo la bacheca scorre da sola). Da tastiera: ← → spostano la scheda selezionata di una fase.
 - Lo spostamento si salva subito e manda l'email "Cambio fase" agli iscritti; "Annulla" per 8 secondi lo riporta indietro (con una seconda email).
 - La probabilità non cambia, tranne Vinto (100%) e Perso (0%). Su Perso viene chiesto il motivo, su Vinto viene proposta la conversione in cliente.
-- Ricerca e filtri (owner, fonte, scadenze) valgono anche nel Kanban.
+- Ricerca, filtri (owner, fonte, scadenze) e ordinamento valgono anche nel Kanban.
 
 ## Dashboard
 
