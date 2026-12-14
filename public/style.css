@@ -219,3 +219,52 @@ h1{font-size:30px}.sub{font-size:13px}
 .d-tip .hd{opacity:.7;font-size:12px;margin-top:6px;border-top:1px solid color-mix(in srgb,var(--bg) 25%,transparent);padding-top:5px}
 .d-tip .more{opacity:.7;font-size:12px}
 @media(max-width:600px){.d-card svg text{font-size:17px}.d-q{grid-template-columns:repeat(2,minmax(0,1fr))}.d-tot{grid-column:1/-1}}
+/* Kanban prospect (beta) */
+.k-seg{display:inline-flex;border:1px solid var(--rule);border-radius:8px;overflow:hidden;flex:none}
+.k-seg button{all:unset;min-height:44px;box-sizing:border-box;display:inline-flex;align-items:center;padding:0 14px;cursor:pointer;font-size:14px;font-weight:600;color:var(--mut)}
+.k-seg button[aria-pressed=true]{background:var(--teal);color:light-dark(#fff,#071012)}
+.k-seg button:focus-visible{outline:3px solid var(--teal);outline-offset:-3px}
+.k-beta{font-size:10px;font-weight:700;letter-spacing:.05em;padding:1px 5px;border-radius:4px;background:var(--adpb);color:var(--adp);margin-left:6px}
+.k-seg button[aria-pressed=true] .k-beta{background:rgb(255 255 255/.2);color:inherit}
+.k-info{margin:0 0 12px}
+.k-board{display:grid;grid-template-columns:repeat(4,minmax(220px,1fr)) minmax(170px,.75fr);gap:10px;overflow-x:auto;padding-bottom:8px;align-items:start}
+.k-col{background:var(--soft);border-radius:12px;padding:8px;min-height:260px;border:2px solid transparent;transition:border-color .1s,background .1s}
+.k-col.over{border-color:var(--teal);background:var(--retb)}
+.k-col h3,.k-zone h3{margin:0;font-size:14px;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.k-col h3{padding:6px 8px 8px}
+.k-col h3 .n{font-weight:500;color:var(--mut);font-size:13px}
+.k-bar{height:4px;border-radius:2px;margin:0 8px 8px;background:currentColor!important}
+.k-sum{padding:0 8px 8px;font-size:12px;color:var(--mut);border-bottom:1px solid var(--rule);margin-bottom:8px}
+.k-sum b{color:var(--ink);font-weight:600}
+.k-cards{display:grid;gap:8px;min-height:60px}
+.k-empty{padding:8px;margin:0}
+.k-card{background:var(--bg);border:1px solid var(--rule);border-radius:10px;padding:10px 12px;cursor:grab;touch-action:pan-y;user-select:none;-webkit-user-select:none;box-shadow:0 1px 2px rgb(0 0 0/.06)}
+.k-card:hover{border-color:var(--mut)}
+.k-card:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+.k-card.dragging{opacity:.4}
+.k-card.press{transform:scale(.98)}
+.k-card .nm{font-weight:600;font-size:15px;line-height:1.3}
+.k-card .ow{font-size:12px;color:var(--mut)}
+.k-card .val{display:flex;justify-content:space-between;gap:8px;font-size:13px;margin-top:6px;font-variant-numeric:tabular-nums}
+.k-card .val b{font-weight:600}
+.k-card .meta{font-size:12px;color:var(--mut);margin-top:6px;display:grid;gap:2px}
+.k-ghost{position:fixed;z-index:60;pointer-events:none;transform:rotate(2deg);box-shadow:0 12px 30px rgb(0 0 0/.25);margin:0}
+body.k-dragging,body.k-dragging *{cursor:grabbing!important}
+body.k-dragging .k-board{scroll-snap-type:none}
+.k-closed{display:grid;gap:10px}
+.k-zone{border-radius:12px;padding:10px 12px;border:2px dashed transparent;min-height:120px}
+.k-zone.win{background:var(--growb);color:var(--grow)}.k-zone.lost{background:var(--riskb);color:var(--risk)}
+.k-zone.over{border-color:currentColor}
+.k-zone p{margin:4px 0 0;font-size:12px;opacity:.9}
+.k-zone ul{list-style:none;margin:8px 0 0;padding:0;font-size:13px;color:var(--ink)}
+.k-zone li{border-top:1px solid color-mix(in srgb,currentColor 15%,transparent)}
+.k-zone li button{all:unset;display:block;width:100%;box-sizing:border-box;padding:4px 0;cursor:pointer}
+.k-zone li button:hover{text-decoration:underline}
+.k-zone li button:focus-visible{outline:2px solid var(--teal)}
+.k-zone li.sm{padding:4px 0}
+.k-toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:70;background:var(--ink);color:var(--bg);padding:10px 14px;border-radius:10px;font-size:14px;display:flex;gap:14px;align-items:center;box-shadow:0 8px 24px rgb(0 0 0/.25);opacity:0;visibility:hidden;transition:opacity .15s;max-width:calc(100vw - 32px)}
+.k-toast.on{opacity:1;visibility:visible}
+.k-toast button{all:unset;cursor:pointer;font-weight:700;text-decoration:underline}
+.k-toast button:focus-visible{outline:2px solid currentColor}
+#ask input{width:100%}
+@media(max-width:700px){.k-board{grid-template-columns:repeat(5,82vw);scroll-snap-type:x mandatory}.k-col,.k-closed{scroll-snap-align:start}}

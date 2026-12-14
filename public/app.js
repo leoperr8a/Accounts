@@ -234,6 +234,7 @@ function renderProspect(){
     <td class="c-nx">${p.fase==="Perso"?`<span class="sm">${esc(p.lostReason||"Perso")}</span>`:p.fase==="Vinto"?`<span class="sm">${p.convertedTo?"Convertito in cliente":"Vinto, da convertire"}</span>`:`${esc(p.nextAction)}${p.nextDate?` <span class="${late?"late":tod?"today":"sm"}">${late?"scaduta ":tod?"oggi ":"entro "}${fmtDay(p.nextDate)}</span>`:p.nextAction?"":`<span class="sm">—</span>`}`}</td>
     <td class="sm c-close">${fmtDay(p.closeDate)}</td></tr>`}).join("")
     :`<tr><td colspan="9" class="empty">${P.length?"Nessun prospect corrisponde ai filtri.":"Ancora nessun prospect: aggiungi il primo con \"+ Nuovo prospect\"."}</td></tr>`;
+  renderKanban();
 }
 function drawPickF(){$("pPick").innerHTML=FASI.map(f=>`<button type="button" class="${fcls(f)} ${pickF===f?"on":""}" data-k="${f}" aria-pressed="${pickF===f}">${f}</button>`).join("");$("p_lostWrap").hidden=pickF!=="Perso"}
 function openPr(p){
@@ -363,6 +364,150 @@ $("nList").addEventListener("click",async e=>{
   if(!await confirmBox({title:"Rimuovere dalle notifiche?",ok:"Rimuovi",danger:true,html:`<b>${esc(email)}</b> non riceverà più le email sui prospect. Potrà iscriversi di nuovo quando vuole.`}))return;
   try{await api(`/api/notify?e=${encodeURIComponent(email)}`,{method:"DELETE",body:{}});$("nMsg").textContent=`${email} rimosso.`;loadSubs()}
   catch(err){$("nMsg").textContent=err.message}
+});
+
+// ---------- Kanban dei prospect (beta) ----------
+// Stessi dati e filtri della tabella; si cambia fase trascinando la scheda.
+let pView="table",kDrag=null,kPending=false,kLast=null,kTmr=null,kNoClick=0;
+try{if(localStorage.getItem("prospectView")==="kanban")pView="kanban"}catch{}
+function setView(v){pView=v==="kanban"?"kanban":"table";try{localStorage.setItem("prospectView",pView)}catch{}renderProspect()}
+function kVisible(p,t0){
+  const t=pst.q.toLowerCase();
+  return (!pst.owner||p.owner===pst.owner)&&(!pst.fonte||p.fonte===pst.fonte)&&(!pst.due||(isOpen(p)&&p.nextDate&&p.nextDate<t0))
+    &&(!pst.special||(isOpen(p)&&(pst.special==="late"?!!p.closeDate&&p.closeDate<t0:!p.closeDate)))
+    &&(!t||[p.name,p.contact,p.role,p.owner,p.nextAction,p.note,p.lostReason].join(" ").toLowerCase().includes(t));
+}
+function kCard(p,t0){
+  const lc=p.closeDate&&p.closeDate<t0,ln=p.nextDate&&p.nextDate<t0;
+  return `<article class="k-card" tabindex="0" data-id="${esc(p.id)}" aria-label="${esc(p.name)}, ${esc(p.fase)}. Invio per aprire, frecce per spostare.">
+    <div class="nm">${esc(p.name)}</div><div class="ow">${esc(p.owner)}</div>
+    ${p.valore!=null?`<div class="val"><span>${fmtK(p.valore)} k€ × ${probOf(p)}%</span><b>${fmtK(r1(weighted(p)))} k€</b></div>`:`<div class="val"><span class="sm">valore non indicato</span></div>`}
+    <div class="meta">${p.closeDate?`<span class="${lc?"late":""}">Chiusura ${lc?"scaduta ":""}${fmtDay(p.closeDate)}</span>`:`<span class="late">Senza data di chiusura</span>`}
+    ${p.nextAction?`<span class="${ln?"late":""}">→ ${esc(p.nextAction)}${p.nextDate?` · ${ln?"scaduta ":"entro "}${fmtDay(p.nextDate)}`:""}</span>`:""}</div>
+  </article>`;
+}
+function renderKanban(){
+  const kb=pView==="kanban";
+  $("board").hidden=$("kInfo").hidden=!kb;$("pTable").hidden=$("pNote").hidden=$("pPhases").hidden=$("pFase").hidden=kb;
+  document.querySelectorAll("[data-view]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.view===pView)));
+  if(!kb)return;
+  if(kDrag&&kDrag.on){kPending=true;return}
+  const t0=today(),V=P.filter(p=>kVisible(p,t0)),sumV=L=>fmtK(r1(L.reduce((s,p)=>s+(Number(p.valore)||0),0))),sumW=L=>fmtK(r1(L.reduce((s,p)=>s+weighted(p),0)));
+  let h=APERTE.map(f=>{
+    const L=V.filter(p=>p.fase===f).sort((a,b)=>(a.closeDate||"9999")<(b.closeDate||"9999")?-1:(a.closeDate||"9999")>(b.closeDate||"9999")?1:String(a.name).localeCompare(b.name));
+    return `<section class="k-col" data-col="${f}" aria-label="${f}: ${L.length} prospect">
+      <h3>${f}<span class="n">${L.length}</span></h3><div class="k-bar ${fcls(f)}"></div>
+      <div class="k-sum"><b>${sumV(L)} k€</b> · pesato <b>${sumW(L)} k€</b></div>
+      <div class="k-cards">${L.map(p=>kCard(p,t0)).join("")||`<p class="sm k-empty">Nessun prospect</p>`}</div></section>`}).join("");
+  const zone=(f,cl,hint)=>{const L=V.filter(p=>p.fase===f).sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0)),M=8;
+    return `<section class="k-zone ${cl}" data-col="${f}" aria-label="${f}: ${L.length} prospect"><h3>${f}<span>${L.length}</span></h3><p>${hint}</p>
+      <ul>${L.slice(0,M).map(p=>`<li><button type="button" data-kopen="${esc(p.id)}">${esc(p.name)}${f==="Perso"?(p.lostReason?` · ${esc(p.lostReason)}`:""):` · ${fmtK(p.valore)||0} k€${p.convertedTo?"":" · da convertire"}`}</button></li>`).join("")}${L.length>M?`<li class="sm">+ altri ${L.length-M} (vedi la Tabella)</li>`:""}</ul></section>`};
+  h+=`<div class="k-closed">${zone("Vinto","win","Trascina qui: ti propongo di convertirlo in cliente.")}${zone("Perso","lost","Trascina qui: ti chiedo il motivo.")}</div>`;
+  const f=document.activeElement?.closest?.(".k-card")?.dataset.id;
+  $("board").innerHTML=h;
+  if(f)$("board").querySelector(`.k-card[data-id="${CSS.escape(f)}"]`)?.focus({preventScroll:true});
+}
+// finestra con più scelte; restituisce {v, text}
+function askBox({title,html,input,actions}){
+  return new Promise(res=>{
+    const d=$("ask");$("askT").textContent=title;$("askX").innerHTML=html;
+    $("askIn").innerHTML=input?`<label class="f"><span>Motivo</span><input id="askI" maxlength="300" placeholder="${esc(input)}"></label>`:"";
+    $("askA").innerHTML=actions.map(([v,l,c])=>`<button class="btn ${c||""}" value="${v}">${l}</button>`).join("");
+    $("askI")?.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();d.close(actions[actions.length-1][0])}});
+    d.returnValue="";d.addEventListener("close",()=>res({v:d.returnValue,text:$("askI")?.value||""}),{once:true});
+    d.showModal();(input?$("askI"):$("askA").querySelector("button")).focus();
+  });
+}
+function toast(msg,undo){
+  $("tMsg").textContent=msg;$("tUndo").hidden=!undo;$("toast").classList.add("on");
+  clearTimeout(kTmr);kTmr=setTimeout(()=>{$("toast").classList.remove("on");kLast=null},8000);
+}
+// Salva solo i campi cambiati, rimandando il resto della scheda così com'è (il server riceve sempre il prospect intero).
+async function kSave(p,ch){
+  const before={...p};Object.assign(p,ch);render();
+  try{const r=await api(`/api/prospects?id=${encodeURIComponent(p.id)}`,{method:"PUT",body:{...before,...ch,baseUpdatedAt:before.updatedAt}});p.updatedAt=r.updatedAt;return true}
+  catch(e){Object.assign(p,before);render();toast(e.message,false);if(e.status===409||e.status===404)load(true);return false}
+}
+async function kMove(id,to){
+  const p=P.find(x=>x.id===id);if(!p||p.fase===to||!FASI.includes(to))return;
+  let lost="";
+  if(to==="Perso"){
+    const r=await askBox({title:"Segnare come perso?",html:`<b>${esc(p.name)}</b> esce dalla pipeline. Perché è stato perso?`,input:"es. budget, scelto un concorrente…",actions:[["no","Annulla"],["ok","Segna come perso","danger solid"]]});
+    if(r.v!=="ok")return;lost=r.text.trim();
+  }
+  if(to==="Vinto"&&!p.convertedTo){
+    const r=await askBox({title:"Vinto! 🎉",html:`<b>${esc(p.name)}</b> passa a Vinto. Vuoi crearlo subito come cliente nel tab Clienti?`,actions:[["no","Annulla"],["later","Solo Vinto, converto dopo"],["conv","Vinto e converti in cliente","pri"]]});
+    if(r.v==="conv")return kConvert(p);
+    if(r.v!=="later")return;
+  }
+  // la probabilità resta quella attuale; solo Vinto/Perso la portano a 100/0, e chi esce da Vinto/Perso riprende quella standard della fase
+  const prev={fase:p.fase,prob:p.prob??null,lostReason:p.lostReason||""};
+  const prob=to==="Vinto"?100:to==="Perso"?0:isOpen(p)?probOf(p):PROB[to];
+  if(!await kSave(p,{fase:to,prob,lostReason:to==="Perso"?lost:""}))return;
+  kLast={id,prev};toast(`${p.name} → ${to} · salvato`,true);
+}
+async function kConvert(p){
+  try{const {accountId}=await api(`/api/prospects?id=${encodeURIComponent(p.id)}&action=convert`,{method:"POST",body:{}});
+    await load();setTab("clienti",true);const a=A.find(x=>x.id===accountId);if(a)openDr(a);$("fmMsg").textContent="Account creato dal prospect: controlla quadrante, owner e ricavi per quarter, poi salva."}
+  catch(e){toast(e.message,false)}
+}
+$("tUndo").addEventListener("click",async()=>{
+  const u=kLast;kLast=null;$("toast").classList.remove("on");if(!u)return;
+  const p=P.find(x=>x.id===u.id);if(p&&await kSave(p,u.prev))toast(`Spostamento annullato: ${p.name} è di nuovo in ${u.prev.fase}`,false);
+});
+document.querySelector(".k-seg").addEventListener("click",e=>{const b=e.target.closest("[data-view]");if(b)setView(b.dataset.view)});
+// trascinamento con il puntatore: mouse subito, touch dopo una pressione di 300 ms (così lo scorrimento della pagina resta libero)
+const kColAt=(x,y)=>document.elementFromPoint(x,y)?.closest("#board [data-col]");
+const kClear=()=>document.querySelectorAll("#board .over").forEach(x=>x.classList.remove("over"));
+function kHover(){const c=kColAt(kDrag.lx,kDrag.ly);kClear();if(c)c.classList.add("over")}
+function kAutoScroll(){
+  if(!kDrag||!kDrag.on||kDrag.raf)return;
+  const step=()=>{if(!kDrag||!kDrag.on)return;kDrag.raf=0;const bd=$("board"),r=bd.getBoundingClientRect(),m=48;
+    const v=kDrag.lx<r.left+m?-14:kDrag.lx>r.right-m?14:0,max=bd.scrollWidth-bd.clientWidth;
+    if(v&&((v<0&&bd.scrollLeft>0)||(v>0&&bd.scrollLeft<max))){bd.scrollLeft+=v;kHover();kDrag.raf=requestAnimationFrame(step)}};
+  kDrag.raf=requestAnimationFrame(step);
+}
+$("board").addEventListener("pointerdown",e=>{
+  const c=e.target.closest(".k-card");if(!c||e.button>0)return;
+  const touch=e.pointerType!=="mouse";
+  kDrag={c,id:c.dataset.id,x0:e.clientX,y0:e.clientY,on:false,touch,ready:!touch,pid:e.pointerId};
+  if(touch)kDrag.t=setTimeout(()=>{if(kDrag&&!kDrag.on){kDrag.ready=true;c.classList.add("press");navigator.vibrate?.(15)}},300);
+});
+document.addEventListener("pointermove",e=>{
+  if(!kDrag)return;const d=Math.hypot(e.clientX-kDrag.x0,e.clientY-kDrag.y0);
+  if(!kDrag.on){
+    if(!kDrag.ready){if(d>8){clearTimeout(kDrag.t);kDrag=null}return}
+    if(d<5)return;
+    const r=kDrag.c.getBoundingClientRect();kDrag.dx=e.clientX-r.left;kDrag.dy=e.clientY-r.top;
+    kDrag.g=kDrag.c.cloneNode(true);kDrag.g.classList.add("k-ghost");kDrag.g.removeAttribute("tabindex");kDrag.g.style.width=r.width+"px";document.body.append(kDrag.g);
+    kDrag.c.classList.add("dragging");document.body.classList.add("k-dragging");kDrag.on=true;
+    try{kDrag.c.setPointerCapture(kDrag.pid)}catch{}
+  }
+  e.preventDefault();kDrag.lx=e.clientX;kDrag.ly=e.clientY;
+  kDrag.g.style.left=(e.clientX-kDrag.dx)+"px";kDrag.g.style.top=(e.clientY-kDrag.dy)+"px";kHover();kAutoScroll();
+},{passive:false});
+document.addEventListener("touchmove",e=>{if(kDrag&&(kDrag.on||kDrag.ready))e.preventDefault()},{passive:false});
+function kEnd(e,cancel){
+  if(!kDrag)return;const d=kDrag;kDrag=null;clearTimeout(d.t);cancelAnimationFrame(d.raf);kClear();
+  document.body.classList.remove("k-dragging");d.c.classList.remove("press","dragging");d.g?.remove();
+  // un tocco/clic breve apre la scheda tramite l'evento click (vedi sotto); dopo un trascinamento il click va ignorato
+  if(d.on){kNoClick=Date.now();if(!cancel){const c=kColAt(e.clientX,e.clientY);if(c)kMove(d.id,c.dataset.col)}}
+  else if(d.ready&&d.touch)kNoClick=Date.now();
+  if(kPending){kPending=false;renderKanban()}
+}
+document.addEventListener("pointerup",e=>kEnd(e,false));
+document.addEventListener("pointercancel",e=>kEnd(e,true));
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&kDrag)kEnd(e,true)});
+$("board").addEventListener("click",e=>{
+  if(Date.now()-kNoClick<400)return;
+  const b=e.target.closest("[data-kopen]")||e.target.closest(".k-card");if(!b)return;
+  const p=P.find(x=>x.id===(b.dataset.kopen||b.dataset.id));if(p)openPr(p);
+});
+$("board").addEventListener("keydown",e=>{
+  const c=e.target.closest(".k-card");if(!c)return;const p=P.find(x=>x.id===c.dataset.id);if(!p)return;const i=FASI.indexOf(p.fase);
+  if(e.key==="Enter"||e.key===" "){e.preventDefault();openPr(p)}
+  else if(e.key==="ArrowRight"&&i<FASI.length-1){e.preventDefault();kMove(p.id,FASI[i+1])}
+  else if(e.key==="ArrowLeft"&&i>0){e.preventDefault();kMove(p.id,FASI[i-1])}
 });
 
 // ---------- eliminazione ----------

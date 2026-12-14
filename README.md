@@ -12,6 +12,14 @@ pubblicata su **Vercel** con:
 
 Al primo avvio vengono caricati i 13 account copiati dall'artifact (`lib/seed.json`) e il budget 2027 (500 k€ per quarter).
 
+## Prospect: vista Kanban (beta)
+
+- Nel tab Prospect l'interruttore **Tabella | Kanban** cambia vista; la scelta resta ricordata su quel browser (la Tabella è la predefinita).
+- Si cambia fase **trascinando** la scheda (da telefono: tenere premuto e trascinare; vicino al bordo la bacheca scorre da sola). Da tastiera: ← → spostano la scheda selezionata di una fase.
+- Lo spostamento si salva subito e manda l'email "Cambio fase" agli iscritti; "Annulla" per 8 secondi lo riporta indietro (con una seconda email).
+- La probabilità non cambia, tranne Vinto (100%) e Perso (0%). Su Perso viene chiesto il motivo, su Vinto viene proposta la conversione in cliente.
+- Ricerca e filtri (owner, fonte, scadenze) valgono anche nel Kanban.
+
 ## Dashboard
 
 - **Anno**: si sceglie in alto; vale anche per la colonna "Ricavi" del tab Clienti.
