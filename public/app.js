@@ -208,7 +208,7 @@ function renderProspect(){
   const tot=O.reduce((s,p)=>s+(Number(p.valore)||0),0),w=O.reduce((s,p)=>s+weighted(p),0);
   const due=O.filter(p=>p.nextDate&&p.nextDate<t0).length,noNext=O.filter(p=>!p.nextDate).length;
   const won=P.filter(p=>p.fase==="Vinto");
-  $("pFigs").innerHTML=`<div class="fg"><b>${fmtK(tot)} k€</b><span>pipeline 2027 · ${O.length} prospect aperti</span></div>
+  $("pFigs").innerHTML=`<div class="fg"><b>${fmtK(tot)} k€</b><span>pipeline totale · ${O.length} prospect aperti</span></div>
   <div class="fg"><b>${fmtK(Math.round(w*10)/10)} k€</b><span>pipeline pesata (valore × probabilità)</span></div>
   <div class="fg"><button type="button" data-f="due"><b class="${due?"due":""}">${due}</b><span>prossime azioni scadute${noNext?` · ${noNext} senza data`:""}</span></button></div>
   <div class="fg"><b>${won.length}</b><span>vinti · ${fmtK(won.reduce((s,p)=>s+(Number(p.valore)||0),0))} k€</span></div>`;
@@ -273,7 +273,7 @@ async function savePr(){
   finally{$("pSave").disabled=$("pConvert").disabled=false}
 }
 function pCsv(){
-  const h=["Azienda","Referente","Ruolo","Fase","Owner","Fonte","Valore stimato 2027 (k€)","Probabilità %","Pesato (k€)","Prossima azione","Entro il","Chiusura prevista","Motivo perso","Note"];
+  const h=["Azienda","Referente","Ruolo","Fase","Owner","Fonte","Valore stimato (k€)","Probabilità %","Pesato (k€)","Prossima azione","Entro il","Chiusura prevista","Motivo perso","Note"];
   const c=v=>{v=typeof v==="number"?v.toLocaleString("it-IT",{useGrouping:false}):String(v??"");return /[";\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
   return [h.join(";"),...P.map(p=>[p.name,p.contact,p.role,p.fase,p.owner,p.fonte,p.valore,probOf(p),p.valore!=null?Math.round(weighted(p)*10)/10:"",p.nextAction,fmtDay(p.nextDate),fmtDay(p.closeDate),p.lostReason,p.note].map(c).join(";"))].join("\n");
 }

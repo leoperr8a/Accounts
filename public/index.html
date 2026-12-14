@@ -75,7 +75,7 @@
         <button class="btn push" id="nBtn" type="button">🔔 Notifiche</button>
       </div>
       <table class="stack pstack">
-        <thead><tr><th>Azienda</th><th>Fase</th><th>Owner</th><th>Fonte</th><th class="num">Valore 2027 (k€)</th><th class="num">Prob.</th><th class="num">Pesato (k€)</th><th>Prossima azione</th><th>Chiusura prevista</th></tr></thead>
+        <thead><tr><th>Azienda</th><th>Fase</th><th>Owner</th><th>Fonte</th><th class="num">Valore stimato (k€)</th><th class="num">Prob.</th><th class="num">Pesato (k€)</th><th>Prossima azione</th><th>Chiusura prevista</th></tr></thead>
         <tbody id="ptb"></tbody>
       </table>
       <p class="note">Ordinati per data della prossima azione: in rosso quelle scadute. La pipeline conta solo i prospect aperti (non Vinti né Persi). Quando un prospect è vinto, aprilo e usa "Converti in cliente".</p>
@@ -175,7 +175,7 @@
     </div>
     <label class="f"><span>Nuovo owner (se non è in elenco)</span><input id="p_newOwner" maxlength="40" placeholder="es. Giulia R."></label>
     <div class="row2">
-      <label class="f"><span>Valore stimato 2027 (k€)</span><input id="p_val" type="number" inputmode="decimal" min="0" step="0.1" placeholder="es. 60"></label>
+      <label class="f"><span>Valore stimato (k€)</span><input id="p_val" type="number" inputmode="decimal" min="0" step="0.1" placeholder="es. 60"></label>
       <label class="f"><span>Probabilità (%)</span><input id="p_prob" type="number" inputmode="numeric" min="0" max="100" step="1"></label>
     </div>
     <div class="row2">
