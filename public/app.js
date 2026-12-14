@@ -280,6 +280,7 @@ async function loadSubs(){
   try{nInfo=await api("/api/notify");
     $("nState").hidden=nInfo.enabled&&!nInfo.dry;
     $("nState").textContent=nInfo.missingFrom?"Le notifiche non sono ancora attive: su Vercel manca NOTIFY_FROM, l'indirizzo mittente (vedi README).":!nInfo.enabled?"Le notifiche non sono ancora attive: manca la configurazione dell'invio email su Vercel (vedi README).":nInfo.dry?"Modalità prova in locale: le email vengono stampate nel terminale, non inviate.":"";
+    $("nVia").textContent=nInfo.provider?`Invio tramite ${nInfo.provider==="sendgrid"?"SendGrid":"Resend"}${nInfo.from?` · mittente ${nInfo.from}`:""}`:"";
     $("nSub").disabled=!nInfo.enabled;$("n_email").placeholder=`nome.cognome@${nInfo.domain}`;
     $("nList").innerHTML=nInfo.subscribers.length?nInfo.subscribers.map(s=>`<li><span class="em">${esc(s.email)}</span>${s.confirmed?"":`<span class="pend">in attesa di conferma</span>`}<button class="btn sm2 danger" type="button" data-email="${esc(s.email)}">Rimuovi</button></li>`).join("")
       :`<li class="sm">Ancora nessun iscritto.</li>`;
