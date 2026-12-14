@@ -4,13 +4,23 @@ La pagina dell'artifact "Techstar Account Portfolio" (matrice Value Realization 
 pubblicata su **Vercel** con:
 
 - **accesso protetto** da un utente e una password condivisi;
-- due viste: **Clienti** (matrice, Forecast ricavi 2027) e **Prospect** (lead qualificati non ancora clienti: fasi, pipeline e pipeline pesata, prossime azioni, conversione in cliente);
+- tre viste: **Clienti** (matrice, forecast ricavi per quarter), **Prospect** (lead qualificati non ancora clienti: fasi, pipeline e pipeline pesata, prossime azioni, conversione in cliente) e **Dashboard** (andamento per quarter rispetto al budget);
 - **dati salvati su Upstash Redis**: ogni account e ogni prospect conserva sempre il suo stato più recente, visibile a tutti;
 - **notifiche email sui prospect** (creazione, cambio fase, cambio data di chiusura, eliminazione) per chi si iscrive con un indirizzo @techstar.it;
 - avviso se due persone modificano lo stesso account nello stesso momento, invece di sovrascrivere;
 - aggiornamento automatico della pagina ogni 15 secondi.
 
-Al primo avvio vengono caricati i 13 account copiati dall'artifact (`lib/seed.json`).
+Al primo avvio vengono caricati i 13 account copiati dall'artifact (`lib/seed.json`) e il budget 2027 (500 k€ per quarter).
+
+## Dashboard
+
+- **Anno**: si sceglie in alto; vale anche per la colonna "Forecast ricavi" del tab Clienti.
+- **Ricavi per quarter vs budget**: somma dei ricavi Q1–Q4 inseriti nella scheda di ogni cliente (sezione "Forecast ricavi per quarter", un anno alla volta). Un cliente che ha solo il vecchio forecast annuale 2027 viene diviso in 4 parti uguali finché non si inseriscono i quarter. La casella "copertura" aggiunge sopra la pipeline pesata.
+- **Pipeline pesata per quarter**: valore × probabilità dei prospect aperti (non Vinti né Persi), nel quarter della data di chiusura prevista.
+- **Budget**: "Modifica budget" imposta i 4 quarter dell'anno scelto (salvato per anno).
+- **Riquadri**: forecast ricavi e % del budget, gap da budget, pipeline pesata, copertura = (forecast + pipeline pesata) / budget.
+- **Avvisi**: prospect aperti senza data di chiusura (non entrano nei grafici) e prospect aperti con la data di chiusura già passata; i link aprono il tab Prospect filtrato.
+- Passando sulle barre si vedono i clienti o prospect principali del quarter; cliccando una barra si apre l'elenco completo, da cui si apre la scheda.
 
 ## Messa online (una volta sola)
 
@@ -69,7 +79,7 @@ Per lavorare sui dati veri, copia in locale `KV_REST_API_URL` e `KV_REST_API_TOK
 
 ```
 public/            la pagina (index.html, style.css, app.js)
-api/               funzioni Vercel: login, logout, me, accounts, prospects, notify
+api/               funzioni Vercel: login, logout, me, accounts, prospects, notify, budget
 lib/               accesso (cookie firmato), archivio Redis, controlli sui dati, notifiche email, dati iniziali
 dev-server.js      server per la prova in locale
 vercel.json        configurazione Vercel

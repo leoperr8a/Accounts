@@ -8,7 +8,8 @@ const FASI=["Qualificato","Primo incontro","Proposta inviata","Negoziazione","Vi
 const APERTE=FASI.slice(0,4);
 const PROB={"Qualificato":10,"Primo incontro":25,"Proposta inviata":50,"Negoziazione":75,"Vinto":100,"Perso":0};
 const FONTI=["Evento","Referral","Inbound","Outbound","Sub contractor","Altro"];
-const SUB={clienti:"Techstar · Value Realization × Expansion Potential",prospect:"Techstar · pipeline dei lead qualificati, non ancora clienti"};
+const SUB={clienti:"Techstar · Value Realization × Expansion Potential",prospect:"Techstar · pipeline dei lead qualificati, non ancora clienti",dashboard:"Techstar · ricavi e pipeline per quarter, rispetto al budget"};
+const TABS=["clienti","prospect","dashboard"];
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const quad=a=>(Q.find(q=>q.v===a.value&&q.e===a.exp)||{}).k||"";
@@ -20,13 +21,25 @@ const fmtDate=t=>new Date(t).toLocaleString("it-IT",{dateStyle:"short",timeStyle
 
 let A=[],P=[],editing=null,pEditing=null,pickQ="",pickT="",pickF="",fQ="",poll=null,tab="clienti";
 const st={q:"",owner:"",stato:"",target:""};
-const pst={q:"",fase:"open",owner:"",fonte:"",due:false};
+const pst={q:"",fase:"open",owner:"",fonte:"",due:false,special:""};
+let BUD={},dYear=null,dSel=null,revWork={},revYear="",revAuto=false;
 const fcls=f=>"f-"+f.replace(/\s/g,"");
 const isOpen=p=>APERTE.includes(p.fase);
 const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`};
 const fmtDay=s=>{if(!s)return"";const[y,m,d]=s.split("-");return `${d}/${m}/${y.slice(2)}`};
 const probOf=p=>p.prob??PROB[p.fase]??0;
 const weighted=p=>(Number(p.valore)||0)*probOf(p)/100;
+const r1=v=>Math.round(v*10)/10;
+const fmtD=(v,d=0)=>Number(v).toLocaleString("it-IT",{maximumFractionDigits:d,useGrouping:"always"})+" k€";
+const curYear=()=>String(new Date().getFullYear());
+// Ricavi per quarter di un cliente in un anno. Un cliente con solo il vecchio "forecast 2027"
+// viene diviso in 4 parti uguali finché qualcuno non inserisce i quarter.
+function autoSplit(t){const q=r1(t/4);return [q,q,q,r1(t-3*q)]}
+const isAuto=(a,y)=>y==="2027"&&!(a.rev&&a.rev[y])&&a.forecast!=null;
+function revQ(a,y){if(a.rev&&a.rev[y])return a.rev[y].map(x=>Number(x)||0);if(isAuto(a,y))return autoSplit(Number(a.forecast));return null}
+const revTot=(a,y)=>{const q=revQ(a,y);return q?r1(q.reduce((s,x)=>s+x,0)):null};
+function years(){const s=new Set([curYear(),String(+curYear()+1),String(+curYear()+2),"2027",...Object.keys(BUD)]);for(const a of A)for(const y of Object.keys(a.rev||{}))s.add(y);for(const p of P)if(isOpen(p)&&p.closeDate)s.add(p.closeDate.slice(0,4));return [...s].filter(y=>/^20\d\d$/.test(y)).sort()}
+function defaultYear(){const c=curYear(),n=String(+c+1);return BUD[c]?c:BUD[n]?n:c}
 
 // ---------- API ----------
 async function api(path,opts={}){
@@ -48,17 +61,17 @@ async function showApp(){
   clearInterval(poll);poll=setInterval(()=>{if(!document.hidden)load(true)},15000);
 }
 async function load(quiet){
-  try{const [a,p]=await Promise.all([api("/api/accounts"),api("/api/prospects")]);A=a.accounts;P=p.prospects;render()}
+  try{const [a,p,b]=await Promise.all([api("/api/accounts"),api("/api/prospects"),api("/api/budget").catch(()=>null)]);A=a.accounts;P=p.prospects;if(b)BUD=b.budget||{};render()}
   catch(e){if(!quiet&&e.status!==401)$("msg").textContent="Impossibile leggere i dati: "+e.message}
 }
 
 // ---------- rendering ----------
 function owners(){const s=new Set(BASE_OWNERS);for(const a of A)for(const f of["prev","curr","future"])if(a[f])s.add(String(a[f]));for(const p of P)if(p.owner)s.add(String(p.owner));return[...s].sort((x,y)=>x==="TBD"?1:y==="TBD"?-1:x.localeCompare(y))}
 function live(){return A.filter(a=>a.stato!=="Chiuso")}
-function render(){renderTabs();renderClienti();renderProspect()}
+function render(){if(!dYear)dYear=defaultYear();renderTabs();renderClienti();renderProspect();renderDash()}
 function renderTabs(){
   for(const b of document.querySelectorAll(".tabs [data-tab]")){const on=b.dataset.tab===tab;b.setAttribute("aria-selected",on);b.tabIndex=on?0:-1}
-  $("vClienti").hidden=tab!=="clienti";$("vProspect").hidden=tab!=="prospect";
+  $("vClienti").hidden=tab!=="clienti";$("vProspect").hidden=tab!=="prospect";$("vDash").hidden=tab!=="dashboard";$("addBtn").hidden=tab==="dashboard";
   $("nClienti").textContent=`(${live().length})`;$("nProspect").textContent=`(${P.filter(isOpen).length})`;
   $("sub").textContent=SUB[tab];$("addBtn").textContent=tab==="prospect"?"+ Nuovo prospect":"+ Nuovo account";
 }
@@ -66,11 +79,12 @@ function renderClienti(){
   const L=live(),cnt=k=>L.filter(a=>quad(a)===k).length;
   const c=k=>{const q=Q.find(x=>x.k===k);return `<button type="button" class="cell ${cls(k)} ${fQ===k?"on":""}" data-q="${k}" aria-pressed="${fQ===k}"><span>${k}</span><b>${cnt(k)}</b><small>${q.a}</small></button>`};
   $("mx").innerHTML=`<div class="ax v">Expansion alta</div>${c("Adopt")}${c("Grow")}<div class="ax v">Expansion bassa</div>${c("At Risk")}${c("Retain")}<div></div><div class="ax">Value basso</div><div class="ax">Value alto</div>`;
-  const tbd=L.filter(a=>a.future==="TBD").length,fcTot=A.reduce((s,a)=>s+(Number(a.forecast)||0),0),closed=A.length-L.length;
+  const tbd=L.filter(a=>a.future==="TBD").length,fcTot=r1(A.reduce((s,a)=>s+(revTot(a,dYear)||0),0)),closed=A.length-L.length;
   $("figs").innerHTML=`<div class="fg"><b>${L.length}</b><span>account attivi${closed?` · ${closed} chiusi`:""}</span></div>
   <div class="fg"><button type="button" data-f="tbd"><b>${tbd}</b><span>senza Future Owner (TBD)</span></button></div>
-  <div class="fg"><b>${fmtK(fcTot)} k€</b><span>forecast ricavi 2027 (totale)</span></div>
+  <div class="fg"><b>${fmtK(fcTot)} k€</b><span>forecast ricavi ${dYear} (totale)</span></div>
   <div class="fg"><button type="button" data-f="tnd"><b>${L.filter(a=>!a.target).length}</b><span>con quadrante target da definire</span></button></div>`;
+  $("thFc").textContent=`Forecast ricavi ${dYear} (k€)`;
   const os=owners();
   $("fOwner").innerHTML=`<option value="">Tutti i future owner</option>`+os.map(o=>`<option ${st.owner===o?"selected":""}>${esc(o)}</option>`).join("");
   $("fQuad").innerHTML=`<option value="">Tutti i quadranti</option>`+["Grow","Retain","Adopt","At Risk"].map(k=>`<option ${fQ===k?"selected":""}>${k}</option>`).join("");
@@ -84,7 +98,7 @@ function renderClienti(){
     <td class="sm c-n">${esc(a.n||"")}</td><td class="c-name"><span class="nm">${esc(a.name)}</span>${a.sub&&a.sub!=="-"&&a.sub!=="NA"?`<br><span class="sm">via ${esc(a.sub)}</span>`:""}</td>
     <td class="c-q">${k?`<span class="chip ${cls(k)}">${k}</span>`:""}</td><td class="sm c-act">${esc(act(k))}</td>
     <td class="c-t">${a.target&&Q.some(q=>q.k===a.target)?`<span class="chip ${cls(a.target)}">→ ${esc(a.target)}</span>`:`<span class="tgt">${ND}</span>`}</td>
-    <td class="c-cur">${esc(a.curr)}</td><td class="c-fut">${a.future==="TBD"?`<span class="tbd">TBD</span>`:esc(a.future)}</td><td class="st c-st">${esc(a.stato||"Attivo")}</td><td class="num c-fc">${a.forecast!=null?fmtK(a.forecast):`<span class="sm">—</span>`}</td></tr>`}).join("")
+    <td class="c-cur">${esc(a.curr)}</td><td class="c-fut">${a.future==="TBD"?`<span class="tbd">TBD</span>`:esc(a.future)}</td><td class="st c-st">${esc(a.stato||"Attivo")}</td><td class="num c-fc">${revTot(a,dYear)!=null?fmtK(revTot(a,dYear)):`<span class="sm">—</span>`}</td></tr>`}).join("")
     :`<tr><td colspan="9" class="empty">${A.length?"Nessun account corrisponde ai filtri.":"Ancora nessun account."}</td></tr>`;
 }
 
@@ -111,20 +125,39 @@ function openDr(a){
   const x=a||{name:"",sub:"-",value:"High",exp:"High",prev:"TBD",curr:"TBD",future:"TBD",stato:"Attivo",note:""};
   openPanel("dr");editing=a||null;
   $("drT").textContent=a?"Modifica account":"Nuovo account";
-  $("e_name").value=x.name||"";$("e_sub").value=x.sub||"";$("e_note").value=x.note||"";$("e_fc").value=x.forecast??"";$("e_newOwner").value="";
+  $("e_name").value=x.name||"";$("e_sub").value=x.sub||"";$("e_note").value=x.note||"";$("e_newOwner").value="";
   const os=owners();opt($("e_prev"),os,x.prev);opt($("e_curr"),os,x.curr);opt($("e_future"),os,x.future);opt($("e_stato"),STATI,x.stato||"Attivo");
+  revWork=JSON.parse(JSON.stringify(x.rev||{}));revAuto=false;
+  if(x.forecast!=null&&!revWork["2027"]){revWork["2027"]=autoSplit(Number(x.forecast));revAuto=true}
+  revYear=dYear||defaultYear();drawRev();
   pickQ=quad(x);drawPick();pickT=Q.some(q=>q.k===x.target)?x.target:"";drawPickT();$("fmMsg").textContent="";
   $("lastMod").textContent=a&&a.updatedAt?"Ultima modifica: "+fmtDate(a.updatedAt):"";
   $("del").hidden=!a;
   setTimeout(()=>$("e_name").focus(),60);
 }
+// Ricavi per quarter nella scheda cliente: si lavora su una copia (revWork), un anno alla volta.
+function drawRev(){
+  const ys=years();if(!ys.includes(revYear))ys.push(revYear);ys.sort();
+  $("e_year").innerHTML=ys.map(y=>`<option ${y===revYear?"selected":""}>${y}</option>`).join("");
+  const q=revWork[revYear]||[null,null,null,null];
+  $("e_q").innerHTML=q.map((v,i)=>`<label>Q${i+1}<input type="number" inputmode="decimal" min="0" step="0.1" data-q="${i}" value="${v??""}" placeholder="0"></label>`).join("");
+  revTotal();
+}
+function readRev(){
+  const q=[...$("e_q").querySelectorAll("input")].map(i=>{const v=i.value.trim();if(v==="")return null;const n=Number(v);if(!(n>=0))throw new Error("I ricavi per quarter devono essere numeri in k€ (es. 30).");return n});
+  revWork[revYear]=q;return q;
+}
+function revTotal(){
+  let q=[];try{q=readRev()}catch{}
+  $("e_qTot").textContent=`Totale ${revYear}: ${fmtD(r1(q.reduce((s,x)=>s+(x||0),0)),1)}`+(revAuto&&revYear==="2027"?" · diviso in 4 dal forecast annuale: correggi i quarter se serve":"");
+}
 async function save(ev){
   ev.preventDefault();
   const name=$("e_name").value.trim();if(!name){$("fmMsg").textContent="Il nome del cliente è obbligatorio.";return}
   if(!pickQ){$("fmMsg").textContent="Scegli un quadrante.";return}
-  const q=Q.find(x=>x.k===pickQ),no=$("e_newOwner").value.trim(),fcRaw=$("e_fc").value.trim();
-  if(fcRaw!==""&&!(Number(fcRaw)>=0)){$("fmMsg").textContent="Il forecast deve essere un numero in k€ (es. 120).";return}
-  const d={name,sub:$("e_sub").value.trim()||"-",value:q.v,exp:q.e,prev:$("e_prev").value,curr:$("e_curr").value,future:no||$("e_future").value,stato:$("e_stato").value,target:pickT,note:$("e_note").value.trim(),forecast:fcRaw===""?null:Number(fcRaw)};
+  const q=Q.find(x=>x.k===pickQ),no=$("e_newOwner").value.trim();
+  try{readRev()}catch(e){$("fmMsg").textContent=e.message;return}
+  const d={name,sub:$("e_sub").value.trim()||"-",value:q.v,exp:q.e,prev:$("e_prev").value,curr:$("e_curr").value,future:no||$("e_future").value,stato:$("e_stato").value,target:pickT,note:$("e_note").value.trim(),rev:revWork};
   $("save").disabled=true;$("fmMsg").textContent="Salvataggio…";
   try{
     if(editing)await api(`/api/accounts?id=${encodeURIComponent(editing.id)}`,{method:"PUT",body:{...d,baseUpdatedAt:editing.updatedAt}});
@@ -135,9 +168,9 @@ async function save(ev){
 }
 
 function csv(){
-  const h=["#","Cliente","Sub contractor","Value Realization","Expansion Potential","Account","Azione","Previous Account Owner","Current Account Owner","Future Account Owner (3 months)","Stato","Quadrante target","Forecast ricavi 2027 (k€)","Note"];
+  const h=["#","Cliente","Sub contractor","Value Realization","Expansion Potential","Account","Azione","Previous Account Owner","Current Account Owner","Future Account Owner (3 months)","Stato","Quadrante target",`Forecast ricavi ${dYear} (k€)`,...[1,2,3,4].map(i=>`Q${i} ${dYear} (k€)`),"Note"];
   const c=v=>{v=typeof v==="number"?v.toLocaleString("it-IT",{useGrouping:false}):String(v??"");return /[";\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
-  const body=[...A].sort((x,y)=>(x.n||999)-(y.n||999)).map(a=>[a.n,a.name,a.sub,a.value,a.exp,quad(a),act(quad(a)),a.prev,a.curr,a.future,a.stato,tgt(a),a.forecast,a.note].map(c).join(";"));
+  const body=[...A].sort((x,y)=>(x.n||999)-(y.n||999)).map(a=>[a.n,a.name,a.sub,a.value,a.exp,quad(a),act(quad(a)),a.prev,a.curr,a.future,a.stato,tgt(a),revTot(a,dYear),...(revQ(a,dYear)||["","","",""]),a.note].map(c).join(";"));
   return [h.join(";"),...body].join("\n");
 }
 
@@ -175,7 +208,7 @@ function renderProspect(){
   const tot=O.reduce((s,p)=>s+(Number(p.valore)||0),0),w=O.reduce((s,p)=>s+weighted(p),0);
   const due=O.filter(p=>p.nextDate&&p.nextDate<t0).length,noNext=O.filter(p=>!p.nextDate).length;
   const won=P.filter(p=>p.fase==="Vinto");
-  $("pFigs").innerHTML=`<div class="fg"><b>${fmtK(tot)} k€</b><span>pipeline 2027 · ${O.length} prospect aperti</span></div>
+  $("pFigs").innerHTML=`<div class="fg"><b>${fmtK(tot)} k€</b><span>pipeline totale · ${O.length} prospect aperti</span></div>
   <div class="fg"><b>${fmtK(Math.round(w*10)/10)} k€</b><span>pipeline pesata (valore × probabilità)</span></div>
   <div class="fg"><button type="button" data-f="due"><b class="${due?"due":""}">${due}</b><span>prossime azioni scadute${noNext?` · ${noNext} senza data`:""}</span></button></div>
   <div class="fg"><b>${won.length}</b><span>vinti · ${fmtK(won.reduce((s,p)=>s+(Number(p.valore)||0),0))} k€</span></div>`;
@@ -187,9 +220,10 @@ function renderProspect(){
   $("pFonte").innerHTML=`<option value="">Tutte le fonti</option>`+FONTI.map(f=>`<option ${pst.fonte===f?"selected":""}>${f}</option>`).join("");
   const t=pst.q.toLowerCase();
   const rows=P.filter(p=>(pst.fase==="open"?isOpen(p):!pst.fase||p.fase===pst.fase)&&(!pst.owner||p.owner===pst.owner)&&(!pst.fonte||p.fonte===pst.fonte)
-      &&(!pst.due||(isOpen(p)&&p.nextDate&&p.nextDate<t0))&&(!t||[p.name,p.contact,p.role,p.owner,p.nextAction,p.note,p.lostReason].join(" ").toLowerCase().includes(t)))
+      &&(!pst.due||(isOpen(p)&&p.nextDate&&p.nextDate<t0))&&(!pst.special||(isOpen(p)&&(pst.special==="late"?!!p.closeDate&&p.closeDate<t0:!p.closeDate)))&&(!t||[p.name,p.contact,p.role,p.owner,p.nextAction,p.note,p.lostReason].join(" ").toLowerCase().includes(t)))
     .sort((x,y)=>(isOpen(y)-isOpen(x))||(isOpen(x)?((x.nextDate||"9999")<(y.nextDate||"9999")?-1:(x.nextDate||"9999")>(y.nextDate||"9999")?1:0):(y.updatedAt||0)-(x.updatedAt||0))||String(x.name).localeCompare(y.name));
-  $("pClr").hidden=!(pst.fase!=="open"||pst.owner||pst.fonte||pst.due||pst.q);
+  $("pClr").hidden=!(pst.fase!=="open"||pst.owner||pst.fonte||pst.due||pst.q||pst.special);
+  $("pSpec").hidden=!pst.special;$("pSpec").textContent=pst.special==="late"?"Solo con chiusura scaduta ✕":"Solo senza data di chiusura ✕";
   $("ptb").innerHTML=rows.length?rows.map(p=>{const o=isOpen(p),late=o&&p.nextDate&&p.nextDate<t0,tod=o&&p.nextDate===t0;
     return `<tr tabindex="0" data-id="${esc(p.id)}" class="${o?"":"done"}">
     <td class="c-pn"><span class="nm">${esc(p.name)}</span>${p.contact?`<br><span class="sm">${esc(p.contact)}${p.role?` · ${esc(p.role)}`:""}</span>`:""}</td>
@@ -239,16 +273,16 @@ async function savePr(){
   finally{$("pSave").disabled=$("pConvert").disabled=false}
 }
 function pCsv(){
-  const h=["Azienda","Referente","Ruolo","Fase","Owner","Fonte","Valore stimato 2027 (k€)","Probabilità %","Pesato (k€)","Prossima azione","Entro il","Chiusura prevista","Motivo perso","Note"];
+  const h=["Azienda","Referente","Ruolo","Fase","Owner","Fonte","Valore stimato (k€)","Probabilità %","Pesato (k€)","Prossima azione","Entro il","Chiusura prevista","Motivo perso","Note"];
   const c=v=>{v=typeof v==="number"?v.toLocaleString("it-IT",{useGrouping:false}):String(v??"");return /[";\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
   return [h.join(";"),...P.map(p=>[p.name,p.contact,p.role,p.fase,p.owner,p.fonte,p.valore,probOf(p),p.valore!=null?Math.round(weighted(p)*10)/10:"",p.nextAction,fmtDay(p.nextDate),fmtDay(p.closeDate),p.lostReason,p.note].map(c).join(";"))].join("\n");
 }
 
-function setTab(t,push){tab=t==="prospect"?"prospect":"clienti";closeAll();if(push&&location.hash!=="#"+tab)history.replaceState(null,"","#"+tab);renderTabs()}
+function setTab(t,push){tab=TABS.includes(t)?t:"clienti";closeAll();hideTip();if(push&&location.hash!=="#"+tab)history.replaceState(null,"","#"+tab);renderTabs()}
 $("appView").querySelector(".tabs").addEventListener("click",e=>{const b=e.target.closest("[data-tab]");if(b)setTab(b.dataset.tab,true)});
-$("appView").querySelector(".tabs").addEventListener("keydown",e=>{if(e.key==="ArrowRight"||e.key==="ArrowLeft"){setTab(tab==="clienti"?"prospect":"clienti",true);document.querySelector(`[data-tab=${tab}]`).focus()}});
+$("appView").querySelector(".tabs").addEventListener("keydown",e=>{if(e.key==="ArrowRight"||e.key==="ArrowLeft"){const i=TABS.indexOf(tab)+(e.key==="ArrowRight"?1:-1);setTab(TABS[(i+TABS.length)%TABS.length],true);document.querySelector(`[data-tab=${tab}]`).focus()}});
 window.addEventListener("hashchange",()=>setTab(location.hash.slice(1)));
-tab=location.hash==="#prospect"?"prospect":"clienti";
+tab=TABS.includes(location.hash.slice(1))?location.hash.slice(1):"clienti";
 
 $("pFigs").addEventListener("click",e=>{if(e.target.closest("[data-f=due]")){pst.due=!pst.due;if(pst.due)pst.fase="open";renderProspect()}});
 $("pPhases").addEventListener("click",e=>{const b=e.target.closest("[data-fase]");if(!b)return;pst.fase=pst.fase===b.dataset.fase?"open":b.dataset.fase;renderProspect()});
@@ -256,7 +290,8 @@ $("pFase").addEventListener("change",e=>{pst.fase=e.target.value;renderProspect(
 $("pOwner").addEventListener("change",e=>{pst.owner=e.target.value;renderProspect()});
 $("pFonte").addEventListener("change",e=>{pst.fonte=e.target.value;renderProspect()});
 $("pq").addEventListener("input",e=>{pst.q=e.target.value;renderProspect()});
-$("pClr").addEventListener("click",()=>{Object.assign(pst,{q:"",fase:"open",owner:"",fonte:"",due:false});$("pq").value="";renderProspect()});
+$("pSpec").addEventListener("click",()=>{pst.special="";renderProspect()});
+$("pClr").addEventListener("click",()=>{Object.assign(pst,{q:"",fase:"open",owner:"",fonte:"",due:false,special:""});$("pq").value="";renderProspect()});
 const openPRow=tr=>{const p=P.find(x=>x.id===tr.dataset.id);if(p)openPr(p)};
 $("ptb").addEventListener("click",e=>{const tr=e.target.closest("tr[data-id]");if(tr)openPRow(tr)});
 $("ptb").addEventListener("keydown",e=>{const tr=e.target.closest("tr[data-id]");if(tr&&(e.key==="Enter"||e.key===" ")){e.preventDefault();openPRow(tr)}});
@@ -343,6 +378,160 @@ async function removeItem(kind,item,msgEl){
 }
 $("del").addEventListener("click",()=>{if(editing)removeItem("accounts",editing,$("fmMsg"))});
 $("pDel").addEventListener("click",()=>{if(pEditing)removeItem("prospects",pEditing,$("pfmMsg"))});
+
+$("e_year").addEventListener("change",e=>{try{readRev()}catch(err){$("fmMsg").textContent=err.message;e.target.value=revYear;return}revYear=e.target.value;drawRev()});
+$("e_q").addEventListener("input",()=>{if(revYear==="2027")revAuto=false;revTotal()});
+
+// ---------- dashboard ----------
+const QN=["Q1","Q2","Q3","Q4"];
+const qOf=d=>Math.floor((Number(d.slice(5,7))-1)/3);
+const sumA=a=>r1(a.reduce((s,x)=>s+x,0));
+const pct=(a,b)=>b>0?Math.round(a/b*100)+"%":"—";
+// Ricavi (dai quarter dei clienti) e pipeline pesata (prospect aperti, per data di chiusura) di un anno.
+function dashData(y){
+  const rev=[0,0,0,0],revIt=[[],[],[],[]],pipe=[0,0,0,0],tot=[0,0,0,0],pIt=[[],[],[],[]];
+  for(const a of A){const q=revQ(a,y);if(!q)continue;const auto=isAuto(a,y);q.forEach((v,i)=>{if(v>0){rev[i]+=v;revIt[i].push({kind:"a",id:a.id,name:a.name,v,auto})}})}
+  for(const p of P){
+    if(!isOpen(p)||!p.closeDate||p.closeDate.slice(0,4)!==y)continue;
+    const i=qOf(p.closeDate),w=weighted(p);pipe[i]+=w;tot[i]+=Number(p.valore)||0;
+    pIt[i].push({kind:"p",id:p.id,name:p.name,v:w,valore:Number(p.valore)||0,prob:probOf(p),fase:p.fase});
+  }
+  return {rev:rev.map(r1),revIt,pipe:pipe.map(r1),tot:tot.map(r1),pIt,bud:BUD[y]||null};
+}
+// Primi elementi di un quarter per il tooltip, più "+ altri N".
+function topList(items,row,max=5){
+  const s=[...items].sort((a,b)=>b.v-a.v),rest=s.slice(max);
+  return s.slice(0,max).map(row).join("")+(rest.length?`<div class="more">+ altri ${rest.length} (${fmtD(sumA(rest.map(x=>x.v)),1)})</div>`:"");
+}
+const tipRow=x=>`<div class="it"><span>${esc(x.name)}${x.auto?" *":""}${x.kind==="p"?`<small>${esc(x.fase)} · ${fmtD(x.valore,1)} × ${x.prob}%</small>`:""}</span><span>${fmtD(x.v,1)}</span></div>`;
+function niceMax(v){
+  if(!(v>0))return {max:100,step:25};
+  for(const s of [5,10,20,25,50,100,200,250,500,1000,2000,2500,5000,10000,20000,25000,50000,100000]){const n=Math.ceil(v*1.1/s);if(n<=5)return {max:n*s,step:s}}
+  const s=Math.pow(10,Math.ceil(Math.log10(v/4)));return {max:Math.ceil(v*1.1/s)*s,step:s};
+}
+// Istogramma per quarter (barre impilate se più serie) con linea del budget opzionale.
+function bars(svg,{key,series,target,label,aria}){
+  const W=520,H=280,L=48,R=8,T=18,B=30,ph=H-T-B,pw=W-L-R,bw=56,step=pw/4;
+  const top=Math.max(...[0,1,2,3].map(i=>series.reduce((s,se)=>s+se.data[i],0)),...(target||[0]));
+  const {max,step:ts}=niceMax(top),y=v=>T+ph-v/max*ph;let s="";
+  for(let t=0;t<=max+1e-9;t+=ts)s+=`<line class="g" x1="${L}" x2="${W-R}" y1="${y(t)}" y2="${y(t)}"/><text x="${L-8}" y="${y(t)+4}" text-anchor="end">${fmtK(t)}</text>`;
+  QN.forEach((q,i)=>{
+    const cx=L+step*i+step/2,x=cx-bw/2,segs=series.filter(se=>se.data[i]>0);let base=0;
+    segs.forEach((se,k)=>{
+      const v=se.data[i],bot=y(base)-(k?2:0),tp=y(base+v),r=k===segs.length-1?Math.max(0,Math.min(4,(bot-tp)/2)):0;
+      if(bot-tp>0.5)s+=`<path d="M${x},${bot} V${tp+r} q0,-${r} ${r},-${r} H${x+bw-r} q${r},0 ${r},${r} V${bot} Z" fill="${se.color}"/>`;
+      base+=v;
+    });
+    // l'etichetta del valore non deve finire sotto la linea del budget
+    let ly=y(base)-6;if(target&&Math.abs(ly-y(target[i]))<14)ly=Math.min(ly,y(target[i])-6);
+    s+=`<text class="val" x="${cx}" y="${ly}" text-anchor="middle">${fmtK(Math.round(base))}</text>`;
+    if(target)s+=`<line class="bud" x1="${x-10}" x2="${x+bw+10}" y1="${y(target[i])}" y2="${y(target[i])}"/>`;
+    s+=`<text x="${cx}" y="${H-10}" text-anchor="middle">${q} ${dYear}</text>`;
+    const on=!!(dSel&&dSel.key===key&&dSel.i===i);
+    s+=`<rect class="hit${on?" on":""}" x="${L+step*i+4}" y="${T}" width="${step-8}" height="${ph}" rx="6" data-key="${key}" data-i="${i}" tabindex="0" role="button" aria-pressed="${on}" aria-label="${esc(aria(i))}"/>`;
+  });
+  svg.innerHTML=s;svg._label=label;
+}
+function detailHTML(key,i,D){
+  const isRev=key==="rev",its=[...(isRev?D.revIt[i]:D.pIt[i])].sort((a,b)=>b.v-a.v);
+  const head=`<div class="d-lh"><b>${QN[i]} ${dYear} · ${isRev?`Clienti (${its.length})`:`Prospect aperti (${its.length})`} · ${fmtD(sumA(its.map(x=>x.v)),1)}</b><button type="button" class="d-lnk" data-dclose>Chiudi elenco</button></div>`;
+  if(!its.length)return head+`<p class="sm">${isRev?"Nessun cliente con ricavi in questo quarter.":"Nessun prospect aperto con chiusura in questo quarter."}</p>`;
+  return head+`<ul>${its.map(x=>`<li><button type="button" data-${x.kind}="${esc(x.id)}"><span>${esc(x.name)}${x.kind==="p"?`<small>${esc(x.fase)} · ${fmtD(x.valore,1)} × ${x.prob}%</small>`:x.auto?`<small>diviso in 4 dal forecast annuale</small>`:""}</span><span class="n">${fmtD(x.v,1)}</span></button></li>`).join("")}</ul>`;
+}
+function renderDash(){
+  if(!dYear)return;
+  const y=dYear,D=dashData(y),t0=today();
+  $("dYear").innerHTML=years().map(v=>`<option ${v===y?"selected":""}>${v}</option>`).join("");
+  $("budBtn").textContent=D.bud?"Modifica budget":"Imposta budget";
+  const rT=sumA(D.rev),pT=sumA(D.pipe),bT=D.bud?sumA(D.bud):null,n=D.pIt.flat().length;
+  const kpi=(l,v,d,c="")=>`<div class="d-kpi"><div class="l">${l}</div><div class="v ${c}">${v}</div><div class="d">${d}</div></div>`;
+  $("dKpi").innerHTML=kpi(`Forecast ricavi ${y}`,fmtD(rT),bT?`<b>${pct(rT,bT)}</b> del budget di ${fmtD(bT)}`:`budget ${y} non impostato`)
+    +(bT!=null?kpi("Gap da budget",(rT>=bT?"+":"−")+fmtD(Math.abs(r1(rT-bT))),rT>=bT?"forecast ricavi sopra il budget":"budget − forecast ricavi",rT>=bT?"d-up":"d-down"):kpi("Gap da budget","—","imposta il budget dell'anno"))
+    +kpi(`Pipeline pesata ${y}`,fmtD(pT),`su ${fmtD(sumA(D.tot))} di pipeline totale · ${n} prospect`)
+    +kpi("Copertura budget",bT?pct(rT+pT,bT):"—","(forecast + pipeline pesata) / budget");
+  // avvisi: valgono per tutti gli anni
+  const O=P.filter(isOpen),nd=O.filter(p=>!p.closeDate),late=O.filter(p=>p.closeDate&&p.closeDate<t0).sort((a,b)=>a.closeDate<b.closeDate?-1:1);
+  const ago=d=>{const g=Math.round((Date.parse(t0)-Date.parse(d))/864e5);return g===1?"ieri":`${g} giorni fa`};
+  let w="";
+  if(nd.length)w+=`<div class="d-warn"><span aria-hidden="true">⚠️</span><span>${nd.length===1?"1 prospect aperto":`${nd.length} prospect aperti`} senza data di chiusura (valore pesato ${fmtD(sumA(nd.map(weighted)),1)}) non ${nd.length===1?"è":"sono"} nei grafici · <button type="button" class="d-lnk" data-go="nodate">vedi nel tab Prospect</button></span></div>`;
+  if(late.length)w+=`<div class="d-warn d-late"><span aria-hidden="true">⏰</span><span><b>${late.length===1?"1 prospect aperto ha":`${late.length} prospect aperti hanno`} la data di chiusura scaduta</b> (valore pesato ${fmtD(sumA(late.map(weighted)),1)}) · <button type="button" class="d-lnk" data-go="late">vedi nel tab Prospect</button>
+    <span class="d-det">${late.slice(0,5).map(p=>`<button type="button" class="d-lnk" data-p="${esc(p.id)}">${esc(p.name)}</button> · ${esc(p.fase)} · doveva chiudersi il ${fmtDay(p.closeDate)} (${ago(p.closeDate)})`).join(" &nbsp;·&nbsp; ")}${late.length>5?` &nbsp;·&nbsp; + altri ${late.length-5}`:""}</span></span></div>`;
+  $("dWarn").innerHTML=w;
+  // grafici
+  const st=$("dStack").checked;
+  $("lg2").innerHTML=`<span><i style="background:var(--teal)"></i>Forecast ricavi</span>`+(st?`<span><i style="background:var(--teal2)"></i>+ Pipeline pesata</span>`:"")+(D.bud?`<span><i class="ln"></i>Budget</span>`:`<span>Budget ${y} non impostato</span>`);
+  const series=[{data:D.rev,color:"var(--teal)"}];if(st)series.push({data:D.pipe,color:"var(--teal2)"});
+  bars($("c2"),{key:"rev",series,target:D.bud,
+    aria:i=>`${QN[i]} ${y}: forecast ricavi ${fmtD(D.rev[i],1)}${D.bud?`, budget ${fmtD(D.bud[i])}`:""}. Premi Invio per l'elenco dei clienti.`,
+    label:i=>{const b=D.bud?D.bud[i]:null,dv=b!=null?r1(D.rev[i]-b):0;
+      return `<b>${QN[i]} ${y}</b><br>Forecast ricavi: ${fmtD(D.rev[i],1)}`
+      +(b!=null?`<br>Budget: ${fmtD(b)}<br>Scostamento: ${dv>=0?"+":"−"}${fmtD(Math.abs(dv),1)} (${pct(D.rev[i],b)})`:"")
+      +(st?`<br>+ Pipeline pesata: ${fmtD(D.pipe[i],1)}`+(b?`<br>Copertura: ${pct(D.rev[i]+D.pipe[i],b)}`:""):"")
+      +`<div class="hd">Clienti principali</div>`+(D.revIt[i].length?topList(D.revIt[i],tipRow):`<div class="more">nessuno</div>`)
+      +(D.revIt[i].some(x=>x.auto)?`<div class="more">* forecast annuale 2027 diviso in 4</div>`:"")
+      +(st&&D.pIt[i].length?`<div class="hd">Prospect principali (pesato)</div>`+topList(D.pIt[i],tipRow,3):"")
+      +`<div class="more">Clic per l'elenco completo</div>`}});
+  bars($("c1"),{key:"pipe",series:[{data:D.pipe,color:"var(--teal)"}],
+    aria:i=>`${QN[i]} ${y}: pipeline pesata ${fmtD(D.pipe[i],1)}, ${D.pIt[i].length} prospect. Premi Invio per l'elenco.`,
+    label:i=>`<b>${QN[i]} ${y}</b><br>Pipeline pesata: ${fmtD(D.pipe[i],1)} · totale ${fmtD(D.tot[i],1)}<br>${D.pIt[i].length} prospect aperti`
+      +(D.pIt[i].length?`<div class="hd">Prospect · fase · valore × prob. = pesato</div>`+topList(D.pIt[i],tipRow):"")+`<div class="more">Clic per l'elenco completo</div>`});
+  $("d2").innerHTML=dSel&&dSel.key==="rev"?detailHTML("rev",dSel.i,D):"";
+  $("d1").innerHTML=dSel&&dSel.key==="pipe"?detailHTML("pipe",dSel.i,D):"";
+  $("t2").innerHTML=`<tr><th>Quarter</th><th>Forecast</th><th>Budget</th><th>Scost.</th><th>Pipeline pesata</th></tr>`+QN.map((q,i)=>`<tr><td>${q} ${y}</td><td>${fmtK(D.rev[i])}</td><td>${D.bud?fmtK(D.bud[i]):"—"}</td><td>${D.bud?fmtK(r1(D.rev[i]-D.bud[i])):"—"}</td><td>${fmtK(D.pipe[i])}</td></tr>`).join("")
+    +`<tr class="tot"><td>Totale</td><td>${fmtK(rT)}</td><td>${bT!=null?fmtK(bT):"—"}</td><td>${bT!=null?fmtK(r1(rT-bT)):"—"}</td><td>${fmtK(pT)}</td></tr>`;
+  $("t1").innerHTML=`<tr><th>Quarter</th><th>Pesata</th><th>Totale</th><th>N. prospect</th></tr>`+QN.map((q,i)=>`<tr><td>${q} ${y}</td><td>${fmtK(D.pipe[i])}</td><td>${fmtK(D.tot[i])}</td><td>${D.pIt[i].length}</td></tr>`).join("")
+    +`<tr class="tot"><td>Totale</td><td>${fmtK(pT)}</td><td>${fmtK(sumA(D.tot))}</td><td>${n}</td></tr>`;
+}
+// tooltip
+function showTip(x,yy,html){
+  const t=$("dTip");t.innerHTML=html;t.classList.add("on");
+  const w=t.offsetWidth,h=t.offsetHeight;
+  t.style.left=Math.max(8,Math.min(x+14,innerWidth-w-8))+"px";
+  t.style.top=(yy+14+h>innerHeight-8?Math.max(8,yy-h-14):yy+14)+"px";
+}
+function hideTip(){$("dTip").classList.remove("on")}
+function selBar(key,i,kb){
+  dSel=dSel&&dSel.key===key&&dSel.i===i?null:{key,i};hideTip();renderDash();
+  if(kb)$(key==="rev"?"c2":"c1").querySelector(`rect[data-i="${i}"]`)?.focus();
+}
+for(const id of ["c1","c2"]){
+  const svg=$(id),hit=e=>e.target.closest&&e.target.closest("rect.hit");
+  svg.addEventListener("mousemove",e=>{const r=hit(e);if(r)showTip(e.clientX,e.clientY,svg._label(+r.dataset.i));else hideTip()});
+  svg.addEventListener("mouseleave",hideTip);
+  svg.addEventListener("focusin",e=>{const r=hit(e);if(r){const b=r.getBoundingClientRect();showTip(b.left+b.width/2,b.top+40,svg._label(+r.dataset.i))}});
+  svg.addEventListener("focusout",hideTip);
+  svg.addEventListener("click",e=>{const r=hit(e);if(r)selBar(r.dataset.key,+r.dataset.i,false)});
+  svg.addEventListener("keydown",e=>{const r=hit(e);if(r&&(e.key==="Enter"||e.key===" ")){e.preventDefault();selBar(r.dataset.key,+r.dataset.i,true)}});
+}
+window.addEventListener("scroll",hideTip,{passive:true});
+$("dStack").addEventListener("change",renderDash);
+$("dYear").addEventListener("change",e=>{dYear=e.target.value;dSel=null;$("bud").hidden=true;render()});
+$("vDash").addEventListener("click",e=>{
+  const go=e.target.closest("[data-go]"),a=e.target.closest("[data-a]"),p=e.target.closest("[data-p]");
+  if(go){Object.assign(pst,{special:go.dataset.go,fase:"open",due:false});setTab("prospect",true);render();return}
+  if(a){const x=A.find(v=>v.id===a.dataset.a);if(x)openDr(x);return}
+  if(p){const x=P.find(v=>v.id===p.dataset.p);if(x)openPr(x);return}
+  if(e.target.closest("[data-dclose]")){dSel=null;renderDash()}
+});
+// budget dell'anno scelto
+function budTotal(){const v=[...$("budQ").querySelectorAll("input")].map(i=>Number(i.value)||0);$("budTot").textContent="Totale "+fmtD(sumA(v))}
+$("budBtn").addEventListener("click",()=>{
+  if(!$("bud").hidden){$("bud").hidden=true;return}
+  const b=BUD[dYear]||[];$("budY").textContent=dYear;$("budMsg").textContent="";
+  $("budQ").innerHTML=QN.map((q,i)=>`<label>${q}<input type="number" inputmode="decimal" min="0" step="10" data-b="${i}" value="${b[i]??""}" required></label>`).join("")+`<p class="d-tot" id="budTot"></p>`;
+  budTotal();$("bud").hidden=false;$("budQ").querySelector("input").focus();
+});
+$("budQ").addEventListener("input",budTotal);
+$("budNo").addEventListener("click",()=>{$("bud").hidden=true});
+$("bud").addEventListener("submit",async e=>{
+  e.preventDefault();
+  const q=[...$("budQ").querySelectorAll("input")].map(i=>i.value.trim()===""?NaN:Number(i.value));
+  if(q.some(v=>!(v>=0))){$("budMsg").textContent="Inserisci il budget di tutti e 4 i quarter, in k€ (anche 0).";return}
+  $("budSave").disabled=true;$("budMsg").textContent="Salvataggio…";
+  try{const r=await api(`/api/budget?year=${encodeURIComponent(dYear)}`,{method:"PUT",body:{q}});BUD[dYear]=r.q;$("bud").hidden=true;render()}
+  catch(err){$("budMsg").textContent=err.message}
+  finally{$("budSave").disabled=false}
+});
 
 // avvio: se la sessione è valida si entra direttamente
 fetch("/api/me",{credentials:"same-origin"}).then(r=>r.ok?r.json():null).then(d=>d?showApp():showLogin()).catch(showLogin);
