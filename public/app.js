@@ -32,7 +32,7 @@ const weighted=p=>(Number(p.valore)||0)*probOf(p)/100;
 const r1=v=>Math.round(v*10)/10;
 const fmtD=(v,d=0)=>Number(v).toLocaleString("it-IT",{maximumFractionDigits:d,useGrouping:"always"})+" k€";
 const curYear=()=>String(new Date().getFullYear());
-// Ricavi per quarter di un cliente in un anno. Un cliente con solo il vecchio "forecast 2027"
+// Ricavi (contratti firmati) per quarter di un cliente in un anno. Un cliente con solo il vecchio valore annuale "forecast" 2027
 // viene diviso in 4 parti uguali finché qualcuno non inserisce i quarter.
 function autoSplit(t){const q=r1(t/4);return [q,q,q,r1(t-3*q)]}
 const isAuto=(a,y)=>y==="2027"&&!(a.rev&&a.rev[y])&&a.forecast!=null;
@@ -82,9 +82,9 @@ function renderClienti(){
   const tbd=L.filter(a=>a.future==="TBD").length,fcTot=r1(A.reduce((s,a)=>s+(revTot(a,dYear)||0),0)),closed=A.length-L.length;
   $("figs").innerHTML=`<div class="fg"><b>${L.length}</b><span>account attivi${closed?` · ${closed} chiusi`:""}</span></div>
   <div class="fg"><button type="button" data-f="tbd"><b>${tbd}</b><span>senza Future Owner (TBD)</span></button></div>
-  <div class="fg"><b>${fmtK(fcTot)} k€</b><span>forecast ricavi ${dYear} (totale)</span></div>
+  <div class="fg"><b>${fmtK(fcTot)} k€</b><span>ricavi ${dYear} (totale, contratti firmati)</span></div>
   <div class="fg"><button type="button" data-f="tnd"><b>${L.filter(a=>!a.target).length}</b><span>con quadrante target da definire</span></button></div>`;
-  $("thFc").textContent=`Forecast ricavi ${dYear} (k€)`;
+  $("thFc").textContent=`Ricavi ${dYear} (k€)`;
   const os=owners();
   $("fOwner").innerHTML=`<option value="">Tutti i future owner</option>`+os.map(o=>`<option ${st.owner===o?"selected":""}>${esc(o)}</option>`).join("");
   $("fQuad").innerHTML=`<option value="">Tutti i quadranti</option>`+["Grow","Retain","Adopt","At Risk"].map(k=>`<option ${fQ===k?"selected":""}>${k}</option>`).join("");
@@ -149,7 +149,7 @@ function readRev(){
 }
 function revTotal(){
   let q=[];try{q=readRev()}catch{}
-  $("e_qTot").textContent=`Totale ${revYear}: ${fmtD(r1(q.reduce((s,x)=>s+(x||0),0)),1)}`+(revAuto&&revYear==="2027"?" · diviso in 4 dal forecast annuale: correggi i quarter se serve":"");
+  $("e_qTot").textContent=`Totale ${revYear}: ${fmtD(r1(q.reduce((s,x)=>s+(x||0),0)),1)}`+(revAuto&&revYear==="2027"?" · diviso in 4 dal valore annuale 2027: correggi i quarter se serve":"");
 }
 async function save(ev){
   ev.preventDefault();
@@ -168,7 +168,7 @@ async function save(ev){
 }
 
 function csv(){
-  const h=["#","Cliente","Sub contractor","Value Realization","Expansion Potential","Account","Azione","Previous Account Owner","Current Account Owner","Future Account Owner (3 months)","Stato","Quadrante target",`Forecast ricavi ${dYear} (k€)`,...[1,2,3,4].map(i=>`Q${i} ${dYear} (k€)`),"Note"];
+  const h=["#","Cliente","Sub contractor","Value Realization","Expansion Potential","Account","Azione","Previous Account Owner","Current Account Owner","Future Account Owner (3 months)","Stato","Quadrante target",`Ricavi ${dYear} (k€)`,...[1,2,3,4].map(i=>`Q${i} ${dYear} (k€)`),"Note"];
   const c=v=>{v=typeof v==="number"?v.toLocaleString("it-IT",{useGrouping:false}):String(v??"");return /[";\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
   const body=[...A].sort((x,y)=>(x.n||999)-(y.n||999)).map(a=>[a.n,a.name,a.sub,a.value,a.exp,quad(a),act(quad(a)),a.prev,a.curr,a.future,a.stato,tgt(a),revTot(a,dYear),...(revQ(a,dYear)||["","","",""]),a.note].map(c).join(";"));
   return [h.join(";"),...body].join("\n");
@@ -303,7 +303,7 @@ $("pConvert").addEventListener("click",async()=>{
     html:`Viene creato un nuovo account <b>${esc(name)}</b> nella vista Clienti (quadrante iniziale Adopt, da rivedere) e il prospect passa a Vinto.`}))return;
   const id=await savePr();if(!id)return;
   try{const {accountId}=await api(`/api/prospects?id=${encodeURIComponent(id)}&action=convert`,{method:"POST",body:{}});
-    await load();setTab("clienti",true);const a=A.find(x=>x.id===accountId);if(a)openDr(a);$("fmMsg").textContent="Account creato dal prospect: controlla quadrante, owner e forecast, poi salva.";}
+    await load();setTab("clienti",true);const a=A.find(x=>x.id===accountId);if(a)openDr(a);$("fmMsg").textContent="Account creato dal prospect: controlla quadrante, owner e ricavi per quarter, poi salva.";}
   catch(e){$("pfmMsg").textContent=e.message}
 });
 $("pConv").addEventListener("click",e=>{if(e.target.id==="pGoAcc"){const a=A.find(x=>x.id===pEditing?.convertedTo);if(a){setTab("clienti",true);openDr(a)}}});
@@ -436,7 +436,7 @@ function detailHTML(key,i,D){
   const isRev=key==="rev",its=[...(isRev?D.revIt[i]:D.pIt[i])].sort((a,b)=>b.v-a.v);
   const head=`<div class="d-lh"><b>${QN[i]} ${dYear} · ${isRev?`Clienti (${its.length})`:`Prospect aperti (${its.length})`} · ${fmtD(sumA(its.map(x=>x.v)),1)}</b><button type="button" class="d-lnk" data-dclose>Chiudi elenco</button></div>`;
   if(!its.length)return head+`<p class="sm">${isRev?"Nessun cliente con ricavi in questo quarter.":"Nessun prospect aperto con chiusura in questo quarter."}</p>`;
-  return head+`<ul>${its.map(x=>`<li><button type="button" data-${x.kind}="${esc(x.id)}"><span>${esc(x.name)}${x.kind==="p"?`<small>${esc(x.fase)} · ${fmtD(x.valore,1)} × ${x.prob}%</small>`:x.auto?`<small>diviso in 4 dal forecast annuale</small>`:""}</span><span class="n">${fmtD(x.v,1)}</span></button></li>`).join("")}</ul>`;
+  return head+`<ul>${its.map(x=>`<li><button type="button" data-${x.kind}="${esc(x.id)}"><span>${esc(x.name)}${x.kind==="p"?`<small>${esc(x.fase)} · ${fmtD(x.valore,1)} × ${x.prob}%</small>`:x.auto?`<small>diviso in 4 dal valore annuale 2027</small>`:""}</span><span class="n">${fmtD(x.v,1)}</span></button></li>`).join("")}</ul>`;
 }
 function renderDash(){
   if(!dYear)return;
@@ -445,10 +445,10 @@ function renderDash(){
   $("budBtn").textContent=D.bud?"Modifica budget":"Imposta budget";
   const rT=sumA(D.rev),pT=sumA(D.pipe),bT=D.bud?sumA(D.bud):null,n=D.pIt.flat().length;
   const kpi=(l,v,d,c="")=>`<div class="d-kpi"><div class="l">${l}</div><div class="v ${c}">${v}</div><div class="d">${d}</div></div>`;
-  $("dKpi").innerHTML=kpi(`Forecast ricavi ${y}`,fmtD(rT),bT?`<b>${pct(rT,bT)}</b> del budget di ${fmtD(bT)}`:`budget ${y} non impostato`)
-    +(bT!=null?kpi("Gap da budget",(rT>=bT?"+":"−")+fmtD(Math.abs(r1(rT-bT))),rT>=bT?"forecast ricavi sopra il budget":"budget − forecast ricavi",rT>=bT?"d-up":"d-down"):kpi("Gap da budget","—","imposta il budget dell'anno"))
+  $("dKpi").innerHTML=kpi(`Ricavi ${y}`,fmtD(rT),bT?`<b>${pct(rT,bT)}</b> del budget di ${fmtD(bT)}`:`budget ${y} non impostato`)
+    +(bT!=null?kpi("Gap da budget",(rT>=bT?"+":"−")+fmtD(Math.abs(r1(rT-bT))),rT>=bT?"ricavi sopra il budget":"budget − ricavi",rT>=bT?"d-up":"d-down"):kpi("Gap da budget","—","imposta il budget dell'anno"))
     +kpi(`Pipeline pesata ${y}`,fmtD(pT),`su ${fmtD(sumA(D.tot))} di pipeline totale · ${n} prospect`)
-    +kpi("Copertura budget",bT?pct(rT+pT,bT):"—","(forecast + pipeline pesata) / budget");
+    +kpi("Copertura budget",bT?pct(rT+pT,bT):"—","(ricavi + pipeline pesata) / budget");
   // avvisi: valgono per tutti gli anni
   const O=P.filter(isOpen),nd=O.filter(p=>!p.closeDate),late=O.filter(p=>p.closeDate&&p.closeDate<t0).sort((a,b)=>a.closeDate<b.closeDate?-1:1);
   const ago=d=>{const g=Math.round((Date.parse(t0)-Date.parse(d))/864e5);return g===1?"ieri":`${g} giorni fa`};
@@ -459,16 +459,16 @@ function renderDash(){
   $("dWarn").innerHTML=w;
   // grafici
   const st=$("dStack").checked;
-  $("lg2").innerHTML=`<span><i style="background:var(--teal)"></i>Forecast ricavi</span>`+(st?`<span><i style="background:var(--teal2)"></i>+ Pipeline pesata</span>`:"")+(D.bud?`<span><i class="ln"></i>Budget</span>`:`<span>Budget ${y} non impostato</span>`);
+  $("lg2").innerHTML=`<span><i style="background:var(--teal)"></i>Ricavi</span>`+(st?`<span><i style="background:var(--teal2)"></i>+ Pipeline pesata</span>`:"")+(D.bud?`<span><i class="ln"></i>Budget</span>`:`<span>Budget ${y} non impostato</span>`);
   const series=[{data:D.rev,color:"var(--teal)"}];if(st)series.push({data:D.pipe,color:"var(--teal2)"});
   bars($("c2"),{key:"rev",series,target:D.bud,
-    aria:i=>`${QN[i]} ${y}: forecast ricavi ${fmtD(D.rev[i],1)}${D.bud?`, budget ${fmtD(D.bud[i])}`:""}. Premi Invio per l'elenco dei clienti.`,
+    aria:i=>`${QN[i]} ${y}: ricavi ${fmtD(D.rev[i],1)}${D.bud?`, budget ${fmtD(D.bud[i])}`:""}. Premi Invio per l'elenco dei clienti.`,
     label:i=>{const b=D.bud?D.bud[i]:null,dv=b!=null?r1(D.rev[i]-b):0;
-      return `<b>${QN[i]} ${y}</b><br>Forecast ricavi: ${fmtD(D.rev[i],1)}`
+      return `<b>${QN[i]} ${y}</b><br>Ricavi: ${fmtD(D.rev[i],1)}`
       +(b!=null?`<br>Budget: ${fmtD(b)}<br>Scostamento: ${dv>=0?"+":"−"}${fmtD(Math.abs(dv),1)} (${pct(D.rev[i],b)})`:"")
       +(st?`<br>+ Pipeline pesata: ${fmtD(D.pipe[i],1)}`+(b?`<br>Copertura: ${pct(D.rev[i]+D.pipe[i],b)}`:""):"")
       +`<div class="hd">Clienti principali</div>`+(D.revIt[i].length?topList(D.revIt[i],tipRow):`<div class="more">nessuno</div>`)
-      +(D.revIt[i].some(x=>x.auto)?`<div class="more">* forecast annuale 2027 diviso in 4</div>`:"")
+      +(D.revIt[i].some(x=>x.auto)?`<div class="more">* valore annuale 2027 diviso in 4</div>`:"")
       +(st&&D.pIt[i].length?`<div class="hd">Prospect principali (pesato)</div>`+topList(D.pIt[i],tipRow,3):"")
       +`<div class="more">Clic per l'elenco completo</div>`}});
   bars($("c1"),{key:"pipe",series:[{data:D.pipe,color:"var(--teal)"}],
@@ -477,7 +477,7 @@ function renderDash(){
       +(D.pIt[i].length?`<div class="hd">Prospect · fase · valore × prob. = pesato</div>`+topList(D.pIt[i],tipRow):"")+`<div class="more">Clic per l'elenco completo</div>`});
   $("d2").innerHTML=dSel&&dSel.key==="rev"?detailHTML("rev",dSel.i,D):"";
   $("d1").innerHTML=dSel&&dSel.key==="pipe"?detailHTML("pipe",dSel.i,D):"";
-  $("t2").innerHTML=`<tr><th>Quarter</th><th>Forecast</th><th>Budget</th><th>Scost.</th><th>Pipeline pesata</th></tr>`+QN.map((q,i)=>`<tr><td>${q} ${y}</td><td>${fmtK(D.rev[i])}</td><td>${D.bud?fmtK(D.bud[i]):"—"}</td><td>${D.bud?fmtK(r1(D.rev[i]-D.bud[i])):"—"}</td><td>${fmtK(D.pipe[i])}</td></tr>`).join("")
+  $("t2").innerHTML=`<tr><th>Quarter</th><th>Ricavi</th><th>Budget</th><th>Scost.</th><th>Pipeline pesata</th></tr>`+QN.map((q,i)=>`<tr><td>${q} ${y}</td><td>${fmtK(D.rev[i])}</td><td>${D.bud?fmtK(D.bud[i]):"—"}</td><td>${D.bud?fmtK(r1(D.rev[i]-D.bud[i])):"—"}</td><td>${fmtK(D.pipe[i])}</td></tr>`).join("")
     +`<tr class="tot"><td>Totale</td><td>${fmtK(rT)}</td><td>${bT!=null?fmtK(bT):"—"}</td><td>${bT!=null?fmtK(r1(rT-bT)):"—"}</td><td>${fmtK(pT)}</td></tr>`;
   $("t1").innerHTML=`<tr><th>Quarter</th><th>Pesata</th><th>Totale</th><th>N. prospect</th></tr>`+QN.map((q,i)=>`<tr><td>${q} ${y}</td><td>${fmtK(D.pipe[i])}</td><td>${fmtK(D.tot[i])}</td><td>${D.pIt[i].length}</td></tr>`).join("")
     +`<tr class="tot"><td>Totale</td><td>${fmtK(pT)}</td><td>${fmtK(sumA(D.tot))}</td><td>${n}</td></tr>`;

@@ -55,7 +55,7 @@
       <button class="chipf" id="clr" type="button" hidden>Azzera filtri</button>
     </div>
     <table class="stack">
-      <thead><tr><th>#</th><th>Cliente</th><th>Quadrante</th><th>Azione</th><th>Quadrante target</th><th>Owner attuale</th><th>Future owner (3 mesi)</th><th>Stato</th><th class="num" id="thFc">Forecast ricavi 2027 (k€)</th></tr></thead>
+      <thead><tr><th>#</th><th>Cliente</th><th>Quadrante</th><th>Azione</th><th>Quadrante target</th><th>Owner attuale</th><th>Future owner (3 mesi)</th><th>Stato</th><th class="num" id="thFc">Ricavi 2027 (k€)</th></tr></thead>
       <tbody id="tb"></tbody>
     </table>
     <p class="note">Tocca una riga per rinominare, cambiare quadrante attuale e target, owner o stato. Ogni modifica viene salvata subito e la vedono tutti. Gli account "Chiuso" restano in elenco ma escono dai conteggi.</p>
@@ -98,7 +98,7 @@
       <div class="d-charts">
         <section class="d-card" aria-labelledby="c2T">
           <h2 id="c2T">Ricavi per quarter vs budget</h2>
-          <p class="d-s">Somma dei ricavi per quarter dei clienti (tab Clienti) · k€</p>
+          <p class="d-s">Contratti firmati dei clienti (tab Clienti), per quarter · k€</p>
           <div class="d-lg" id="lg2"></div>
           <label class="d-opt"><input type="checkbox" id="dStack"> Aggiungi la pipeline pesata sopra i ricavi (copertura del budget)</label>
           <svg id="c2" viewBox="0 0 520 280" role="group" aria-label="Ricavi per quarter rispetto al budget"></svg>
@@ -115,7 +115,7 @@
           <details><summary>Vedi tabella</summary><table class="d-tab" id="t1"></table></details>
         </section>
       </div>
-      <p class="note">Passa il mouse su una barra per il dettaglio; cliccala per l'elenco completo. I ricavi vengono dai quarter inseriti nella scheda di ogni cliente: se un cliente ha solo il forecast annuale 2027, viene diviso in 4 parti uguali. La pipeline conta solo i prospect aperti (non Vinti né Persi).</p>
+      <p class="note">Passa il mouse su una barra per il dettaglio; cliccala per l'elenco completo. I ricavi sono quelli dei contratti firmati, inseriti per quarter nella scheda di ogni cliente: se un cliente ha solo il valore annuale 2027, viene diviso in 4 parti uguali. La pipeline conta solo i prospect aperti (non Vinti né Persi).</p>
     </section>
   </main>
 </div>
@@ -139,7 +139,7 @@
       <label class="f"><span>Future owner (3 mesi)</span><select id="e_future"></select></label>
       <label class="f"><span>Stato</span><select id="e_stato"></select></label>
     </div>
-    <div class="f"><span>Forecast ricavi per quarter (k€)</span>
+    <div class="f"><span>Ricavi per quarter (k€) · da contratti firmati</span>
       <div class="e-rev">
         <label class="sm">Anno <select id="e_year" aria-label="Anno dei ricavi"></select></label>
         <div class="d-q" id="e_q"></div>

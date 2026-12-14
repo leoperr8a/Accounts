@@ -4,7 +4,7 @@ La pagina dell'artifact "Techstar Account Portfolio" (matrice Value Realization 
 pubblicata su **Vercel** con:
 
 - **accesso protetto** da un utente e una password condivisi;
-- tre viste: **Clienti** (matrice, forecast ricavi per quarter), **Prospect** (lead qualificati non ancora clienti: fasi, pipeline e pipeline pesata, prossime azioni, conversione in cliente) e **Dashboard** (andamento per quarter rispetto al budget);
+- tre viste: **Clienti** (matrice, ricavi da contratti firmati per quarter), **Prospect** (lead qualificati non ancora clienti: fasi, pipeline e pipeline pesata, prossime azioni, conversione in cliente) e **Dashboard** (andamento per quarter rispetto al budget);
 - **dati salvati su Upstash Redis**: ogni account e ogni prospect conserva sempre il suo stato più recente, visibile a tutti;
 - **notifiche email sui prospect** (creazione, cambio fase, cambio data di chiusura, eliminazione) per chi si iscrive con un indirizzo @techstar.it;
 - avviso se due persone modificano lo stesso account nello stesso momento, invece di sovrascrivere;
@@ -14,11 +14,11 @@ Al primo avvio vengono caricati i 13 account copiati dall'artifact (`lib/seed.js
 
 ## Dashboard
 
-- **Anno**: si sceglie in alto; vale anche per la colonna "Forecast ricavi" del tab Clienti.
-- **Ricavi per quarter vs budget**: somma dei ricavi Q1–Q4 inseriti nella scheda di ogni cliente (sezione "Forecast ricavi per quarter", un anno alla volta). Un cliente che ha solo il vecchio forecast annuale 2027 viene diviso in 4 parti uguali finché non si inseriscono i quarter. La casella "copertura" aggiunge sopra la pipeline pesata.
+- **Anno**: si sceglie in alto; vale anche per la colonna "Ricavi" del tab Clienti.
+- **Ricavi per quarter vs budget**: somma dei ricavi Q1–Q4 da contratti firmati, inseriti nella scheda di ogni cliente (sezione "Ricavi per quarter", un anno alla volta). Le opportunità non ancora firmate stanno nei Prospect. Un cliente che ha solo il vecchio forecast annuale 2027 viene diviso in 4 parti uguali finché non si inseriscono i quarter. La casella "copertura" aggiunge sopra la pipeline pesata.
 - **Pipeline pesata per quarter**: valore × probabilità dei prospect aperti (non Vinti né Persi), nel quarter della data di chiusura prevista.
 - **Budget**: "Modifica budget" imposta i 4 quarter dell'anno scelto (salvato per anno).
-- **Riquadri**: forecast ricavi e % del budget, gap da budget, pipeline pesata, copertura = (forecast + pipeline pesata) / budget.
+- **Riquadri**: ricavi e % del budget, gap da budget, pipeline pesata, copertura = (ricavi + pipeline pesata) / budget.
 - **Avvisi**: prospect aperti senza data di chiusura (non entrano nei grafici) e prospect aperti con la data di chiusura già passata; i link aprono il tab Prospect filtrato.
 - Passando sulle barre si vedono i clienti o prospect principali del quarter; cliccando una barra si apre l'elenco completo, da cui si apre la scheda.
 
