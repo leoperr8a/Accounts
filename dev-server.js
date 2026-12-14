@@ -6,7 +6,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const routes = { "/api/login": require("./api/login"), "/api/logout": require("./api/logout"), "/api/me": require("./api/me"), "/api/accounts": require("./api/accounts"), "/api/prospects": require("./api/prospects"), "/api/notify": require("./api/notify"), "/api/budget": require("./api/budget") };
 const PUB = path.join(__dirname, "public");
-const TYPES = { ".html": "text/html; charset=utf-8", ".css": "text/css", ".js": "text/javascript" };
+const TYPES = { ".html": "text/html; charset=utf-8", ".css": "text/css", ".js": "text/javascript", ".svg": "image/svg+xml" };
 http.createServer((req, res) => {
   const p = new URL(req.url, "http://x").pathname;
   if (routes[p]) return routes[p](req, res);

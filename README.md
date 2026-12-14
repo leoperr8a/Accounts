@@ -94,7 +94,7 @@ Per lavorare sui dati veri, copia in locale `KV_REST_API_URL` e `KV_REST_API_TOK
 ## Struttura
 
 ```
-public/            la pagina (index.html, style.css, app.js)
+public/            la pagina (index.html, style.css, app.js) e il logo Techstar (techstar-logo.svg, icona techstar-mark.svg)
 api/               funzioni Vercel: login, logout, me, accounts, prospects, notify, budget
 lib/               accesso (cookie firmato), archivio Redis, controlli sui dati, notifiche email, dati iniziali
 dev-server.js      server per la prova in locale
