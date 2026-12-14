@@ -362,7 +362,8 @@ function pCsv(){
   return [h.join(";"),...P.map(p=>[p.name,p.contact,p.role,p.fase,p.owner,p.fonte,p.valore,probOf(p),p.valore!=null?Math.round(weighted(p)*10)/10:"",p.nextAction,fmtDay(p.nextDate),fmtDay(p.closeDate),p.lostReason,p.note].map(c).join(";"))].join("\n");
 }
 
-function setTab(t,push){tab=TABS.includes(t)?t:"prospect";closeAll();hideTip();if(push&&location.hash!=="#"+tab)history.replaceState(null,"","#"+tab);renderTabs()}
+function setTab(t,push){const prev=tab;tab=TABS.includes(t)?t:"prospect";closeAll();hideTip();if(push&&location.hash!=="#"+tab)history.replaceState(null,"","#"+tab);renderTabs();
+  if(tab==="prospect"&&prev!=="prospect"&&pView!=="kanban"){pView="kanban";renderProspect()}}
 $("appView").querySelector(".tabs").addEventListener("click",e=>{const b=e.target.closest("[data-tab]");if(b)setTab(b.dataset.tab,true)});
 $("appView").querySelector(".tabs").addEventListener("keydown",e=>{if(e.key==="ArrowRight"||e.key==="ArrowLeft"){const i=TABS.indexOf(tab)+(e.key==="ArrowRight"?1:-1);setTab(TABS[(i+TABS.length)%TABS.length],true);document.querySelector(`[data-tab=${tab}]`).focus()}});
 window.addEventListener("hashchange",()=>setTab(location.hash.slice(1)));
@@ -448,9 +449,10 @@ $("nList").addEventListener("click",async e=>{
 
 // ---------- Kanban dei prospect (beta) ----------
 // Stessi dati e filtri della tabella; si cambia fase trascinando la scheda.
-let pView="table",kDrag=null,kPending=false,kLast=null,kTmr=null,kNoClick=0;
-try{if(localStorage.getItem("prospectView")==="kanban")pView="kanban"}catch{}
-function setView(v){pView=v==="kanban"?"kanban":"table";try{localStorage.setItem("prospectView",pView)}catch{}renderProspect()}
+// Entrando nel tab Prospect si parte sempre dal Kanban; la Tabella scelta vale finché si resta nel tab.
+let pView="kanban",kDrag=null,kPending=false,kLast=null,kTmr=null,kNoClick=0;
+try{localStorage.removeItem("prospectView")}catch{}   // la scelta non viene più ricordata
+function setView(v){pView=v==="kanban"?"kanban":"table";renderProspect()}
 function kVisible(p,t0){
   const t=pst.q.toLowerCase();
   return msPass(["pOwner","pFonte"],p)&&(!pst.due||(isOpen(p)&&p.nextDate&&p.nextDate<t0))

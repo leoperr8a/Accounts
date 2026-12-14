@@ -22,7 +22,7 @@ Al primo avvio vengono caricati i 13 account copiati dall'artifact (`lib/seed.js
 
 ## Prospect: vista Kanban (beta)
 
-- Nel tab Prospect l'interruttore **Tabella | Kanban** cambia vista; la scelta resta ricordata su quel browser (la Tabella è la predefinita).
+- Il tab Prospect si apre sempre in vista **Kanban** (anche tornandoci da Clienti o Dashboard); l'interruttore **Tabella | Kanban** passa alla Tabella finché si resta nel tab.
 - Si cambia fase **trascinando** la scheda (da telefono: tenere premuto e trascinare; vicino al bordo la bacheca scorre da sola). Da tastiera: ← → spostano la scheda selezionata di una fase.
 - Lo spostamento si salva subito e manda l'email "Cambio fase" agli iscritti; "Annulla" per 8 secondi lo riporta indietro (con una seconda email).
 - La probabilità non cambia, tranne Vinto (100%) e Perso (0%). Su Perso viene chiesto il motivo, su Vinto viene proposta la conversione in cliente.
