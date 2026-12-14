@@ -276,13 +276,29 @@ $("pCsv").addEventListener("click",async()=>{try{await navigator.clipboard.write
 
 // ---------- notifiche ----------
 let nInfo=null;
+// Caselle delle preferenze (eventi + fasi). Usate sia nell'iscrizione sia nella modifica di un iscritto.
+function prefsHTML(p){
+  const ck=on=>on?" checked":"";const evs=p?.events||nInfo.events,fs=p?.fasi||nInfo.fasi,faseOn=evs.includes("fase");
+  return nInfo.events.map(e=>`<label><input type="checkbox" data-ev="${e}"${ck(evs.includes(e))}> ${esc(nInfo.labels[e])}</label>`+(e==="fase"?
+    `<div class="fasi" aria-disabled="${!faseOn}"><small>solo quando passa a:</small>${nInfo.fasi.map(f=>`<label><input type="checkbox" data-fase="${esc(f)}"${ck(fs.includes(f))}${faseOn?"":" disabled"}> ${esc(f)}</label>`).join("")}</div>`:"")).join("");
+}
+function readPrefs(box){
+  const events=[...box.querySelectorAll("[data-ev]:checked")].map(i=>i.dataset.ev),fasi=[...box.querySelectorAll("[data-fase]:checked")].map(i=>i.dataset.fase);
+  if(!events.length)throw new Error("Scegli almeno un evento.");
+  if(events.includes("fase")&&!fasi.length)throw new Error("Per il cambio fase scegli almeno una fase.");
+  return {events,fasi};
+}
+function sumPrefs(p){return p.events.map(e=>e==="fase"&&p.fasi.length<nInfo.fasi.length?`${nInfo.labels.fase} → ${p.fasi.join(", ")}`:nInfo.labels[e]).join(" · ")}
+// Spuntare o togliere "Cambio fase" attiva o disattiva le caselle delle fasi.
+document.addEventListener("change",e=>{const i=e.target.closest(".prefs [data-ev=fase]");if(!i)return;const box=i.closest(".prefs").querySelector(".fasi");box.setAttribute("aria-disabled",!i.checked);box.querySelectorAll("input").forEach(x=>x.disabled=!i.checked)});
 async function loadSubs(){
   try{nInfo=await api("/api/notify");
     $("nState").hidden=nInfo.enabled&&!nInfo.dry;
     $("nState").textContent=nInfo.missingFrom?"Le notifiche non sono ancora attive: su Vercel manca NOTIFY_FROM, l'indirizzo mittente (vedi README).":!nInfo.enabled?"Le notifiche non sono ancora attive: manca la configurazione dell'invio email su Vercel (vedi README).":nInfo.dry?"Modalità prova in locale: le email vengono stampate nel terminale, non inviate.":"";
     $("nVia").textContent=nInfo.provider?`Invio tramite ${nInfo.provider==="sendgrid"?"SendGrid":"Resend"}${nInfo.from?` · mittente ${nInfo.from}`:""}`:"";
-    $("nSub").disabled=!nInfo.enabled;$("n_email").placeholder=`nome.cognome@${nInfo.domain}`;
-    $("nList").innerHTML=nInfo.subscribers.length?nInfo.subscribers.map(s=>`<li><span class="em">${esc(s.email)}</span>${s.confirmed?"":`<span class="pend">in attesa di conferma</span>`}<button class="btn sm2 danger" type="button" data-email="${esc(s.email)}">Rimuovi</button></li>`).join("")
+    $("nSub").disabled=!nInfo.enabled;
+    if(!$("nPrefs").childElementCount)$("nPrefs").innerHTML=prefsHTML(null);$("n_email").placeholder=`nome.cognome@${nInfo.domain}`;
+    $("nList").innerHTML=nInfo.subscribers.length?nInfo.subscribers.map(s=>`<li data-sub="${esc(s.email)}"><span class="em">${esc(s.email)}</span>${s.confirmed?"":`<span class="pend">in attesa di conferma</span>`}<button class="btn sm2" type="button" data-pedit>Modifica</button><button class="btn sm2 danger" type="button" data-email="${esc(s.email)}">Rimuovi</button><span class="sum">${esc(sumPrefs(s.prefs))}</span></li>`).join("")
       :`<li class="sm">Ancora nessun iscritto.</li>`;
   }catch(e){$("nMsg").textContent=e.message}
 }
@@ -291,13 +307,23 @@ $("nForm").addEventListener("submit",async e=>{
   e.preventDefault();const email=$("n_email").value.trim().toLowerCase();
   if(nInfo&&!email.endsWith("@"+nInfo.domain)){$("nMsg").textContent=`Sono ammessi solo indirizzi @${nInfo.domain}.`;return}
   $("nSub").disabled=true;$("nMsg").textContent="Invio…";
-  try{const r=await api("/api/notify",{method:"POST",body:{email}});
+  let prefs;try{prefs=readPrefs($("nPrefs"))}catch(err){$("nMsg").textContent=err.message;return}
+  try{const r=await api("/api/notify",{method:"POST",body:{email,prefs}});
     $("nMsg").textContent=r.status==="already"?`${email} è già iscritto.`:`Fatto: ho inviato a ${email} un'email per confermare l'iscrizione. Controlla la posta (anche lo spam).`;
     $("n_email").value="";loadSubs()}
   catch(err){$("nMsg").textContent=err.message}
   finally{$("nSub").disabled=!(nInfo&&nInfo.enabled)}
 });
 $("nList").addEventListener("click",async e=>{
+  const li=e.target.closest("[data-sub]");
+  if(li&&e.target.closest("[data-pedit]")){
+    const open=li.querySelector(".edit");if(open){open.remove();return}
+    const s=nInfo.subscribers.find(x=>x.email===li.dataset.sub);
+    li.insertAdjacentHTML("beforeend",`<div class="edit"><div class="prefs">${prefsHTML(s.prefs)}</div><div class="acts" style="position:static;background:none;padding:8px 0 0"><button class="btn sm2 pri" type="button" data-psave>Salva preferenze</button></div></div>`);return}
+  if(li&&e.target.closest("[data-psave]")){
+    try{const prefs=readPrefs(li.querySelector(".prefs"));await api(`/api/notify?e=${encodeURIComponent(li.dataset.sub)}`,{method:"PUT",body:{prefs}});$("nMsg").textContent=`Preferenze di ${li.dataset.sub} salvate.`;loadSubs()}
+    catch(err){$("nMsg").textContent=err.message}
+    return}
   const b=e.target.closest("[data-email]");if(!b)return;const email=b.dataset.email;
   if(!await confirmBox({title:"Rimuovere dalle notifiche?",ok:"Rimuovi",danger:true,html:`<b>${esc(email)}</b> non riceverà più le email sui prospect. Potrà iscriversi di nuovo quando vuole.`}))return;
   try{await api(`/api/notify?e=${encodeURIComponent(email)}`,{method:"DELETE",body:{}});$("nMsg").textContent=`${email} rimosso.`;loadSubs()}

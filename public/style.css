@@ -111,6 +111,13 @@ tr.done td{color:var(--mut)}
 .nlist{list-style:none;padding:0;margin:0;border-top:1px solid var(--rule)}
 .nlist li{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 0;border-bottom:1px solid var(--rule)}
 .nlist .em{flex:1 1 200px;overflow-wrap:anywhere}
+.prefs label{display:flex;gap:8px;align-items:center;padding:3px 0;cursor:pointer}
+.prefs input,.f .prefs input{width:18px;height:18px;min-height:0;padding:0;margin:0;flex:none;accent-color:var(--teal)}
+.prefs .fasi{display:flex;flex-wrap:wrap;gap:4px 14px;margin:0 0 4px 26px;padding:6px 0}
+.prefs .fasi[aria-disabled=true]{opacity:.45}
+.prefs .fasi small{flex-basis:100%;color:var(--mut)}
+.nlist .sum{flex-basis:100%;font-size:13px;color:var(--mut)}
+.nlist .edit{flex-basis:100%;background:var(--soft);border-radius:8px;padding:10px 12px}
 .pend{font-size:12px;padding:2px 8px;border-radius:99px;background:var(--adpb);color:var(--adp);font-weight:600}
 .lnkb{all:unset;cursor:pointer;color:var(--teal);font-weight:600;text-decoration:underline}
 @media(max-width:820px){.phases{grid-template-columns:repeat(3,1fr)}}

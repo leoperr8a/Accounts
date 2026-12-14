@@ -154,15 +154,16 @@
 <!-- Notifiche prospect -->
 <aside class="dr" id="nDr" aria-label="Notifiche prospect" aria-hidden="true">
   <h2>Notifiche</h2>
-  <p>Ricevi un'email quando un prospect viene <b>creato</b>, <b>cambia fase</b>, <b>cambia data di chiusura prevista</b> o viene <b>eliminato</b>.</p>
+  <p>Ricevi un'email quando cambia qualcosa nei prospect. Scegli tu per quali eventi e, per i cambi di fase, verso quali fasi.</p>
   <p class="msg" id="nState" hidden></p>
   <p class="sm" id="nVia"></p>
   <form id="nForm" autocomplete="on">
     <label class="f"><span id="nLabel">La tua email aziendale</span><input id="n_email" type="email" autocomplete="email" required maxlength="120" placeholder="nome.cognome@techstar.it"></label>
+    <div class="f"><span>Avvisami quando</span><div class="prefs" id="nPrefs"></div></div>
     <p class="msg" id="nMsg"></p>
     <div class="acts"><button class="btn pri" type="submit" id="nSub">Iscrivimi</button><button class="btn" type="button" data-close>Chiudi</button></div>
   </form>
-  <p class="sm">Dopo l'iscrizione arriva un'email con il link per confermarla. Ogni notifica contiene il link per smettere di riceverle.</p>
+  <p class="sm">Dopo l'iscrizione arriva un'email con il link per confermarla. Ogni notifica contiene i link per cambiare le preferenze o smettere di riceverle.</p>
   <h3>Iscritti</h3>
   <ul class="nlist" id="nList"></ul>
 </aside>
