@@ -8,7 +8,7 @@ const FASI=["Qualificato","Primo incontro","Proposta inviata","Negoziazione","Vi
 const APERTE=FASI.slice(0,4);
 const PROB={"Qualificato":10,"Primo incontro":25,"Proposta inviata":50,"Negoziazione":75,"Vinto":100,"Perso":0};
 const FONTI=["Evento","Referral","Inbound","Outbound","Sub contractor","Altro"];
-const SUB={clienti:"Techstar · Value Realization × Expansion Potential",prospect:"Techstar · pipeline dei lead qualificati, non ancora clienti",dashboard:"Techstar · ricavi e pipeline per quarter, rispetto al budget"};
+const SUB={clienti:"Value Realization × Expansion Potential",prospect:"Pipeline dei lead qualificati, non ancora clienti",dashboard:"Ricavi e pipeline per quarter, rispetto al budget"};
 const TABS=["prospect","clienti","dashboard"];
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));

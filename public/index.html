@@ -6,6 +6,7 @@
 <title>Techstar Account Portfolio</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Libre+Caslon+Text:wght@400;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="icon" href="/techstar-mark.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
@@ -13,8 +14,9 @@
 <!-- Accesso -->
 <section class="login" id="loginView" hidden>
   <form id="loginForm" autocomplete="on">
+    <img class="logo-login" src="/techstar-logo.svg" alt="Techstar" width="1210" height="164">
     <h1>Account Portfolio</h1>
-    <p class="sub">Techstar · accedi con il tuo utente</p>
+    <p class="sub">Accedi con il tuo utente</p>
     <label class="f"><span>Utente</span><input id="l_user" name="username" autocomplete="username" required autofocus></label>
     <label class="f"><span>Password</span><input id="l_pass" name="password" type="password" autocomplete="current-password" required></label>
     <p class="msg err" id="loginMsg" role="alert"></p>
@@ -25,13 +27,14 @@
 <!-- Applicazione -->
 <div id="appView" hidden>
   <div class="ubar">
+    <img class="logo-app" src="/techstar-logo.svg" alt="Techstar" width="1210" height="164">
     <button class="lnk" id="logoutBtn" type="button">Esci</button>
   </div>
   <main class="band">
     <div class="top">
       <div>
         <h1>Account Portfolio Review</h1>
-        <p class="sub" id="sub">Techstar · Value Realization × Expansion Potential</p>
+        <p class="sub" id="sub">Pipeline dei lead qualificati, non ancora clienti</p>
       </div>
       <div class="topacts"><button class="btn pri" id="addBtn" type="button">+ Nuovo prospect</button></div>
     </div>

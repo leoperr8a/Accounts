@@ -303,3 +303,8 @@ th[aria-sort=ascending] .ar,th[aria-sort=descending] .ar{opacity:1;color:var(--t
 .ms>button{width:100%;max-width:none}
 .sortbar .cnt{flex-basis:100%;margin-left:0}
 }
+
+/* ---------- logo Techstar ---------- */
+.logo-login{display:block;width:200px;height:auto;margin:0 0 28px}
+.ubar .logo-app{height:22px;width:auto;margin-right:auto}
+@media(max-width:600px){.ubar .logo-app{height:18px}.logo-login{width:170px}}

@@ -11,7 +11,7 @@
 
 Sito "Account Portfolio Review" di Techstar, pubblicato su Vercel.
 
-- `public/` — la pagina (index.html, style.css, app.js), senza framework.
+- `public/` — la pagina (index.html, style.css, app.js), senza framework; logo `techstar-logo.svg` e icona `techstar-mark.svg` (si adattano da soli al tema scuro).
 - `api/` — funzioni serverless Vercel (CommonJS): `login`, `logout`, `me`, `accounts`, `prospects` (anche `action=convert`: prospect → cliente), `notify` (iscrizioni alle notifiche).
 - `lib/` — accesso con cookie firmato (`auth.js`), archivio su Upstash Redis (`store.js`, hash `portfolio:accounts` e `portfolio:prospects`), controlli sui dati (`validate.js`), notifiche email via SendGrid, o Resend in alternativa (`notify.js`, iscritti nell'hash `portfolio:subscribers`), dati iniziali (`seed.json`).
 - `dev-server.js` — prova in locale: `APP_USER=prova APP_PASSWORD=prova npm run dev`. Senza variabili Redis i dati restano in memoria.
