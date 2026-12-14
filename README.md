@@ -30,22 +30,22 @@ L'accesso resta valido 30 giorni su ogni dispositivo, finché non si preme **Esc
 
 ## Notifiche email (da attivare una volta)
 
-Le notifiche partono tramite [Resend](https://resend.com) (piano gratuito: 3.000 email al mese).
+Le notifiche partono tramite **SendGrid**, il servizio che Techstar usa già per la posta: il dominio techstar.it
+è già autorizzato lì, quindi non servono nuovi record DNS. Si usa l'API web di SendGrid (non SMTP), con la stessa chiave.
 Finché non è configurato, il pannello 🔔 Notifiche avvisa che il servizio non è attivo e il resto del sito funziona normalmente.
 
-1. Crea un account su resend.com.
-2. **Domains → Add Domain**: inserisci `techstar.it` (oppure un sottodominio, es. `notifiche.techstar.it`).
-   Resend mostra 2–3 record DNS (TXT per SPF/DKIM, e un MX): vanno aggiunti da chi gestisce i DNS di techstar.it.
-   Quando Resend mostra il dominio come *Verified*, si può inviare.
-3. **API Keys → Create API Key** con permesso *Sending access*.
-4. Su Vercel, **Settings → Environment Variables**:
-   - `RESEND_API_KEY` = la chiave appena creata
-   - `NOTIFY_FROM` = `Account Portfolio <notifiche@techstar.it>` (l'indirizzo deve essere del dominio verificato)
-   - facoltativo: `APP_URL` = l'indirizzo del sito (es. `https://techstar-accounts.vercel.app`), usato nei link delle email; senza, si usa l'indirizzo da cui è stata fatta la modifica.
-5. **Redeploy**.
+1. Chiedi a chi gestisce SendGrid una **API key dedicata** al sito, con permesso limitato: *Settings → API Keys →
+   Create API Key → Restricted Access → Mail Send*. Così, se va revocata, le altre email aziendali non si fermano.
+2. Chiedi anche quale **indirizzo mittente** si può usare (es. `notifiche@techstar.it`): deve essere del dominio autorizzato su SendGrid.
+3. Su Vercel, **Settings → Environment Variables** (tipo Secret, ambienti Production e Preview):
+   - `SENDGRID_API_KEY` = la chiave
+   - `NOTIFY_FROM` = `Account Portfolio <notifiche@techstar.it>` (con l'indirizzo concordato)
+   - facoltativo: `APP_URL` = l'indirizzo del sito (es. `https://techstar-accounts.vercel.app`), usato nei link delle email;
+     senza, si usa l'indirizzo da cui è stata fatta la modifica.
+   - se c'era `RESEND_API_KEY`, eliminala: non serve più.
+4. **Redeploy**.
 
-Per una prova prima della verifica del dominio: senza `NOTIFY_FROM` si usa il mittente di prova di Resend
-(`onboarding@resend.dev`), che però consegna **solo** all'indirizzo con cui ti sei registrato su Resend.
+In alternativa a SendGrid il codice supporta anche Resend (`RESEND_API_KEY`); se ci sono entrambe le chiavi si usa SendGrid.
 
 Come funziona:
 - ci si iscrive dal pulsante **🔔 Notifiche** nella tab Prospect; sono ammessi solo indirizzi `@techstar.it` (variabile `NOTIFY_DOMAIN` per cambiarlo);

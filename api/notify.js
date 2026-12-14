@@ -66,7 +66,7 @@ module.exports = handler(async (req, res) => {
   if (req.method === "GET") {
     const list = (await subscribers.list()).map(s => ({ email: s.id, confirmed: !!s.confirmed, createdAt: s.createdAt }))
       .sort((a, b) => a.email.localeCompare(b.email));
-    return send(res, 200, { enabled: N.enabled(), dry: N.DRY, domain: N.DOMAIN, subscribers: list });
+    return send(res, 200, { enabled: N.enabled(), dry: N.DRY, domain: N.DOMAIN, missingFrom: !!N.PROVIDER && !N.FROM, subscribers: list });
   }
   if (req.method === "POST") {
     if (!N.enabled()) return send(res, 503, { error: "Le notifiche non sono ancora attive: manca la configurazione dell'invio email su Vercel." });
