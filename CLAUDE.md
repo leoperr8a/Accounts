@@ -22,5 +22,6 @@ Sito "Account Portfolio Review" di Techstar, pubblicato su Vercel.
 - Il repository è pubblico: mai scrivere nel codice password, token o chiavi. Utente e password stanno nelle variabili Vercel `APP_USER` e `APP_PASSWORD`, la connessione a Redis in `KV_REST_API_URL` / `KV_REST_API_TOKEN`, l'invio email in `SENDGRID_API_KEY` / `NOTIFY_FROM`.
 - Ogni campo nuovo va validato anche in `lib/validate.js` (`cleanAccount` / `cleanProspect`), non solo nella pagina.
 - Le notifiche non devono mai far fallire un salvataggio, e i link nelle email (conferma, disiscrizione) agiscono solo con un POST: i filtri antivirus aprono i link da soli.
-- Pipeline (Prospect) e Forecast 2027 (Clienti) restano separati: non sommarli in un unico totale.
+- Pipeline (Prospect) e Forecast ricavi (Clienti) restano separati: non sommarli in un unico totale. Unica eccezione voluta: la "copertura budget" della Dashboard, (forecast + pipeline pesata) / budget, sempre etichettata come tale.
+- Ricavi per quarter: `rev` dell'account (`{ "2027": [q1,q2,q3,q4] }`); `forecast` resta come somma del 2027 per compatibilità.
 - Interfaccia e messaggi sono in italiano.
