@@ -24,4 +24,5 @@ Sito "Account Portfolio Review" di Techstar, pubblicato su Vercel.
 - Le notifiche non devono mai far fallire un salvataggio, e i link nelle email (conferma, disiscrizione) agiscono solo con un POST: i filtri antivirus aprono i link da soli.
 - Pipeline (Prospect) e Ricavi (Clienti: solo contratti firmati) restano separati: non sommarli in un unico totale. Unica eccezione voluta: la "copertura budget" della Dashboard, (ricavi + pipeline pesata) / budget, sempre etichettata come tale.
 - Ricavi per quarter: `rev` dell'account (`{ "2027": [q1,q2,q3,q4] }`); `forecast` resta come somma del 2027 per compatibilità.
+- Filtri delle tabelle: stato in `st` (Clienti) e `pst` (Prospect) come elenchi di valori (vuoto = nessun filtro; `pst.fase` parte dalle fasi aperte), descritti in `MS`; colonne ordinabili in `SORT`. Non vengono salvati.
 - Interfaccia e messaggi sono in italiano.

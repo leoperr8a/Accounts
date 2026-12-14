@@ -33,55 +33,57 @@
         <h1>Account Portfolio Review</h1>
         <p class="sub" id="sub">Techstar · Value Realization × Expansion Potential</p>
       </div>
-      <div class="topacts"><button class="btn pri" id="addBtn" type="button">+ Nuovo account</button></div>
+      <div class="topacts"><button class="btn pri" id="addBtn" type="button">+ Nuovo prospect</button></div>
     </div>
     <nav class="tabs" role="tablist" aria-label="Viste">
-      <button type="button" role="tab" id="tabClienti" data-tab="clienti" aria-controls="vClienti">Clienti <span id="nClienti"></span></button>
       <button type="button" role="tab" id="tabProspect" data-tab="prospect" aria-controls="vProspect">Prospect <span id="nProspect"></span></button>
+      <button type="button" role="tab" id="tabClienti" data-tab="clienti" aria-controls="vClienti">Clienti <span id="nClienti"></span></button>
       <button type="button" role="tab" id="tabDash" data-tab="dashboard" aria-controls="vDash">Dashboard</button>
     </nav>
     <p class="msg" id="msg" role="status"></p>
-    <section id="vClienti" role="tabpanel" aria-labelledby="tabClienti">
+    <section id="vClienti" role="tabpanel" aria-labelledby="tabClienti" hidden>
     <section class="hero" aria-label="Riepilogo">
       <div class="mx" id="mx"></div>
       <div class="figs" id="figs"></div>
     </section>
     <div class="tools">
       <input id="q" type="search" placeholder="Cerca cliente, sub contractor, owner, note…" aria-label="Cerca">
-      <select id="fQuad" aria-label="Filtra per quadrante"></select>
-      <select id="fOwner" aria-label="Filtra per Future Owner"></select>
-      <select id="fStato" aria-label="Filtra per stato"></select>
-      <select id="fTarget" aria-label="Filtra per quadrante target"></select>
+      <div class="ms" id="fQuad"></div>
+      <div class="ms" id="fOwner"></div>
+      <div class="ms" id="fStato"></div>
+      <div class="ms" id="fTarget"></div>
       <button class="chipf" id="clr" type="button" hidden>Azzera filtri</button>
     </div>
+    <div class="sortbar" id="cSort"></div>
     <table class="stack">
-      <thead><tr><th>#</th><th>Cliente</th><th>Quadrante</th><th>Azione</th><th>Quadrante target</th><th>Owner attuale</th><th>Future owner (3 mesi)</th><th>Stato</th><th class="num" id="thFc">Ricavi 2027 (k€)</th></tr></thead>
+      <thead><tr><th data-s="n"><button type="button" data-sort="n">#<span class="ar" aria-hidden="true"></span></button></th><th data-s="name"><button type="button" data-sort="name">Cliente<span class="ar" aria-hidden="true"></span></button></th><th data-s="quad"><button type="button" data-sort="quad">Quadrante<span class="ar" aria-hidden="true"></span></button></th><th>Azione</th><th data-s="target"><button type="button" data-sort="target">Quadrante target<span class="ar" aria-hidden="true"></span></button></th><th data-s="curr"><button type="button" data-sort="curr">Owner attuale<span class="ar" aria-hidden="true"></span></button></th><th data-s="future"><button type="button" data-sort="future">Future owner (3 mesi)<span class="ar" aria-hidden="true"></span></button></th><th data-s="stato"><button type="button" data-sort="stato">Stato<span class="ar" aria-hidden="true"></span></button></th><th class="num" data-s="rev"><button type="button" data-sort="rev"><span id="thFc">Ricavi 2027 (k€)</span><span class="ar" aria-hidden="true"></span></button></th></tr></thead>
       <tbody id="tb"></tbody>
     </table>
     <p class="note">Tocca una riga per rinominare, cambiare quadrante attuale e target, owner o stato. Ogni modifica viene salvata subito e la vedono tutti. Gli account "Chiuso" restano in elenco ma escono dai conteggi.</p>
     <div style="margin-top:14px;display:flex;gap:10px;flex-wrap:wrap"><button class="btn" id="csv" type="button">Copia come CSV (per Excel)</button><span class="sm" id="csvMsg" style="align-self:center"></span></div>
     </section>
 
-    <section id="vProspect" role="tabpanel" aria-labelledby="tabProspect" hidden>
+    <section id="vProspect" role="tabpanel" aria-labelledby="tabProspect">
       <div class="figs figs4" id="pFigs"></div>
       <div class="phases" id="pPhases" aria-label="Prospect per fase"></div>
       <div class="tools">
         <div class="k-seg" role="group" aria-label="Vista dei prospect"><button type="button" data-view="table" aria-pressed="true">Tabella</button><button type="button" data-view="kanban" aria-pressed="false">Kanban<span class="k-beta">BETA</span></button></div>
         <input id="pq" type="search" placeholder="Cerca azienda, referente, owner, prossima azione, note…" aria-label="Cerca prospect">
-        <select id="pFase" aria-label="Filtra per fase"></select>
-        <select id="pOwner" aria-label="Filtra per owner"></select>
-        <select id="pFonte" aria-label="Filtra per fonte"></select>
+        <div class="ms" id="pFase"></div>
+        <div class="ms" id="pOwner"></div>
+        <div class="ms" id="pFonte"></div>
         <button class="chipf" id="pSpec" type="button" hidden></button>
         <button class="chipf" id="pClr" type="button" hidden>Azzera filtri</button>
         <button class="btn push" id="nBtn" type="button">🔔 Notifiche</button>
       </div>
+      <div class="sortbar" id="pSort"></div>
       <p class="note k-info" id="kInfo" hidden>Trascina una scheda in un'altra fase per spostarla (da telefono: tieni premuto e trascina). Clic sulla scheda per aprirla. Da tastiera: ← → spostano la scheda selezionata di una fase.</p>
       <div class="k-board" id="board" hidden></div>
       <table class="stack pstack" id="pTable">
-        <thead><tr><th>Azienda</th><th>Fase</th><th>Owner</th><th>Fonte</th><th class="num">Valore stimato (k€)</th><th class="num">Prob.</th><th class="num">Pesato (k€)</th><th>Prossima azione</th><th>Chiusura prevista</th></tr></thead>
+        <thead><tr><th data-s="name"><button type="button" data-sort="name">Azienda<span class="ar" aria-hidden="true"></span></button></th><th data-s="fase"><button type="button" data-sort="fase">Fase<span class="ar" aria-hidden="true"></span></button></th><th data-s="owner"><button type="button" data-sort="owner">Owner<span class="ar" aria-hidden="true"></span></button></th><th data-s="fonte"><button type="button" data-sort="fonte">Fonte<span class="ar" aria-hidden="true"></span></button></th><th class="num" data-s="valore"><button type="button" data-sort="valore">Valore stimato (k€)<span class="ar" aria-hidden="true"></span></button></th><th class="num" data-s="prob"><button type="button" data-sort="prob">Prob.<span class="ar" aria-hidden="true"></span></button></th><th class="num" data-s="w"><button type="button" data-sort="w">Pesato (k€)<span class="ar" aria-hidden="true"></span></button></th><th data-s="next"><button type="button" data-sort="next">Prossima azione<span class="ar" aria-hidden="true"></span></button></th><th data-s="close"><button type="button" data-sort="close">Chiusura prevista<span class="ar" aria-hidden="true"></span></button></th></tr></thead>
         <tbody id="ptb"></tbody>
       </table>
-      <p class="note" id="pNote">Ordinati per data della prossima azione: in rosso quelle scadute. La pipeline conta solo i prospect aperti (non Vinti né Persi). Quando un prospect è vinto, aprilo e usa "Converti in cliente".</p>
+      <p class="note" id="pNote">Senza un ordinamento scelto, i prospect aperti sono in ordine di prossima azione: in rosso quelle scadute. Clic sull'intestazione di una colonna per ordinare (▲ crescente, ▼ decrescente, terzo clic: ordine predefinito). La pipeline conta solo i prospect aperti (non Vinti né Persi). Quando un prospect è vinto, aprilo e usa "Converti in cliente".</p>
       <div style="margin-top:14px;display:flex;gap:10px;flex-wrap:wrap"><button class="btn" id="pCsv" type="button">Copia come CSV (per Excel)</button><span class="sm" id="pCsvMsg" style="align-self:center"></span></div>
     </section>
 
