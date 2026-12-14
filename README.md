@@ -48,10 +48,10 @@ Finché non è configurato, il pannello 🔔 Notifiche avvisa che il servizio no
 In alternativa a SendGrid il codice supporta anche Resend (`RESEND_API_KEY`); se ci sono entrambe le chiavi si usa SendGrid.
 
 Come funziona:
-- ci si iscrive dal pulsante **🔔 Notifiche** nella tab Prospect; sono ammessi solo indirizzi `@techstar.it` (variabile `NOTIFY_DOMAIN` per cambiarlo);
+- ci si iscrive dal pulsante **🔔 Notifiche** nella tab Prospect, scegliendo gli eventi (nuovo prospect, cambio fase, cambio data di chiusura, eliminazione) e, per il cambio fase, verso quali fasi; sono ammessi solo indirizzi `@techstar.it` (variabile `NOTIFY_DOMAIN` per cambiarlo);
 - arriva un'email di conferma: senza conferma non si ricevono notifiche (così nessuno può iscrivere un collega a sua insaputa);
-- ogni notifica contiene il link "Non ricevere più queste notifiche", che funziona senza accedere al sito; Gmail e Outlook mostrano anche il loro pulsante "Annulla iscrizione";
-- dal pannello si vede chi è iscritto e si può rimuovere chiunque.
+- ogni notifica contiene i link "Gestisci preferenze" e "Non ricevere più queste notifiche", che funziona senza accedere al sito; Gmail e Outlook mostrano anche il loro pulsante "Annulla iscrizione";
+- dal pannello si vede chi è iscritto, a cosa, e si possono modificare le preferenze o rimuovere chiunque.
 
 ## Prova in locale
 

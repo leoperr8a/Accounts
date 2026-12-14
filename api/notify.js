@@ -2,11 +2,12 @@
 // Iscrizioni alle notifiche dei prospect.
 // Dal sito (serve l'accesso, JSON):
 //   GET    /api/notify                    elenco iscritti + stato del servizio
-//   POST   /api/notify  {email}           iscrizione: invia l'email di conferma
+//   POST   /api/notify  {email, prefs}    iscrizione: invia l'email di conferma
+//   PUT    /api/notify?e=email {prefs}   cambia le preferenze di un iscritto
 //   DELETE /api/notify?e=email            rimuove un iscritto
 // Dai link nelle email (pubblici, protetti dal token personale):
-//   GET  /api/notify?action=confirm|unsubscribe&e=…&t=…   pagina con il pulsante di conferma
-//   POST /api/notify?action=confirm|unsubscribe&e=…&t=…   esegue (anche il "one-click" di Gmail/Outlook)
+//   GET  /api/notify?action=confirm|unsubscribe|prefs&e=…&t=…   pagina con il pulsante (o il modulo preferenze)
+//   POST /api/notify?action=confirm|unsubscribe|prefs&e=…&t=…   esegue (anche il "one-click" di Gmail/Outlook)
 // Le azioni dai link chiedono un clic su una pagina invece di agire al semplice GET:
 // i filtri antivirus delle email aprono i link da soli e non devono iscrivere o disiscrivere nessuno.
 const { subscribers } = require("../lib/store");
@@ -21,11 +22,32 @@ function page(res, code, title, html) {
   res.setHeader("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'");
   res.end(`<!DOCTYPE html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title>
 <style>body{margin:0;font:16px/1.5 system-ui,sans-serif;background:#f3f7f7;color:#14161a;display:grid;place-items:center;min-height:100vh;padding:16px;box-sizing:border-box}
-main{background:#fff;border-radius:14px;padding:28px;max-width:440px}h1{font-size:22px;margin:0 0 10px}p{color:#5d6670}
+main{background:#fff;border-radius:14px;padding:28px;max-width:440px}fieldset{border:0;padding:0;margin:0 0 16px}legend{font-weight:600;margin-bottom:6px}
+label{display:flex;gap:8px;align-items:center;padding:4px 0}.sub{margin-left:26px}h1{font-size:22px;margin:0 0 10px}p{color:#5d6670}
 button{font:inherit;font-weight:600;border:0;border-radius:8px;padding:12px 20px;background:#0b5d63;color:#fff;cursor:pointer}a{color:#0b5d63}</style></head>
 <body><main><h1>${title}</h1>${html}</main></body></html>`);
 }
 const escH = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+// Corpo di un modulo HTML (application/x-www-form-urlencoded), su Vercel o in locale.
+async function formBody(req) {
+  if (req.body && typeof req.body === "object") return req.body;
+  let raw = typeof req.body === "string" ? req.body : "";
+  if (req.body === undefined) { for await (const c of req) { raw += c; if (raw.length > 10_000) break; } }
+  return Object.fromEntries(new URLSearchParams(raw));
+}
+// Modulo preferenze per la pagina pubblica: un nome diverso per ogni casella, così funziona con qualsiasi parser.
+function prefsForm(sub) {
+  const p = N.prefsOf(sub), ck = on => on ? " checked" : "";
+  return `<form method="post">
+<fieldset><legend>Avvisami quando:</legend>
+${N.EVENTS.map(e => `<label><input type="checkbox" name="ev_${e}" value="1"${ck(p.events.includes(e))}> ${escH(N.EVENT_LABELS[e])}</label>${e === "fase" ? `
+<div class="sub"><p style="margin:2px 0 4px;font-size:14px">solo quando passa a:</p>${N.FASI.map((f, i) => `<label><input type="checkbox" name="f_${i}" value="1"${ck(p.fasi.includes(f))}> ${escH(f)}</label>`).join("")}</div>` : ""}`).join("\n")}
+</fieldset><button type="submit">Salva le preferenze</button></form>`;
+}
+function prefsFromForm(f) {
+  return { events: N.EVENTS.filter(e => f["ev_" + e]), fasi: N.FASI.filter((_, i) => f["f_" + i]) };
+}
 
 async function fromLink(req, res, qs) {
   const action = qs.get("action"), email = String(qs.get("e") || "").toLowerCase(), token = qs.get("t");
@@ -40,13 +62,28 @@ async function fromLink(req, res, qs) {
     return page(res, 200, "Non ricevere più le notifiche?", `<p>Smetti di inviare a <b>${escH(email)}</b> le notifiche sui prospect.</p>
 <form method="post"><button type="submit">Sì, non inviarmi più notifiche</button></form>`);
   }
+  if (action === "prefs") {
+    if (!valid) return page(res, 400, "Link non valido", `<p>Il link non è valido o l'iscrizione è stata annullata. Iscriviti di nuovo dal sito.</p>`);
+    let note = "";
+    if (req.method === "POST") {
+      try {
+        const prefs = N.cleanPrefs(prefsFromForm(await formBody(req)));
+        const { id, ...d } = sub;
+        await subscribers.save(email, { ...d, prefs });
+        sub.prefs = prefs;
+        note = `<p style="background:#e6f4ec;color:#1e7a4a;padding:10px 12px;border-radius:8px">Preferenze salvate.</p>`;
+      } catch (e) { note = `<p style="background:#fbe9e7;color:#b3261e;padding:10px 12px;border-radius:8px">${escH(e.message)}</p>`; }
+    }
+    return page(res, 200, "Preferenze notifiche", `<p>Per <b>${escH(email)}</b>.</p>${note}${prefsForm(sub)}
+<p style="font-size:14px;margin-top:18px">Non vuoi più nessuna email? <a href="?action=unsubscribe&e=${encodeURIComponent(email)}&t=${encodeURIComponent(token)}">Annulla l'iscrizione</a></p>`);
+  }
   if (action === "confirm") {
     if (!valid) return page(res, 400, "Link non valido", `<p>Il link non è valido o l'iscrizione è stata annullata. Iscriviti di nuovo dal sito.</p>`);
     if (sub.confirmed) return page(res, 200, "Iscrizione già attiva", `<p><b>${escH(email)}</b> riceve già le notifiche dei prospect.</p>`);
     if (req.method === "POST") {
       const { id, ...d } = sub;
       await subscribers.save(email, { ...d, confirmed: true, confirmedAt: Date.now() });
-      return page(res, 200, "Iscrizione confermata", `<p>Da ora <b>${escH(email)}</b> riceve un'email a ogni nuovo prospect, cambio di fase, cambio della data di chiusura ed eliminazione.</p><p>Ogni email contiene il link per smettere di riceverle.</p>`);
+      return page(res, 200, "Iscrizione confermata", `<p>Da ora <b>${escH(email)}</b> riceve le notifiche per: ${escH(N.describePrefs(sub))}.</p><p>Ogni email contiene i link per cambiare le preferenze o smettere di riceverle.</p>`);
     }
     return page(res, 200, "Conferma l'iscrizione", `<p>Attiva le notifiche sui prospect per <b>${escH(email)}</b>.</p>
 <form method="post"><button type="submit">Conferma l'iscrizione</button></form>`);
@@ -64,22 +101,32 @@ module.exports = handler(async (req, res) => {
     return send(res, 415, { error: "Content-Type non valido." });
 
   if (req.method === "GET") {
-    const list = (await subscribers.list()).map(s => ({ email: s.id, confirmed: !!s.confirmed, createdAt: s.createdAt }))
+    const list = (await subscribers.list()).map(s => ({ email: s.id, confirmed: !!s.confirmed, createdAt: s.createdAt, prefs: N.prefsOf(s) }))
       .sort((a, b) => a.email.localeCompare(b.email));
-    return send(res, 200, { enabled: N.enabled(), dry: N.DRY, domain: N.DOMAIN, missingFrom: !!N.PROVIDER && !N.FROM, provider: N.PROVIDER, from: N.FROM ? N.parseFrom(N.FROM).email : "", subscribers: list });
+    return send(res, 200, { events: N.EVENTS, labels: N.EVENT_LABELS, fasi: N.FASI, enabled: N.enabled(), dry: N.DRY, domain: N.DOMAIN, missingFrom: !!N.PROVIDER && !N.FROM, provider: N.PROVIDER, from: N.FROM ? N.parseFrom(N.FROM).email : "", subscribers: list });
   }
   if (req.method === "POST") {
     if (!N.enabled()) return send(res, 503, { error: "Le notifiche non sono ancora attive: manca la configurazione dell'invio email su Vercel." });
-    const email = N.normEmail((await body(req)).email);
+    const b = await body(req);
+    const email = N.normEmail(b.email), prefs = N.cleanPrefs(b.prefs || { events: N.EVENTS, fasi: N.FASI });
     const old = await subscribers.get(email);
     if (old?.confirmed) return send(res, 200, { status: "already" });
     if (old && Date.now() - (old.sentAt || 0) < 2 * 60_000) return send(res, 429, { error: "Email di conferma appena inviata: controlla la posta (anche lo spam) e riprova tra due minuti." });
-    const sub = { id: email, token: old?.token || N.newToken(), confirmed: false, createdAt: old?.createdAt || Date.now(), sentAt: Date.now(), prefs: { events: N.EVENTS } };
+    const sub = { id: email, token: old?.token || N.newToken(), confirmed: false, createdAt: old?.createdAt || Date.now(), sentAt: Date.now(), prefs };
     const { id, ...d } = sub;
     await subscribers.save(email, d);
     try { await N.sendConfirmation(req, sub); }
     catch (e) { console.error(e); return send(res, 502, { error: "Non sono riuscito a inviare l'email di conferma. Riprova più tardi." }); }
     return send(res, 201, { status: "pending" });
+  }
+  if (req.method === "PUT") {
+    const email = String(qs.get("e") || "").toLowerCase();
+    const sub = await subscribers.get(email);
+    if (!sub) return send(res, 404, { error: "Indirizzo non iscritto." });
+    const prefs = N.cleanPrefs((await body(req)).prefs);
+    const { id, ...d } = sub;
+    await subscribers.save(email, { ...d, prefs });
+    return send(res, 200, { ok: true, prefs });
   }
   if (req.method === "DELETE") {
     const email = String(qs.get("e") || "").toLowerCase();
