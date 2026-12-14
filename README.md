@@ -6,6 +6,7 @@ pubblicata su **Vercel** con:
 - **accesso protetto** da un utente e una password condivisi;
 - due viste: **Clienti** (matrice, Forecast ricavi 2027) e **Prospect** (lead qualificati non ancora clienti: fasi, pipeline e pipeline pesata, prossime azioni, conversione in cliente);
 - **dati salvati su Upstash Redis**: ogni account e ogni prospect conserva sempre il suo stato più recente, visibile a tutti;
+- **notifiche email sui prospect** (creazione, cambio fase, cambio data di chiusura, eliminazione) per chi si iscrive con un indirizzo @techstar.it;
 - avviso se due persone modificano lo stesso account nello stesso momento, invece di sovrascrivere;
 - aggiornamento automatico della pagina ogni 15 secondi.
 
@@ -27,6 +28,31 @@ Utente e password **non** sono scritti nel codice perché il repository è pubbl
 Per cambiare la password basta modificare `APP_PASSWORD` e rifare il deploy: chi era collegato dovrà rientrare.
 L'accesso resta valido 30 giorni su ogni dispositivo, finché non si preme **Esci**.
 
+## Notifiche email (da attivare una volta)
+
+Le notifiche partono tramite **SendGrid**, il servizio che Techstar usa già per la posta: il dominio techstar.it
+è già autorizzato lì, quindi non servono nuovi record DNS. Si usa l'API web di SendGrid (non SMTP), con la stessa chiave.
+Finché non è configurato, il pannello 🔔 Notifiche avvisa che il servizio non è attivo e il resto del sito funziona normalmente.
+
+1. Chiedi a chi gestisce SendGrid una **API key dedicata** al sito, con permesso limitato: *Settings → API Keys →
+   Create API Key → Restricted Access → Mail Send*. Così, se va revocata, le altre email aziendali non si fermano.
+2. Chiedi anche quale **indirizzo mittente** si può usare (es. `notifiche@techstar.it`): deve essere del dominio autorizzato su SendGrid.
+3. Su Vercel, **Settings → Environment Variables** (tipo Secret, ambienti Production e Preview):
+   - `SENDGRID_API_KEY` = la chiave
+   - `NOTIFY_FROM` = `Account Portfolio <notifiche@techstar.it>` (con l'indirizzo concordato)
+   - facoltativo: `APP_URL` = l'indirizzo del sito (es. `https://techstar-accounts.vercel.app`), usato nei link delle email;
+     senza, si usa l'indirizzo da cui è stata fatta la modifica.
+   - se c'era `RESEND_API_KEY`, eliminala: non serve più.
+4. **Redeploy**.
+
+In alternativa a SendGrid il codice supporta anche Resend (`RESEND_API_KEY`); se ci sono entrambe le chiavi si usa SendGrid.
+
+Come funziona:
+- ci si iscrive dal pulsante **🔔 Notifiche** nella tab Prospect; sono ammessi solo indirizzi `@techstar.it` (variabile `NOTIFY_DOMAIN` per cambiarlo);
+- arriva un'email di conferma: senza conferma non si ricevono notifiche (così nessuno può iscrivere un collega a sua insaputa);
+- ogni notifica contiene il link "Non ricevere più queste notifiche", che funziona senza accedere al sito; Gmail e Outlook mostrano anche il loro pulsante "Annulla iscrizione";
+- dal pannello si vede chi è iscritto e si può rimuovere chiunque.
+
 ## Prova in locale
 
 Serve Node.js 20 o successivo, senza dipendenze da installare.
@@ -36,14 +62,15 @@ APP_USER=prova APP_PASSWORD=prova npm run dev     # http://localhost:3000
 ```
 
 Senza le variabili di Redis i dati restano in memoria e si perdono alla chiusura.
+Senza `RESEND_API_KEY` le email di notifica vengono stampate nel terminale invece che inviate.
 Per lavorare sui dati veri, copia in locale `KV_REST_API_URL` e `KV_REST_API_TOKEN` da Vercel.
 
 ## Struttura
 
 ```
 public/            la pagina (index.html, style.css, app.js)
-api/               funzioni Vercel: login, logout, me, accounts, prospects
-lib/               accesso (cookie firmato), archivio Redis, controlli sui dati, dati iniziali
+api/               funzioni Vercel: login, logout, me, accounts, prospects, notify
+lib/               accesso (cookie firmato), archivio Redis, controlli sui dati, notifiche email, dati iniziali
 dev-server.js      server per la prova in locale
 vercel.json        configurazione Vercel
 ```
