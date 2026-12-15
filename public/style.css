@@ -497,3 +497,13 @@ th.flt>button,th.flt>button:hover{color:var(--teal);font-weight:600}th.flt .fi{o
 /* percorso sopra il titolo della sezione */
 .crumb{margin:0 0 4px;font-size:13px;color:var(--mut);display:flex;gap:6px;align-items:center}
 .crumb b{color:var(--teal);font-weight:600}.crumb i{font-style:normal;opacity:.6}
+/* import HubSpot */
+.hs-info{background:var(--retb);color:var(--ink)}
+.hs-g{font-size:16px;margin:18px 0 6px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.hs-n{background:var(--teal);color:var(--bg);border-radius:99px;padding:0 9px;font-size:12px}
+.hs-d{border:1px solid var(--rule);border-radius:8px;margin:6px 0}
+.hs-d>summary{cursor:pointer;padding:8px 12px;font-weight:600;background:var(--soft);border-radius:8px}
+.hs-d .imp-t{width:100%}
+.imp-t tr.hs-ask td{background:var(--adpb)}
+.hs-why{font-size:12px;color:var(--mut);margin-top:3px;max-width:240px}
+.imp-t td.num{text-align:right;white-space:nowrap}
