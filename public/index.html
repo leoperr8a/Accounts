@@ -71,12 +71,12 @@
     <div class="sortbar" id="cSort"></div>
     <!-- Vista Contratti: una riga per contratto di tutti i clienti (i contratti stanno nella scheda del cliente) -->
     <div id="cBox" hidden>
-      <div class="sortbar"><label class="sm">Chiusi nel <select id="cYear" aria-label="Anno di chiusura"><option value="">tutti gli anni</option></select></label><span class="sm" id="cCount"></span></div>
+      <div class="sortbar"><label class="sm">Firmati nel <select id="cYear" aria-label="Anno di firma"><option value="">tutti gli anni</option></select></label><span class="sm" id="cCount"></span></div>
       <div class="imp-tw"><table class="ctab" id="cTable"><thead></thead><tbody id="ctb"></tbody></table></div>
       <p class="note">Ogni contratto sta nella scheda del suo cliente: clic su una riga per aprirla. Clic sull'intestazione di una colonna per ordinare.</p>
     </div>
     <table class="stack" id="aTable">
-      <thead><tr><th data-s="n"><button type="button" data-sort="n">#<span class="ar" aria-hidden="true"></span></button></th><th data-s="name"><button type="button" data-sort="name">Cliente<span class="ar" aria-hidden="true"></span></button></th><th data-s="quad"><button type="button" data-sort="quad">Quadrante<span class="ar" aria-hidden="true"></span></button></th><th data-s="act"><button type="button" data-sort="act">Azione<span class="ar" aria-hidden="true"></span></button></th><th data-s="target"><button type="button" data-sort="target">Quadrante target<span class="ar" aria-hidden="true"></span></button></th><th data-s="curr"><button type="button" data-sort="curr">Owner attuale<span class="ar" aria-hidden="true"></span></button></th><th data-s="future"><button type="button" data-sort="future">Future owner (3 mesi)<span class="ar" aria-hidden="true"></span></button></th><th data-s="stato"><button type="button" data-sort="stato">Stato<span class="ar" aria-hidden="true"></span></button></th><th data-s="close"><button type="button" data-sort="close">Chiusura contratto<span class="ar" aria-hidden="true"></span></button></th><th class="num" data-s="rev"><button type="button" data-sort="rev"><span id="thFc">Ricavi 2027 (k€)</span><span class="ar" aria-hidden="true"></span></button></th></tr></thead>
+      <thead><tr><th data-s="n"><button type="button" data-sort="n">#<span class="ar" aria-hidden="true"></span></button></th><th data-s="name"><button type="button" data-sort="name">Cliente<span class="ar" aria-hidden="true"></span></button></th><th data-s="quad"><button type="button" data-sort="quad">Quadrante<span class="ar" aria-hidden="true"></span></button></th><th data-s="act"><button type="button" data-sort="act">Azione<span class="ar" aria-hidden="true"></span></button></th><th data-s="target"><button type="button" data-sort="target">Quadrante target<span class="ar" aria-hidden="true"></span></button></th><th data-s="curr"><button type="button" data-sort="curr">Owner attuale<span class="ar" aria-hidden="true"></span></button></th><th data-s="future"><button type="button" data-sort="future">Future owner (3 mesi)<span class="ar" aria-hidden="true"></span></button></th><th data-s="stato"><button type="button" data-sort="stato">Stato<span class="ar" aria-hidden="true"></span></button></th><th data-s="close"><button type="button" data-sort="close">Firma contratto<span class="ar" aria-hidden="true"></span></button></th><th class="num" data-s="rev"><button type="button" data-sort="rev"><span id="thFc">Ricavi 2027 (k€)</span><span class="ar" aria-hidden="true"></span></button></th></tr></thead>
       <tbody id="tb"></tbody>
     </table>
     <p class="note">Tocca una riga per rinominare, cambiare quadrante attuale e target, owner o stato. Ogni modifica viene salvata subito e la vedono tutti. Gli account "Chiuso" restano in elenco ma escono dai conteggi.</p>
@@ -178,7 +178,7 @@
       <label class="f"><span>Future owner (3 mesi)</span><select id="e_future"></select></label>
       <label class="f"><span>Stato</span><select id="e_stato"></select></label>
     </div>
-    <div class="f" role="group" aria-labelledby="e_cL"><span id="e_cL">Contratti firmati · ricavi per anno (k€) e data di chiusura</span>
+    <div class="f" role="group" aria-labelledby="e_cL"><span id="e_cL">Contratti firmati · ricavi per anno (k€) e data di firma</span>
       <div id="e_cs"></div>
       <button class="btn" type="button" id="e_cAdd">+ Aggiungi contratto</button>
       <p class="sm" id="e_qTot"></p>

@@ -522,7 +522,7 @@ th.flt>button,th.flt>button:hover{color:var(--teal);font-weight:600}th.flt .fi{o
 .d-b1{display:grid;gap:4px;font-size:13px;color:var(--mut);max-width:260px}
 .d-b1 input{min-height:40px;padding:0 10px;border-radius:8px;border:1px solid var(--rule);background:var(--bg)}
 .e-close input{max-width:220px}
-@media(max-width:600px){.stack .c-cl{order:6;font-size:13px;color:var(--mut)}.stack .c-cl::before{content:"· chiusura "}.stack .c-cl:has(.sm){display:none}}
+@media(max-width:600px){.stack .c-cl{order:6;font-size:13px;color:var(--mut)}.stack .c-cl::before{content:"· firma "}.stack .c-cl:has(.sm){display:none}}
 /* contratti: schede nella scheda cliente, sotto-righe nella tabella, vista Contratti */
 #e_cs{display:grid;gap:10px;margin:4px 0 10px}
 .ec{border:1px solid var(--rule);border-radius:10px;padding:12px;display:grid;gap:10px;background:var(--bg);transition:box-shadow .3s,border-color .3s}
