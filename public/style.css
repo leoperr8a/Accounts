@@ -83,7 +83,7 @@ body.open .scrim{opacity:1;pointer-events:auto}
 .tabs button{all:unset;cursor:pointer;padding:12px 16px;font-weight:600;color:var(--mut);border-bottom:3px solid transparent;margin-bottom:-1px}
 .tabs button[aria-selected=true]{color:var(--ink);border-color:var(--teal)}
 .tabs button:focus-visible{outline:3px solid var(--teal);outline-offset:-3px}
-.tabs span{font-weight:500;font-size:14px;color:var(--mut)}
+.tabs .tn{font-weight:500;font-size:14px;color:var(--mut)}
 /* prospect */
 .figs4{grid-template-columns:repeat(4,1fr)}
 .figs4 .fg{padding-right:14px}
@@ -359,3 +359,19 @@ th[aria-sort=ascending] .ar,th[aria-sort=descending] .ar{opacity:1;color:var(--t
 .tabs{overflow-x:auto;scrollbar-width:none}.tabs::-webkit-scrollbar{display:none}
 .tabs button{white-space:nowrap;flex:none}
 #ltb .c-lo{white-space:nowrap}
+
+/* tab: icona e nome breve servono solo alla barra in basso del telefono; le parentesi dei conteggi le mette il CSS */
+.tabs .ti,.tabs .ts{display:none}
+.tabs .tn:not(:empty)::before{content:"("}.tabs .tn:not(:empty)::after{content:")"}
+@media(max-width:600px){
+body:has(#appView:not([hidden])){padding-bottom:calc(64px + env(safe-area-inset-bottom))}
+.tabs{position:fixed;left:0;right:0;bottom:0;top:auto;margin:0;z-index:2;gap:0;overflow:visible;border-bottom:0;border-top:1px solid var(--rule);padding:6px 0 calc(6px + env(safe-area-inset-bottom));box-shadow:0 -2px 10px rgb(0 0 0/.05)}
+.tabs button{flex:1 1 0;display:flex;flex-direction:column;align-items:center;gap:2px;padding:2px 0;border:0;margin:0;font-size:11px;position:relative;min-height:44px;justify-content:center}
+.tabs button[aria-selected=true]{color:var(--teal)}
+.tabs .tl,.tabs #nProspect,.tabs #nClienti{display:none}
+.tabs .ti{display:block;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8}
+.tabs .ts{display:block}
+.tabs #nLead:not(:empty){position:absolute;top:0;left:calc(50% + 4px);background:var(--teal);color:var(--bg);border-radius:99px;font-size:10px;font-weight:600;line-height:16px;padding:0 5px}
+.tabs #nLead::before,.tabs #nLead::after{content:none}
+.k-toast{bottom:calc(76px + env(safe-area-inset-bottom))}
+}

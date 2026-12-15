@@ -78,7 +78,7 @@ function render(){if(!dYear)dYear=defaultYear();renderTabs();renderLead();render
 function renderTabs(){
   for(const b of document.querySelectorAll(".tabs [data-tab]")){const on=b.dataset.tab===tab;b.setAttribute("aria-selected",on);b.tabIndex=on?0:-1}
   $("vLead").hidden=tab!=="lead";$("vClienti").hidden=tab!=="clienti";$("vProspect").hidden=tab!=="prospect";$("vDash").hidden=tab!=="dashboard";$("addBtn").hidden=tab==="dashboard";
-  $("nLead").textContent=`(${L.filter(x=>x.stato!=="Scartato").length})`;$("nClienti").textContent=`(${live().length})`;$("nProspect").textContent=`(${P.filter(isOpen).length})`;
+  $("nLead").textContent=L.filter(x=>x.stato!=="Scartato").length;$("nClienti").textContent=live().length;$("nProspect").textContent=P.filter(isOpen).length;
   $("sub").textContent=SUB[tab];$("addBtn").textContent=tab==="lead"?"+ Nuovo lead":tab==="prospect"?"+ Nuovo prospect":"+ Nuovo account";
 }
 function renderClienti(){
