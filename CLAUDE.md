@@ -12,8 +12,8 @@
 Sito "Account Portfolio Review" di Techstar, pubblicato su Vercel.
 
 - `public/` — la pagina (index.html, style.css, app.js), senza framework; logo `techstar-logo.svg` e icona `techstar-mark.svg` (si adattano da soli al tema scuro).
-- `api/` — funzioni serverless Vercel (CommonJS): `login`, `logout`, `me`, `accounts`, `prospects` (anche `action=convert`: prospect → cliente), `notify` (iscrizioni alle notifiche).
-- `lib/` — accesso con cookie firmato (`auth.js`), archivio su Upstash Redis (`store.js`, hash `portfolio:accounts` e `portfolio:prospects`), controlli sui dati (`validate.js`), notifiche email via SendGrid, o Resend in alternativa (`notify.js`, iscritti nell'hash `portfolio:subscribers`), dati iniziali (`seed.json`).
+- `api/` — funzioni serverless Vercel (CommonJS): `login`, `logout`, `me`, `accounts`, `leads` (pipeline non qualificata; `action=import` a blocchi, `action=convert`: lead → prospect), `prospects` (anche `action=convert`: prospect → cliente), `notify` (iscrizioni alle notifiche).
+- `lib/` — accesso con cookie firmato (`auth.js`), archivio su Upstash Redis (`store.js`, hash `portfolio:accounts`, `portfolio:leads` e `portfolio:prospects`), controlli sui dati (`validate.js`), notifiche email via SendGrid, o Resend in alternativa (`notify.js`, iscritti nell'hash `portfolio:subscribers`), dati iniziali (`seed.json`).
 - `dev-server.js` — prova in locale: `APP_USER=prova APP_PASSWORD=prova npm run dev`. Senza variabili Redis i dati restano in memoria.
 - Nessuna dipendenza npm: usare solo moduli integrati in Node.
 
@@ -25,4 +25,6 @@ Sito "Account Portfolio Review" di Techstar, pubblicato su Vercel.
 - Pipeline (Prospect) e Ricavi (Clienti: solo contratti firmati) restano separati: non sommarli in un unico totale. Unica eccezione voluta: la "copertura budget" della Dashboard, (ricavi + pipeline pesata) / budget, sempre etichettata come tale.
 - Ricavi per quarter: `rev` dell'account (`{ "2027": [q1,q2,q3,q4] }`); `forecast` resta come somma del 2027 per compatibilità.
 - Filtri delle tabelle: stato in `st` (Clienti) e `pst` (Prospect) come elenchi di valori (vuoto = nessun filtro; `pst.fase` parte dalle fasi aperte), descritti in `MS`; colonne ordinabili in `SORT`. Non vengono salvati.
+- Lead e prospect usano gli stessi nomi di campo (`name`, `contact`, `role`, `email`, `prodotti`, `owner`, `fonte`, `note`) e le stesse etichette: un campo nuovo comune va aggiunto a entrambi (`cleanLead` / `cleanProspect`) e passato nella conversione.
+- L'import dei lead non cancella mai: aggiunge, oppure sovrascrive un lead solo se l'utente lo sceglie per quel duplicato.
 - Interfaccia e messaggi sono in italiano.

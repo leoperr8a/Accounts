@@ -308,3 +308,54 @@ th[aria-sort=ascending] .ar,th[aria-sort=descending] .ar{opacity:1;color:var(--t
 .logo-login{display:block;width:200px;height:auto;margin:0 0 28px}
 .ubar .logo-app{height:22px;width:auto;margin-right:auto}
 @media(max-width:600px){.ubar .logo-app{height:18px}.logo-login{width:170px}}
+
+/* ---------- pipeline non qualificata (lead) ---------- */
+#ltb tr[data-id]{cursor:pointer}#ltb tr[data-id]:hover{background:var(--soft)}
+#ltb .c-lm{font-size:14px;word-break:break-all}
+.chip.pr{background:var(--soft);color:var(--ink);font-weight:500;margin:0 4px 4px 0}
+.l-Nuovo{background:var(--adpb);color:var(--adp)}.l-Inqualificazione{background:var(--retb);color:var(--ret)}.l-Scartato{background:var(--riskb);color:var(--risk)}
+.prods{display:flex;flex-wrap:wrap;gap:2px 16px;margin-bottom:6px}
+.prods label{display:flex;gap:8px;align-items:center;min-height:34px;cursor:pointer}
+.f .prods input{width:18px;height:18px;min-height:0;padding:0;margin:0;flex:none;accent-color:var(--teal)}
+.l-conv{border:1px solid var(--teal);border-radius:10px;padding:10px 14px;background:var(--retb);font-size:14px;margin:0 0 12px}
+.l-conv[hidden]{display:none}
+.pop .ps{width:100%;min-height:36px;border:1px solid var(--rule);border-radius:6px;padding:0 8px;margin:0 0 4px;background:var(--bg);font-size:14px}
+.pop label[hidden]{display:none}
+/* finestra di import */
+.imp{border:0;border-radius:14px;padding:0;width:min(1100px,calc(100vw - 24px));max-height:92vh;background:var(--bg);color:var(--ink);box-shadow:0 20px 60px rgb(0 0 0/.3)}
+.imp[open]{display:flex;flex-direction:column}
+.imp::backdrop{background:rgb(0 0 0/.45)}
+.imp-h{padding:20px 24px 10px;border-bottom:1px solid var(--rule)}
+.imp-h h2{font:700 24px/1.15 "Libre Caslon Text",serif;margin:0 0 4px}.imp-h p{margin:0}
+.imp-b{padding:16px 24px;overflow:auto;flex:1}
+.imp-f{padding:12px 24px;border-top:1px solid var(--rule);display:flex;gap:8px;justify-content:flex-end;align-items:center;flex-wrap:wrap}
+.imp-f .sm{margin-right:auto}
+.imp-drop{border:2px dashed var(--rule);border-radius:12px;padding:28px;text-align:center}
+.imp-drop.over{border-color:var(--teal);background:var(--retb)}
+.imp-drop p{margin:0 0 12px}.imp-drop .sm{margin:14px auto 0;max-width:560px}
+.imp-opt{max-width:680px}
+.imp-map summary{cursor:pointer;color:var(--mut);font-size:14px;margin-bottom:6px}
+.imp-cols{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px;margin:6px 0 14px}
+.imp-cols label{font-size:13px;color:var(--mut)}
+.imp-cols select{display:block;width:100%;min-height:36px;border:1px solid var(--rule);border-radius:8px;background:var(--bg);font-size:14px;margin-top:2px}
+.imp-sum{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 10px}
+.imp-sum span{padding:5px 12px;border-radius:99px;font-size:14px;font-weight:600}
+.k-new{background:var(--growb);color:var(--grow)}.k-dup{background:var(--adpb);color:var(--adp)}.k-pro{background:var(--retb);color:var(--ret)}.k-skip{background:var(--soft);color:var(--mut)}
+.imp-tw{overflow-x:auto}
+.imp-t{font-size:13px}.imp-t th{padding:6px;font-size:12px}.imp-t td{padding:7px 6px;vertical-align:top}
+.imp-t .imp-note{min-width:280px}.imp-t .chip{white-space:nowrap}
+.imp-t tr.skip td{opacity:.55}
+.seg{display:inline-flex;border:1px solid var(--rule);border-radius:8px;overflow:hidden;vertical-align:middle}
+.seg button{all:unset;cursor:pointer;padding:5px 10px;font-size:13px;white-space:nowrap}
+.seg button.on{background:var(--teal);color:light-dark(#fff,#071012);font-weight:600}
+.seg button:focus-visible{outline:2px solid var(--teal);outline-offset:-2px}
+@media(max-width:600px){
+.lstack tbody tr[data-id]{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;padding:12px 4px}
+.lstack .c-ln{flex:1 0 100%}.lstack .c-lm{flex:1 0 100%;font-size:13px}.lstack .c-lr{display:none}.lstack .c-lf{display:none}
+.lstack .c-lo{font-size:13px}.lstack .c-lo::before{content:"Owner ";color:var(--mut)}
+.imp-h,.imp-b,.imp-f{padding-left:14px;padding-right:14px}
+}
+/* con quattro tab, da telefono la barra scorre di lato invece di allargare la pagina */
+.tabs{overflow-x:auto;scrollbar-width:none}.tabs::-webkit-scrollbar{display:none}
+.tabs button{white-space:nowrap;flex:none}
+#ltb .c-lo{white-space:nowrap}

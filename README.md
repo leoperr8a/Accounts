@@ -4,13 +4,22 @@ La pagina dell'artifact "Techstar Account Portfolio" (matrice Value Realization 
 pubblicata su **Vercel** con:
 
 - **accesso protetto** da un utente e una password condivisi;
-- tre viste: **Prospect** (la prima, aperta all'accesso: lead qualificati non ancora clienti, fasi, pipeline e pipeline pesata, prossime azioni, conversione in cliente), **Clienti** (matrice, ricavi da contratti firmati per quarter) e **Dashboard** (andamento per quarter rispetto al budget);
+- quattro viste: **Pipeline non qualificata** (lead da qualificare, con import da CSV/Excel e conversione in prospect), **Prospect** (aperta all'accesso: lead qualificati non ancora clienti, fasi, pipeline e pipeline pesata, prossime azioni, conversione in cliente), **Clienti** (matrice, ricavi da contratti firmati per quarter) e **Dashboard** (andamento per quarter rispetto al budget);
 - **dati salvati su Upstash Redis**: ogni account e ogni prospect conserva sempre il suo stato più recente, visibile a tutti;
 - **notifiche email sui prospect** (creazione, cambio fase, cambio data di chiusura, eliminazione) per chi si iscrive con un indirizzo @techstar.it;
 - avviso se due persone modificano lo stesso account nello stesso momento, invece di sovrascrivere;
 - aggiornamento automatico della pagina ogni 15 secondi.
 
 Al primo avvio vengono caricati i 13 account copiati dall'artifact (`lib/seed.json`) e il budget 2027 (500 k€ per quarter).
+
+## Pipeline non qualificata (lead)
+
+- Opportunità ancora da qualificare (es. contatti di un evento). Campi con gli stessi nomi dei Prospect: Azienda, Referente, Ruolo, Mail referente, Prodotto di interesse, Owner, Fonte, Note.
+- Stati: Nuovo → In qualificazione → Scartato (con motivo). **Converti in prospect** crea il prospect in fase Qualificato con tutti i dati, lo apre nel tab Prospect e toglie il lead dalla pipeline; agli iscritti alle notifiche arriva l'email "Nuovo prospect".
+- Prodotto di interesse: elenco fisso (Training AR/VR, Field Intelligence, Digital Twin, Laboratori Virtuali), più scelte, più eventuali prodotti scritti a mano. Mail referente e Prodotto di interesse ci sono anche nei Prospect.
+- Filtri a più valori e ordinamento su ogni colonna; nei menu lunghi c'è una ricerca.
+- **Importa CSV / Excel** (.csv, anche salvato da Excel con ; e accenti, oppure .xlsx): riconosce da sola le colonne (Azienda, Referente, Ruolo, Mail, Prodotto/Interesse, Owner/Chi invia, Fonte, Note; si possono correggere) e mette le altre nelle Note. Gli owner vengono riportati al formato dell'app (Mattia Vidiri → Mattia V.).
+- L'import aggiunge e basta: non cancella niente. Duplicato = stessa mail, oppure stessa Azienda + Referente se la mail manca. Per i lead già presenti si sceglie "Tieni esistente" o "Sovrascrivi" (anche per tutti); chi è già un prospect non viene importato.
 
 ## Filtri e ordinamento (Prospect e Clienti)
 
@@ -95,7 +104,7 @@ Per lavorare sui dati veri, copia in locale `KV_REST_API_URL` e `KV_REST_API_TOK
 
 ```
 public/            la pagina (index.html, style.css, app.js) e il logo Techstar (techstar-logo.svg, icona techstar-mark.svg)
-api/               funzioni Vercel: login, logout, me, accounts, prospects, notify, budget
+api/               funzioni Vercel: login, logout, me, accounts, prospects, leads, notify, budget
 lib/               accesso (cookie firmato), archivio Redis, controlli sui dati, notifiche email, dati iniziali
 dev-server.js      server per la prova in locale
 vercel.json        configurazione Vercel

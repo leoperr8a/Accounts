@@ -1,0 +1,92 @@
+"use strict";
+// Pipeline non qualificata: lead da qualificare, che possono diventare prospect.
+// GET    /api/leads                          elenco
+// POST   /api/leads                          nuovo lead
+// POST   /api/leads?action=import            import da file: { items: [{ ...lead, replaceId? }] }
+//                                            senza replaceId si aggiunge, con replaceId si sovrascrive quel lead
+//                                            (stato e data di creazione restano); non si cancella mai niente
+// PUT    /api/leads?id=l…                    aggiorna (con baseUpdatedAt)
+// DELETE /api/leads?id=l…                    elimina definitivamente
+// POST   /api/leads?id=l…&action=convert     crea il prospect (fase Qualificato) e toglie il lead
+const crypto = require("node:crypto");
+const { leads, prospects } = require("../lib/store");
+const { cleanLead, cleanProspect } = require("../lib/validate");
+const { send, body, handler } = require("../lib/http");
+const { notifyProspect } = require("../lib/notify");
+
+const newId = p => p + crypto.randomBytes(6).toString("hex");
+const MAX_IMPORT = 100; // righe per richiesta: la pagina manda i file grandi a blocchi
+
+module.exports = handler(async (req, res) => {
+  const qs = new URL(req.url, "http://x").searchParams;
+  const id = qs.get("id") || "", action = qs.get("action") || "";
+  if (id && !/^[\w-]{1,40}$/.test(id)) return send(res, 400, { error: "Id non valido." });
+
+  if (req.method === "GET") return send(res, 200, { leads: await leads.list() });
+
+  if (req.method === "POST" && !id && action === "import") {
+    const b = await body(req);
+    if (!Array.isArray(b.items) || !b.items.length) return send(res, 400, { error: "Nessuna riga da importare." });
+    if (b.items.length > MAX_IMPORT) return send(res, 400, { error: `Al massimo ${MAX_IMPORT} righe per volta.` });
+    const now = Date.now(), out = [];
+    let added = 0, replaced = 0;
+    for (const [i, it] of b.items.entries()) {
+      let d;
+      try { d = cleanLead(it); } catch (e) { e.message = `Riga ${i + 1}: ${e.message}`; throw e; }
+      const rid = it.replaceId ? String(it.replaceId) : "";
+      const old = rid && /^[\w-]{1,40}$/.test(rid) ? await leads.get(rid) : null;
+      if (old) {
+        const { id: _, ...prev } = old;
+        out.push([rid, { ...prev, ...d, stato: prev.stato, lostReason: prev.lostReason || "", updatedAt: now }]);
+        replaced++;
+      } else {
+        out.push([newId("l"), { ...d, createdAt: now, updatedAt: now }]);
+        added++;
+      }
+    }
+    await leads.saveMany(out);
+    return send(res, 201, { added, replaced });
+  }
+
+  if (req.method === "POST" && !id) {
+    const d = cleanLead(await body(req));
+    d.createdAt = d.updatedAt = Date.now();
+    const lid = newId("l");
+    await leads.save(lid, d);
+    return send(res, 201, { id: lid, updatedAt: d.updatedAt });
+  }
+
+  const old = id ? await leads.get(id) : null;
+  if (id && !old) return send(res, 404, { error: "Lead non trovato: forse è già stato eliminato o convertito in prospect." });
+
+  if (req.method === "DELETE" && old) {
+    await leads.remove(id);
+    return send(res, 200, { ok: true });
+  }
+
+  if (req.method === "PUT" && old) {
+    const b = await body(req);
+    if (b.baseUpdatedAt && old.updatedAt && Number(b.baseUpdatedAt) !== old.updatedAt)
+      return send(res, 409, { error: "Qualcun altro ha modificato questo lead mentre lo stavi modificando. Ho ricaricato i dati: riaprilo e riprova." });
+    const { id: _, ...prev } = old;
+    const d = { ...prev, ...cleanLead(b), updatedAt: Date.now() };
+    await leads.save(id, d);
+    return send(res, 200, { ok: true, updatedAt: d.updatedAt });
+  }
+
+  if (req.method === "POST" && old && action === "convert") {
+    // Stessi campi, stessi nomi: il prospect nasce in fase Qualificato con tutto quello che c'era nel lead.
+    const p = cleanProspect({
+      name: old.name, contact: old.contact, role: old.role, email: old.email, prodotti: old.prodotti,
+      owner: old.owner, fonte: old.fonte, fase: "Qualificato", note: old.note,
+    });
+    p.createdAt = p.updatedAt = Date.now();
+    p.fromLead = id;
+    const pid = newId("p");
+    await prospects.save(pid, p);
+    await leads.remove(id);
+    await notifyProspect(req, { type: "create", prospect: p });
+    return send(res, 201, { prospectId: pid });
+  }
+  send(res, 405, { error: "Metodo non consentito." });
+});
