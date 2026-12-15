@@ -16,11 +16,21 @@
   <form id="loginForm" autocomplete="on">
     <img class="logo-login" src="/techstar-logo.svg" alt="Techstar" width="1210" height="164">
     <h1>Account Portfolio</h1>
-    <p class="sub">Accedi con il tuo utente</p>
-    <label class="f"><span>Utente</span><input id="l_user" name="username" autocomplete="username" required autofocus></label>
-    <label class="f"><span>Password</span><input id="l_pass" name="password" type="password" autocomplete="current-password" required></label>
-    <p class="msg err" id="loginMsg" role="alert"></p>
-    <button class="btn pri" type="submit" style="width:100%">Accedi</button>
+    <p class="sub" id="loginSub">Accedi con il tuo utente</p>
+    <p class="msg err" id="ssoMsg" role="alert"></p>
+    <!-- Accesso con Microsoft: compare solo se su Vercel ci sono le variabili MS_* (vedi lib/sso.js) -->
+    <div class="sso" id="ssoBox" hidden>
+      <a class="btn pri ssob" id="ssoBtn" href="/api/sso"><svg viewBox="0 0 21 21" aria-hidden="true"><rect width="10" height="10" fill="#f25022"/><rect x="11" width="10" height="10" fill="#7fba00"/><rect y="11" width="10" height="10" fill="#00a4ef"/><rect x="11" y="11" width="10" height="10" fill="#ffb900"/></svg>Accedi con Microsoft (Techstar)</a>
+      <p class="or">oppure</p>
+    </div>
+    <details class="shared" id="sharedBox" open>
+      <summary>Accesso con utente condiviso</summary>
+      <label class="f"><span>Utente</span><input id="l_user" name="username" autocomplete="username" required></label>
+      <label class="f"><span>Password</span><input id="l_pass" name="password" type="password" autocomplete="current-password" required></label>
+      <p class="msg err" id="loginMsg" role="alert"></p>
+      <button class="btn pri" id="sharedBtn" type="submit" style="width:100%">Accedi</button>
+    </details>
+    <p class="lnote" id="ssoNote" hidden>Con Microsoft entrano solo gli account @techstar.it.</p>
   </form>
 </section>
 
@@ -39,12 +49,14 @@
       <button type="button" role="tab" id="tabDash" data-tab="dashboard" data-tip="Dashboard" aria-controls="vDash"><span class="tic"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg></span><span class="tl">Dashboard</span><span class="ts">Dashboard</span></button>
     </nav>
     <div class="sfoot">
+      <div class="who" id="sideWho" hidden><span class="av" id="whoAv" aria-hidden="true"></span><span class="wt"><b id="whoName"></b><small id="whoMail"></small></span></div>
       <button class="sbtn" id="sideOut" type="button" data-tip="Esci"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/></svg><span class="lbl">Esci</span></button>
       <button class="sbtn" id="sideColl" type="button" aria-pressed="false" data-tip="Espandi la barra"><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg><span class="lbl">Riduci la barra</span></button>
     </div>
   </aside>
   <div class="ubar">
     <img class="logo-app" src="/techstar-logo.svg" alt="Techstar" width="1210" height="164">
+    <span class="uname" id="uName"></span>
     <button class="lnk" id="logoutBtn" type="button">Esci</button>
   </div>
   <main class="band">

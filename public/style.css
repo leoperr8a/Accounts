@@ -497,3 +497,27 @@ th.flt>button,th.flt>button:hover{color:var(--teal);font-weight:600}th.flt .fi{o
 /* percorso sopra il titolo della sezione */
 .crumb{margin:0 0 4px;font-size:13px;color:var(--mut);display:flex;gap:6px;align-items:center}
 .crumb b{color:var(--teal);font-weight:600}.crumb i{font-style:normal;opacity:.6}
+/* ---------- accesso: Microsoft + utente condiviso ---------- */
+.ssob{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;box-sizing:border-box;text-decoration:none;min-height:48px}
+.ssob svg{width:18px;height:18px;flex:none;background:#fff;padding:2px;border-radius:3px}
+.login .or{display:flex;align-items:center;gap:12px;color:var(--mut);font-size:13px;margin:20px 0}
+.login .or::before,.login .or::after{content:"";flex:1;border-top:1px solid var(--rule)}
+.login .shared>summary{display:none}
+.login.has-sso .shared{border:1px solid var(--rule);border-radius:8px;padding:0 14px}
+.login.has-sso .shared>summary{display:flex;align-items:center;min-height:46px;cursor:pointer;font-weight:500;color:var(--mut);list-style:none}
+.login.has-sso .shared>summary::-webkit-details-marker{display:none}
+.login.has-sso .shared>summary::after{content:"";margin-left:auto;width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg) translateY(-3px)}
+.login.has-sso .shared[open]>summary::after{transform:rotate(-135deg)}
+.login.has-sso .shared[open]{padding-bottom:14px}
+.login .shared>summary:focus-visible{outline:3px solid var(--teal);outline-offset:2px;border-radius:6px}
+.lnote{font-size:13px;color:var(--mut);margin:16px 0 0}
+/* chi è collegato */
+.ubar .uname{color:var(--mut);max-width:50vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.who{display:flex;align-items:center;gap:10px;padding:10px 8px 12px;margin-bottom:4px;border-bottom:1px solid var(--rule);min-width:0}
+.who .av{width:32px;height:32px;border-radius:50%;flex:none;display:grid;place-items:center;background:var(--teal);color:var(--bg);font-size:12px;font-weight:700}
+.who.shared .av{background:var(--mut)}
+.who .wt{min-width:0;line-height:1.25}
+.who b{display:block;font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.who small{display:block;font-size:12px;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mini .who{justify-content:center;padding:8px 0 12px}.mini .who .wt{display:none}
+.who[hidden]{display:none}
