@@ -1376,6 +1376,6 @@ $("imp").addEventListener("drop",e=>{e.preventDefault();const f=e.dataTransfer.f
   if(e){$("ssoMsg").textContent=SSO_ERR[e]||SSO_ERR.errore;q.delete("sso");history.replaceState(null,"",location.pathname+(q.size?"?"+q:"")+location.hash)}}
 fetch("/api/me",{credentials:"same-origin"}).then(async r=>{const d=await r.json().catch(()=>({}));
   if(r.ok){setUser(d.user);showApp()}else{setSso(!!d.sso);showLogin()}}).catch(showLogin);
-}
 // il burn down si adatta alla larghezza: ridisegnato quando cambia la finestra
 let rzT;addEventListener("resize",()=>{clearTimeout(rzT);rzT=setTimeout(()=>{if(tab==="dashboard")renderDash()},150)});
+}
