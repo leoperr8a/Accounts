@@ -291,11 +291,11 @@ body.k-dragging .k-board{scroll-snap-type:none}
 .sortbar .dir{min-height:38px;padding:0 12px;border:1px solid var(--rule);border-radius:8px;background:var(--bg);font-size:14px;cursor:pointer}
 .sortbar .dir:disabled{opacity:.5;cursor:default}
 .sortbar .cnt{margin-left:auto}
-th[data-s]{padding:0}
-th[data-s] button{all:unset;box-sizing:border-box;cursor:pointer;display:flex;gap:4px;align-items:center;padding:8px 10px;width:100%}
-th.num[data-s] button{justify-content:flex-end}
-th[data-s] button:hover,th[aria-sort=ascending] button,th[aria-sort=descending] button{color:var(--ink)}
-th[data-s] button:focus-visible{outline:3px solid var(--teal);outline-offset:-3px}
+th[data-s]{padding:0;position:relative}
+th[data-s]>button{all:unset;box-sizing:border-box;cursor:pointer;display:flex;gap:4px;align-items:center;padding:8px 10px;width:100%}
+th.num[data-s]>button{justify-content:flex-end}
+th[data-s]>button:hover,th[aria-sort=ascending]>button,th[aria-sort=descending]>button{color:var(--ink)}
+th[data-s]>button:focus-visible{outline:3px solid var(--teal);outline-offset:-3px}
 th .ar{opacity:.35;font-size:11px}
 th[aria-sort=ascending] .ar,th[aria-sort=descending] .ar{opacity:1;color:var(--teal)}
 @media(max-width:600px){
@@ -361,8 +361,8 @@ th[aria-sort=ascending] .ar,th[aria-sort=descending] .ar{opacity:1;color:var(--t
 #ltb .c-lo{white-space:nowrap}
 
 /* tab: icona e nome breve servono solo alla barra in basso del telefono; le parentesi dei conteggi le mette il CSS */
-.tabs .ti,.tabs .ts{display:none}
-.tabs .tn:not(:empty)::before{content:"("}.tabs .tn:not(:empty)::after{content:")"}
+.tabs .tic,.tabs .ts{display:none}
+
 @media(max-width:600px){
 body:has(#appView:not([hidden])){padding-bottom:calc(64px + env(safe-area-inset-bottom))}
 .tabs{position:fixed;left:0;right:0;bottom:0;top:auto;margin:0;z-index:2;gap:0;overflow:visible;border-bottom:0;border-top:1px solid var(--rule);padding:6px 0 calc(6px + env(safe-area-inset-bottom));box-shadow:0 -2px 10px rgb(0 0 0/.05)}
@@ -375,3 +375,87 @@ body:has(#appView:not([hidden])){padding-bottom:calc(64px + env(safe-area-inset-
 .tabs #nLead::before,.tabs #nLead::after{content:none}
 .k-toast{bottom:calc(76px + env(safe-area-inset-bottom))}
 }
+/* filtri nelle intestazioni (stile Excel): su PC, nelle tabelle, i pulsanti dei filtri e "Ordina per" lasciano il posto
+   ai menu delle intestazioni e alle pillole dei filtri attivi. Da telefono e nel Kanban restano i pulsanti. */
+th .fi{opacity:.4;font-size:10px;margin-left:2px}
+th.flt>button,th.flt>button:hover{color:var(--teal);font-weight:600}th.flt .fi{opacity:1}
+.hpop{font-size:15px;font-weight:400;color:var(--ink);text-align:left;min-width:250px;white-space:normal}
+.hpop .tt{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--mut);padding:6px 8px 2px}
+.hpop .tt.sep{border-top:1px solid var(--rule);margin-top:6px;padding-top:10px}
+.hpop .hs{all:unset;box-sizing:border-box;display:block;width:100%;padding:7px 8px;border-radius:6px;cursor:pointer;font-size:14px}
+.hpop .hs:hover{background:var(--soft)}.hpop .hs.on{color:var(--teal);font-weight:600}
+.hpop .hs:focus-visible{outline:2px solid var(--teal)}
+.hpop .qa{border-top:0}
+.fchips{display:none;flex-wrap:wrap;gap:6px;align-items:center}
+.fchip{display:inline-flex;align-items:center;gap:2px;background:var(--retb);color:var(--teal);border-radius:99px;padding:2px 3px 2px 10px;font-size:13px}
+.fchip b{font-weight:600}
+.fchip button{all:unset;cursor:pointer;width:22px;height:22px;display:inline-grid;place-items:center;border-radius:50%;font-size:15px}
+.fchip button:hover{background:var(--bg)}.fchip button:focus-visible{outline:2px solid var(--teal)}
+.fchips{display:flex;flex-basis:100%}
+@media(min-width:601px){
+.xl .sortbar>label,.xl .sortbar>.dir{display:none}
+.xl .fchips{flex-basis:auto}
+.xl .fbtn{display:none}
+}
+/* pulsante e pannello Filtri: Kanban e tabelle da telefono */
+.fbtn{min-height:44px;padding:0 14px;border:1px solid var(--rule);border-radius:8px;background:var(--bg);font-size:15px;cursor:pointer;display:inline-flex;gap:6px;align-items:center;white-space:nowrap}
+.fbtn.on{border-color:var(--teal);background:var(--retb);color:var(--teal);font-weight:600}
+.fbtn b{background:var(--teal);color:var(--bg);border-radius:99px;font-size:12px;padding:0 7px;line-height:20px}
+.fbtn:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+.fp{border:0;padding:0;margin:0 0 0 auto;width:min(420px,100vw);max-width:100vw;height:100dvh;max-height:100dvh;background:var(--bg);color:var(--ink);box-shadow:-10px 0 30px rgb(0 0 0/.15)}
+.fp[open]{display:flex;flex-direction:column}
+.fp::backdrop{background:rgb(0 0 0/.3)}
+.fp-h{display:flex;justify-content:space-between;align-items:center;padding:14px 20px;border-bottom:1px solid var(--rule)}
+.fp-h h2{margin:0;font-size:19px}
+.fp-x{all:unset;cursor:pointer;width:40px;height:40px;display:grid;place-items:center;border-radius:8px;font-size:18px}
+.fp-x:hover{background:var(--soft)}.fp-x:focus-visible{outline:3px solid var(--teal)}
+.fp-b{flex:1;overflow:auto;padding:0 20px}
+.fp-g{border-bottom:1px solid var(--rule);padding:14px 0}
+.fp-g h3{font-size:14px;margin:0 0 8px;display:flex;gap:10px;align-items:baseline}
+.fp-g .qa{margin-left:auto;display:flex;gap:10px}
+.fp-g .qa button{all:unset;cursor:pointer;color:var(--teal);font-size:13px;font-weight:600}
+.fp-g .qa button:focus-visible{outline:2px solid var(--teal)}
+.fp-g input{width:100%;min-height:38px;border:1px solid var(--rule);border-radius:8px;padding:0 10px;margin:0 0 8px;background:var(--bg)}
+.fp-v{display:flex;flex-wrap:wrap;gap:6px}
+.fp-v.long{max-height:230px;overflow:auto;padding:2px}
+.fp-v button{all:unset;box-sizing:border-box;cursor:pointer;border:1px solid var(--rule);border-radius:99px;padding:6px 12px;font-size:14px;line-height:1.3;max-width:100%;overflow-wrap:anywhere}
+.fp-v button[aria-pressed=true]{background:var(--teal);border-color:var(--teal);color:var(--bg)}
+.fp-v button:focus-visible{outline:3px solid var(--teal);outline-offset:1px}
+.fp-v button[hidden]{display:none}
+.fp-v em{font-style:normal;opacity:.7;font-size:12px;margin-left:6px}
+.fp-f{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 20px calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--rule)}
+.fp-f .lnk{all:unset;cursor:pointer;color:var(--teal);font-weight:600;font-size:15px}
+.fp-f .lnk:focus-visible{outline:2px solid var(--teal)}
+@media(max-width:600px){
+.fp{margin:auto 0 0;width:100vw;height:auto;max-height:85dvh;border-radius:16px 16px 0 0;box-shadow:0 -10px 30px rgb(0 0 0/.2)}
+.fp-b,.fp-h,.fp-f{padding-left:16px;padding-right:16px}
+.tools input[type=search]{flex:1 1 150px}
+}
+
+/* tab attivo ben visibile e percorso Lead › Prospect › Clienti (Dashboard separata: è un riepilogo) */
+.tabs .tar{color:var(--mut);user-select:none;flex:none}
+.tabs .tsep{width:1px;align-self:stretch;background:var(--rule);flex:none}
+@media(min-width:601px){
+.tabs{align-items:center;gap:2px;padding:6px 0 8px}
+.tabs button{display:inline-flex;gap:6px;align-items:center;padding:8px 14px;border-radius:10px;border-bottom:0;margin:0}
+.tabs button:hover{background:var(--soft);color:var(--ink)}
+.tabs button[aria-selected=true]{background:var(--teal);color:var(--bg);box-shadow:0 2px 8px light-dark(#0b5d6340,#0008)}
+.tabs button[aria-selected=true] .tn{color:inherit;opacity:.85}
+.tabs button:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+.tabs .tar{font-size:18px;padding:0 2px}
+.tabs .tsep{margin:6px 10px}
+}
+@media(max-width:600px){
+.tabs{align-items:flex-start}
+.tabs button,.tabs button:hover{background:none;box-shadow:none;color:var(--mut);padding:0}
+.tabs button[aria-selected=true]{color:var(--ink)}
+.tabs .tic{display:grid;place-items:center;width:52px;height:30px;border-radius:15px;transition:background .15s}
+.tabs button[aria-selected=true] .tic{background:var(--teal);color:var(--bg)}
+.tabs button[aria-selected=true] .ts{font-weight:800}
+.tabs button[aria-selected=true]::before{content:"";position:absolute;top:-6px;left:22%;right:22%;height:3px;border-radius:0 0 3px 3px;background:var(--teal)}
+.tabs .tar{align-self:center;margin-top:-14px;font-size:13px;width:6px;text-align:center}
+.tabs .tsep{margin:4px 2px 16px}
+.tabs #nLead:not(:empty){left:calc(50% + 12px);top:-3px;z-index:1;box-shadow:0 0 0 2px var(--bg)}
+}
+.fhint{display:none}
+@media(min-width:601px){.xl .fhint{display:inline}}

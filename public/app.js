@@ -25,8 +25,8 @@ let A=[],P=[],L=[],lEditing=null,pickL="",editing=null,pEditing=null,pickQ="",pi
 // Filtri: ogni filtro è l'elenco dei valori scelti (vuoto = nessun filtro). Solo la fase dei prospect ha
 // un valore di partenza: le 4 fasi aperte. sort = colonna scelta ("" = ordine predefinito), dir = 1 crescente / -1 decrescente.
 // Filtri e ordinamento non vengono salvati: ricaricando la pagina si riparte da zero.
-const st={q:"",quad:[],owner:[],stato:[],target:[],sort:"",dir:1};
-const pst={q:"",fase:[...APERTE],owner:[],fonte:[],due:false,special:"",sort:"",dir:1};
+const st={q:"",quad:[],owner:[],stato:[],target:[],n:[],name:[],sub:[],act:[],curr:[],rev:[],sort:"",dir:1};
+const pst={q:"",fase:[...APERTE],owner:[],fonte:[],name:[],valore:[],prob:[],w:[],next:[],close:[],due:false,special:"",sort:"",dir:1};
 const lst={q:"",name:[],contact:[],role:[],email:[],prodotti:[],owner:[],fonte:[],stato:[...LAPERTI],sort:"",dir:1};
 let BUD={},dYear=null,dSel=null,revWork={},revYear="",revAuto=false;
 const fcls=f=>"f-"+f.replace(/\s/g,"");
@@ -91,12 +91,12 @@ function renderClienti(){
   <div class="fg"><b>${fmtK(fcTot)} k€</b><span>ricavi ${dYear} (totale, contratti firmati)</span></div>
   <div class="fg"><button type="button" data-f="tnd"><b>${L.filter(a=>!a.target).length}</b><span>con quadrante target da definire</span></button></div>`;
   $("thFc").textContent=`Ricavi ${dYear} (k€)`;
-  for(const id of["fQuad","fOwner","fStato","fTarget"])msDraw(id);
+  for(const id of FIDS.clienti)msDraw(id);
   const t=st.q.toLowerCase();
-  const rows=A.filter(a=>msPass(["fQuad","fOwner","fStato","fTarget"],a)&&(!t||[a.name,a.sub,a.prev,a.curr,a.future,a.note].join(" ").toLowerCase().includes(t)))
+  const rows=A.filter(a=>msPass(FIDS.clienti,a)&&(!t||[a.name,a.sub,a.prev,a.curr,a.future,a.note].join(" ").toLowerCase().includes(t)))
     .sort((x,y)=>(x.n||999)-(y.n||999)||String(x.name).localeCompare(y.name));
   sortRows(rows,"clienti");drawSort("clienti",rows.length,A.length);
-  $("clr").hidden=!(st.quad.length||st.owner.length||st.stato.length||st.target.length||st.q);
+  $("clr").hidden=!(anyF("clienti")||st.q);
   $("tb").innerHTML=rows.length?rows.map(a=>{const k=quad(a);return `<tr tabindex="0" data-id="${esc(a.id)}" class="${a.stato==="Chiuso"?"closed":""}">
     <td class="sm c-n">${esc(a.n||"")}</td><td class="c-name"><span class="nm">${esc(a.name)}</span>${a.sub&&a.sub!=="-"&&a.sub!=="NA"?`<br><span class="sm">via ${esc(a.sub)}</span>`:""}</td>
     <td class="c-q">${k?`<span class="chip ${cls(k)}">${k}</span>`:""}</td><td class="sm c-act">${esc(act(k))}</td>
@@ -108,6 +108,24 @@ function renderClienti(){
 // ---------- filtri multi valore e ordinamento ----------
 const QUADS=["Grow","Retain","Adopt","At Risk"];
 const same=(a,b)=>a.length===b.length&&a.every(x=>b.includes(x));
+const VUOTO="(vuoto)";
+// valori distinti di una colonna, in ordine alfabetico (o numerico), con "(vuoto)" e TBD in fondo
+function uVals(all,fn,num){const s=new Set(all.map(fn).map(v=>v==null||v===""?VUOTO:String(v)));
+  return[...s].sort((a,b)=>a===VUOTO?1:b===VUOTO?-1:a==="TBD"?1:b==="TBD"?-1:num?parseFloat(a)-parseFloat(b):a.localeCompare(b,"it",{sensitivity:"base"}))}
+// solo le voci di un elenco ordinato che compaiono davvero nei dati
+const inOrder=(list,all,fn)=>{const s=new Set(all.map(fn));return list.filter(x=>s.has(x))};
+const KB=["fino a 50 k€","50–100 k€","100–250 k€","250–500 k€","oltre 500 k€"];
+const kBand=v=>v==null||v===""||isNaN(+v)?VUOTO:+v<=50?KB[0]:+v<=100?KB[1]:+v<=250?KB[2]:+v<=500?KB[3]:KB[4];
+const subV=a=>a.sub&&a.sub!=="-"&&a.sub!=="NA"?a.sub:VUOTO;
+const pProbV=p=>p.valore!=null||p.prob!=null?probOf(p)+"%":VUOTO;
+const pWV=p=>p.valore!=null?kBand(weighted(p)):VUOTO;
+const NEXTB=["Scaduta","Oggi","Entro 7 giorni","Oltre 7 giorni","Senza data","Chiuso (vinto o perso)"];
+const plus7=()=>{const d=new Date();d.setDate(d.getDate()+7);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`};
+const pNextV=p=>{if(!isOpen(p))return NEXTB[5];if(!p.nextDate)return NEXTB[4];const t=today();return p.nextDate<t?NEXTB[0]:p.nextDate===t?NEXTB[1]:p.nextDate<=plus7()?NEXTB[2]:NEXTB[3]};
+const pCloseV=p=>!p.closeDate?VUOTO:isOpen(p)&&p.closeDate<today()?"Scaduta":`Q${Math.floor((+p.closeDate.slice(5,7)-1)/3)+1} ${p.closeDate.slice(0,4)}`;
+// riporta i filtri di una vista ai valori di partenza
+function resetF(view){for(const id of FIDS[view]){const m=MS[id];m.o[m.k]=m.def?[...m.def]:[]}}
+const anyF=view=>FIDS[view].some(id=>{const m=MS[id],s=m.o[m.k];return m.def?!same(s,m.def):s.length})
 // Per ogni menu a tendina: dove sta la scelta (o.k), le opzioni e il valore della riga da confrontare.
 const MS={
   fQuad:{o:st,k:"quad",l:"Quadrante",opts:()=>QUADS,v:a=>quad(a),all:()=>A},
@@ -117,6 +135,19 @@ const MS={
   pFase:{o:pst,k:"fase",l:"Fase",opts:()=>FASI,v:p=>p.fase,all:()=>P,def:APERTE,quick:[["Aperti",APERTE],["Tutte",FASI],["Nessuna",[]]]},
   pOwner:{o:pst,k:"owner",l:"Owner",opts:owners,v:p=>p.owner,all:()=>P},
   pFonte:{o:pst,k:"fonte",l:"Fonte",opts:()=>FONTI,v:p=>p.fonte,all:()=>P},
+  // ogni altra colonna ha il suo filtro: testi come elenco di valori, importi a fasce, date a periodi
+  pName:{o:pst,k:"name",l:"Azienda",opts:()=>uVals(P,p=>p.name),v:p=>p.name,all:()=>P},
+  pVal:{o:pst,k:"valore",l:"Valore stimato",opts:()=>inOrder([...KB,VUOTO],P,p=>kBand(p.valore)),v:p=>kBand(p.valore),all:()=>P},
+  pProb:{o:pst,k:"prob",l:"Probabilità",opts:()=>uVals(P,pProbV,true),v:pProbV,all:()=>P},
+  pW:{o:pst,k:"w",l:"Pesato",opts:()=>inOrder([...KB,VUOTO],P,pWV),v:pWV,all:()=>P},
+  pNext:{o:pst,k:"next",l:"Prossima azione",opts:()=>inOrder(NEXTB,P,pNextV),v:pNextV,all:()=>P},
+  pClose:{o:pst,k:"close",l:"Chiusura prevista",opts:()=>{const s=new Set(P.map(pCloseV));return["Scaduta",...[...s].filter(x=>/^Q/.test(x)).sort((a,b)=>a.slice(3)-b.slice(3)||a[1]-b[1]),VUOTO].filter(x=>s.has(x))},v:pCloseV,all:()=>P},
+  fN:{o:st,k:"n",l:"#",opts:()=>uVals(A,a=>a.n?String(a.n):VUOTO,true),v:a=>a.n?String(a.n):VUOTO,all:()=>A},
+  fName:{o:st,k:"name",l:"Cliente",opts:()=>uVals(A,a=>a.name),v:a=>a.name,all:()=>A},
+  fSub:{o:st,k:"sub",l:"Sub contractor",opts:()=>uVals(A,subV),v:subV,all:()=>A},
+  fAct:{o:st,k:"act",l:"Azione",opts:()=>inOrder([...Q.map(q=>q.a),VUOTO],A,a=>act(quad(a))||VUOTO),v:a=>act(quad(a))||VUOTO,all:()=>A},
+  fCurr:{o:st,k:"curr",l:"Owner attuale",opts:()=>uVals(A,a=>a.curr||VUOTO),v:a=>a.curr||VUOTO,all:()=>A},
+  fRev:{o:st,k:"rev",l:"Ricavi",opts:()=>inOrder([...KB,VUOTO],A,a=>kBand(revTot(a,dYear))),v:a=>kBand(revTot(a,dYear)),all:()=>A},
   // pipeline non qualificata: un filtro per colonna; i valori vuoti si filtrano come "(vuoto)"
   lName:{o:lst,k:"name",l:"Azienda",opts:()=>lOpts("name"),v:x=>x.name,all:()=>L},
   lContact:{o:lst,k:"contact",l:"Referente",opts:()=>lOpts("contact"),v:x=>x.contact||VUOTO,all:()=>L},
@@ -128,7 +159,6 @@ const MS={
   lStato:{o:lst,k:"stato",l:"Stato",opts:()=>LEAD_STATI,v:x=>x.stato||"Nuovo",all:()=>L,def:LAPERTI,quick:[["Aperti",LAPERTI],["Tutti",LEAD_STATI],["Nessuno",[]]],defLabel:"Aperti"}
 };
 const LMS=["lName","lContact","lRole","lEmail","lProd","lOwner","lFonte","lStato"];
-const VUOTO="(vuoto)";
 const msVals=(m,r)=>m.vs?m.vs(r):[m.v(r)];
 function lOpts(k){const id=LMS.find(i=>MS[i].k===k),m=MS[id],s=new Set();for(const x of L)for(const v of msVals(m,x))s.add(v);
   if(k==="prodotti")PRODOTTI.forEach(p=>s.add(p));
@@ -141,37 +171,46 @@ function msLabel(m){const s=m.o[m.k];
   else if(!s.length)return"Tutti";
   return s.length<=2?s.join(", "):`${s.length} selezionati`}
 function msDraw(id){
-  const m=MS[id],s=m.o[m.k],on=m.def?!same(s,m.def):s.length>0,open=msOpen===id,box=$(id);
-  const cnt=o=>m.all().filter(r=>msVals(m,r).includes(o)).length,O=m.opts(),long=O.length>8;
+  const m=MS[id],s=m.o[m.k],on=m.def?!same(s,m.def):s.length>0,open=msOpen===id,box=$(id);if(!box)return;
   box.innerHTML=`<button type="button" class="${on?"on":""}" data-ms aria-haspopup="true" aria-expanded="${open}" title="${esc(m.l)}: ${esc(msLabel(m))}"><span>${esc(m.l)}: <b>${esc(msLabel(m))}</b></span></button>`
-    +(open?`<div class="pop" role="group" aria-label="Filtra per ${esc(m.l.toLowerCase())}"><div class="qa">${(m.quick||[["Togli filtro (tutti)",[]]]).map(([l],i)=>`<button type="button" data-quick="${i}">${l}</button>`).join("")}</div>
-      ${long?`<input type="search" class="ps" placeholder="Cerca in ${esc(m.l.toLowerCase())}…" aria-label="Cerca tra i valori">`:""}
-      ${O.map(o=>`<label><input type="checkbox" value="${esc(o)}" ${s.includes(o)?"checked":""}><span>${esc(o)}</span><small>${cnt(o)}</small></label>`).join("")}</div>`:"");
-  if(open){const pop=box.querySelector(".pop"),r=pop.getBoundingClientRect(),w=document.documentElement.clientWidth;if(r.right>w-8)pop.style.left=Math.max(8-box.getBoundingClientRect().left,w-8-r.right)+"px"}
+    +(open?`<div class="pop" role="group" aria-label="Filtra per ${esc(m.l.toLowerCase())}">${msBody(id)}</div>`:"");
+  if(open)popFit(box.querySelector(".pop"),box);
 }
+// contenuto del menu di un filtro (scelte rapide, ricerca, valori): usato dai pulsanti e dai menu delle intestazioni
+function msBody(id){
+  const m=MS[id],s=m.o[m.k],cnt=o=>m.all().filter(r=>msVals(m,r).includes(o)).length,O=m.opts(),long=O.length>8;
+  return `<div class="qa">${(m.quick||[["Togli filtro (tutti)",[]]]).map(([l],i)=>`<button type="button" data-quick="${i}">${l}</button>`).join("")}</div>
+      ${long?`<input type="search" class="ps" placeholder="Cerca in ${esc(m.l.toLowerCase())}…" aria-label="Cerca tra i valori">`:""}
+      ${O.map(o=>`<label><input type="checkbox" value="${esc(o)}" ${s.includes(o)?"checked":""}><span>${esc(o)}</span><small>${cnt(o)}</small></label>`).join("")}`}
+// tiene il menu dentro lo schermo a destra
+function popFit(pop,anchor){const r=pop.getBoundingClientRect(),w=document.documentElement.clientWidth;if(r.right>w-8)pop.style.left=Math.max(8-anchor.getBoundingClientRect().left,w-8-r.right)+"px"}
+// il riquadro del filtro aperto: il menu dell'intestazione se c'è, altrimenti il pulsante nella barra
+const mid=box=>box.dataset.mid||box.id;
+const msBox=id=>document.querySelector(`.msx[data-mid="${id}"]`)||$(id);
 function msRefresh(id){const o=MS[id].o;o===st?renderClienti():o===lst?renderLead():renderProspect()}
 function msClose(focus){if(!msOpen)return;const id=msOpen;msOpen="";msDraw(id);if(focus)$(id).querySelector("[data-ms]").focus()}
 document.addEventListener("click",e=>{
-  const box=e.target.closest(".ms");
+  if(hm&&e.target.isConnected&&!e.target.closest(".hpop,th[data-s]"))hmClose();
+  const box=e.target.closest(".ms,.msx");
   if(!box){if(e.target.isConnected)msClose();return}
-  const m=MS[box.id];
+  const m=MS[mid(box)];if(!m)return;
   if(e.target.closest("[data-ms]")){const was=msOpen;msOpen=was===box.id?"":box.id;if(was&&was!==box.id)msDraw(was);msDraw(box.id);box.querySelector(".pop input")?.focus();return}
   if(e.target.closest(".pop .ps"))return;
   const q=e.target.closest("[data-quick]");
-  if(q){const i=q.dataset.quick;m.o[m.k]=[...(m.quick||[[0,[]]])[+i][1]];msRefresh(box.id);$(box.id).querySelector(`[data-quick="${i}"]`)?.focus()}
+  if(q){const i=q.dataset.quick,id=mid(box);m.o[m.k]=[...(m.quick||[[0,[]]])[+i][1]];msRefresh(id);msBox(id).querySelector(`[data-quick="${i}"]`)?.focus()}
 });
 document.addEventListener("change",e=>{
-  const box=e.target.closest(".ms");if(!box||e.target.type!=="checkbox")return;
-  const m=MS[box.id],v=[...box.querySelectorAll(".pop input[type=checkbox]:checked")].map(i=>i.value),val=e.target.value;
+  const box=e.target.closest(".ms,.msx");if(!box||e.target.type!=="checkbox")return;
+  const id=mid(box),m=MS[id],v=[...box.querySelectorAll(".pop input[type=checkbox]:checked")].map(i=>i.value),val=e.target.value;
   m.o[m.k]=!m.def&&v.length===m.opts().length?[]:v;   // tutte spuntate = nessun filtro
   const q=box.querySelector(".pop .ps")?.value||"";
-  msRefresh(box.id);
-  const ps=$(box.id).querySelector(".pop .ps");if(ps&&q){ps.value=q;msSearch(ps)}
-  [...$(box.id).querySelectorAll(".pop input[type=checkbox]")].find(i=>i.value===val)?.focus();
+  msRefresh(id);
+  const nb=msBox(id),ps=nb.querySelector(".pop .ps");if(ps&&q){ps.value=q;msSearch(ps)}
+  [...nb.querySelectorAll(".pop input[type=checkbox]")].find(i=>i.value===val)?.focus();
 });
-document.addEventListener("keydown",e=>{if(e.key==="Escape"&&msOpen){e.stopPropagation();msClose(true)}},true);
+document.addEventListener("keydown",e=>{if(e.key!=="Escape")return;if(hm){e.stopPropagation();hmClose(true)}else if(msOpen){e.stopPropagation();msClose(true)}},true);
 // ricerca dentro un menu lungo: nasconde le voci che non corrispondono (le scelte restano)
-function msSearch(inp){const q=inp.value.trim().toLowerCase();for(const l of inp.closest(".pop").querySelectorAll("label"))l.hidden=!!q&&!l.textContent.toLowerCase().includes(q)}
+function msSearch(inp){const q=inp.value.trim().toLowerCase();for(const l of inp.closest(".msx,.pop").querySelectorAll("label"))l.hidden=!!q&&!l.textContent.toLowerCase().includes(q)}
 document.addEventListener("input",e=>{if(e.target.matches(".pop .ps"))msSearch(e.target)});
 
 // Colonne ordinabili: etichetta e valore da confrontare (null = vuoto, sempre in fondo).
@@ -181,7 +220,7 @@ const who=v=>v&&v!=="TBD"?v:null;
 const SORT={
   clienti:{o:st,def:"Predefinito (#)",th:"#vClienti thead",cols:{
     n:["#",a=>a.n||null],name:["Cliente",a=>a.name],quad:["Quadrante",a=>idx(QUADS,quad(a))],target:["Quadrante target",a=>idx(QUADS,a.target)],
-    curr:["Owner attuale",a=>who(a.curr)],future:["Future owner",a=>who(a.future)],stato:["Stato",a=>idx(STATI,a.stato||"Attivo")],rev:[()=>`Ricavi ${dYear}`,a=>revTot(a,dYear)]}},
+    act:["Azione",a=>act(quad(a))||null],curr:["Owner attuale",a=>who(a.curr)],future:["Future owner",a=>who(a.future)],stato:["Stato",a=>idx(STATI,a.stato||"Attivo")],rev:[()=>`Ricavi ${dYear}`,a=>revTot(a,dYear)]}},
   lead:{o:lst,def:"Predefinito (Azienda A→Z)",th:"#lTable thead",bar:"lSort",unit:"lead",cols:{
     name:["Azienda",x=>x.name],contact:["Referente",x=>x.contact],role:["Ruolo",x=>x.role],email:["Mail referente",x=>x.email],
     prodotti:["Prodotto di interesse",x=>(x.prodotti||[]).join(", ")],owner:["Owner",x=>who(x.owner)],fonte:["Fonte",x=>x.fonte||null],stato:["Stato",x=>idx(LEAD_STATI,x.stato)]}},
@@ -198,23 +237,89 @@ function sortRows(rows,view){
   return rows.sort((a,b)=>{const x=val(a),y=val(b);if(x===null||y===null)return x===y?0:x===null?1:-1;
     return (typeof x==="number"&&typeof y==="number"?x-y:String(x).localeCompare(String(y),"it",{sensitivity:"base",numeric:true}))*S.o.dir});
 }
+// Filtri nelle intestazioni (stile Excel): colonna → filtro; colonne di testo ordinate "dalla A alla Z"
+const FIDS={clienti:["fN","fName","fSub","fQuad","fAct","fTarget","fCurr","fOwner","fStato","fRev"],lead:LMS,prospect:["pName","pFase","pOwner","pFonte","pVal","pProb","pW","pNext","pClose"]};
+const COLF={clienti:{n:"fN",name:["fName","fSub"],quad:"fQuad",act:"fAct",target:"fTarget",curr:"fCurr",future:"fOwner",stato:"fStato",rev:"fRev"},lead:{name:"lName",contact:"lContact",role:"lRole",email:"lEmail",prodotti:"lProd",owner:"lOwner",fonte:"lFonte",stato:"lStato"},
+  prospect:{name:"pName",fase:"pFase",owner:"pOwner",fonte:"pFonte",valore:"pVal",prob:"pProb",w:"pW",next:"pNext",close:"pClose"}};
+const TXT={clienti:["name","act","curr","future"],lead:["name","contact","role","email","prodotti","owner","fonte"],prospect:["name","owner","fonte"]};
+// un filtro restringe davvero se non mostra tutto (lo stato dei lead parte già da "Aperti")
+const msActive=id=>{const m=MS[id],s=m.o[m.k];return m.def?!same(s,m.opts()):s.length>0};
+let hm=null;   // menu di intestazione aperto: {view,k}
+const CNT={};   // righe mostrate per vista, per "Mostra N" del pannello
+
+// ---------- pannello Filtri (Kanban e tabelle da telefono) ----------
+let fpView="";
+const UNIT={lead:"lead",prospect:"prospect",clienti:"account"};
+// nel Kanban le fasi sono già le colonne: niente filtro Fase
+const fpIds=view=>FIDS[view].filter(id=>!(id==="pFase"&&pView==="kanban"));
+function fpDraw(){
+  const d=$("fp"),view=fpView,b=d.querySelector(".fp-b"),top=b?b.scrollTop:0,
+    qs=Object.fromEntries([...d.querySelectorAll("[data-fs]")].map(i=>[i.dataset.fs,i.value])),foc=document.activeElement,fk=d.contains(foc)?(foc.dataset.fv!=null?`[data-fid="${foc.closest("[data-fid]").dataset.fid}"] [data-fv="${CSS.escape(foc.dataset.fv)}"]`:foc.dataset.fs?`[data-fs="${foc.dataset.fs}"]`:foc.matches("[data-fq]")?`[data-fid="${foc.closest("[data-fid]").dataset.fid}"] [data-fq="${foc.dataset.fq}"]`:""):"";
+  d.innerHTML=`<div class="fp-h"><h2 id="fpT">Filtri</h2><button type="button" class="fp-x" data-fclose aria-label="Chiudi">✕</button></div>
+  <div class="fp-b">${fpIds(view).map(id=>{const m=MS[id],s=m.o[m.k],O=m.opts(),cnt=o=>m.all().filter(r=>msVals(m,r).includes(o)).length,long=O.length>12;
+    return `<section class="fp-g" data-fid="${id}"><h3>${esc(m.l)}<span class="qa">${(m.quick||[["Tutti",[]]]).map(([l],i)=>`<button type="button" data-fq="${i}">${l}</button>`).join("")}</span></h3>
+    ${long?`<input type="search" data-fs="${id}" placeholder="Cerca in ${esc(m.l.toLowerCase())}…" aria-label="Cerca in ${esc(m.l.toLowerCase())}">`:""}
+    <div class="fp-v${long?" long":""}">${O.map(o=>`<button type="button" data-fv="${esc(o)}" aria-pressed="${s.includes(o)}">${esc(o)}<em>${cnt(o)}</em></button>`).join("")}</div></section>`}).join("")}</div>
+  <div class="fp-f"><button type="button" class="lnk" data-fclr>Azzera tutto</button><button type="button" class="btn pri" data-fclose>Mostra ${CNT[view]??0} ${UNIT[view]}</button></div>`;
+  for(const [k,v] of Object.entries(qs)){const i=d.querySelector(`[data-fs="${k}"]`);if(i&&v){i.value=v;fpSearch(i)}}
+  d.querySelector(".fp-b").scrollTop=top;if(fk)d.querySelector(fk)?.focus();
+}
+function fpSearch(i){const q=i.value.trim().toLowerCase();for(const b of i.closest(".fp-g").querySelectorAll("[data-fv]"))b.hidden=!!q&&!b.dataset.fv.toLowerCase().includes(q)}
+function fpOpen(view){fpView=view;msClose();hm=null;fpDraw();$("fp").showModal();$("fp").querySelector(".fp-x").focus()}
+document.addEventListener("click",e=>{const b=e.target.closest("[data-fp]");if(b)fpOpen(b.dataset.fp)});
+$("fp").addEventListener("click",e=>{
+  const d=$("fp");if(e.target===d){d.close();return}   // clic sullo sfondo
+  if(e.target.closest("[data-fclose]")){d.close();return}
+  if(e.target.closest("[data-fclr]")){resetF(fpView);sortRefresh(fpView);return}
+  const g=e.target.closest("[data-fid]");if(!g)return;const id=g.dataset.fid,m=MS[id];
+  const q=e.target.closest("[data-fq]");if(q){m.o[m.k]=[...(m.quick||[[0,[]]])[+q.dataset.fq][1]];msRefresh(id);return}
+  const v=e.target.closest("[data-fv]");if(!v)return;const val=v.dataset.fv,s=m.o[m.k];
+  let nx=s.includes(val)?s.filter(x=>x!==val):[...s,val];
+  if(!m.def&&nx.length===m.opts().length)nx=[];   // tutti scelti = nessun filtro
+  m.o[m.k]=nx;msRefresh(id);
+});
+$("fp").addEventListener("input",e=>{if(e.target.matches("[data-fs]"))fpSearch(e.target)});
+$("fp").addEventListener("close",()=>{const v=fpView;fpView="";document.querySelector(`[data-fp="${v}"]`)?.focus()});
+function hmClose(focus){if(!hm)return;const {view,k}=hm;hm=null;sortRefresh(view);if(focus)document.querySelector(`${SORT[view].th} [data-sort="${k}"]`)?.focus()}
 function drawSort(view,n,tot){
   const S=SORT[view],o=S.o,bar=$(S.bar||(view==="clienti"?"cSort":"pSort"));
-  for(const th of document.querySelectorAll(`${S.th} th[data-s]`)){const on=o.sort===th.dataset.s;
-    th.setAttribute("aria-sort",on?(o.dir>0?"ascending":"descending"):"none");th.querySelector(".ar").textContent=on?(o.dir>0?"▲":"▼"):"↕"}
-  bar.innerHTML=`<label>Ordina per <select data-sk aria-label="Ordina per"><option value="">${S.def}</option>${Object.entries(S.cols).map(([k,c])=>`<option value="${k}" ${o.sort===k?"selected":""}>${esc(colLabel(c))}</option>`).join("")}</select></label>
+  for(const th of document.querySelectorAll(`${S.th} th[data-s]`)){const k=th.dataset.s,on=o.sort===k,fids=[].concat(COLF[view][k]||[]),b=th.querySelector("[data-sort]");
+    th.setAttribute("aria-sort",on?(o.dir>0?"ascending":"descending"):"none");th.querySelector(".ar").textContent=on?(o.dir>0?"▲":"▼"):"";
+    if(!b.querySelector(".fi"))b.insertAdjacentHTML("beforeend",`<span class="fi" aria-hidden="true">▾</span>`);
+    th.classList.toggle("flt",fids.some(msActive));
+    const open=!!hm&&hm.view===view&&hm.k===k;b.setAttribute("aria-haspopup","true");b.setAttribute("aria-expanded",String(open));
+    th.querySelector(".hpop")?.remove();
+    if(open){const t=TXT[view].includes(k),lab=colLabel(S.cols[k]);
+      th.insertAdjacentHTML("beforeend",`<div class="pop hpop" role="group" aria-label="Ordina e filtra ${esc(lab)}">
+        <div class="tt">Ordina</div>
+        <button type="button" class="hs${on&&o.dir>0?" on":""}" data-hs="1">↑ ${t?"Dalla A alla Z":"Crescente"}</button>
+        <button type="button" class="hs${on&&o.dir<0?" on":""}" data-hs="-1">↓ ${t?"Dalla Z alla A":"Decrescente"}</button>
+        ${on?`<button type="button" class="hs" data-hs="0">Ordine predefinito</button>`:""}
+        ${fids.map(id=>`<div class="msx" data-mid="${id}"><div class="tt sep">Filtra ${esc(MS[id].l.toLowerCase())}</div>${msBody(id)}</div>`).join("")}</div>`);
+      popFit(th.querySelector(".hpop"),th)}
+  }
+  CNT[view]=n;
+  const fb=document.querySelector(`[data-fp="${view}"]`),nAct=fpIds(view).filter(msActive).length;
+  fb.innerHTML=`⚲ Filtri${nAct?` <b>${nAct}</b>`:""}`;fb.classList.toggle("on",nAct>0);
+  if(fpView===view&&$("fp").open)fpDraw();
+  const chips=fpIds(view).filter(msActive).map(id=>{const m=MS[id];return `<span class="fchip">${esc(m.l)}: <b>${esc(msLabel(m))}</b><button type="button" data-chip="${id}" aria-label="Togli il filtro ${esc(m.l)}">×</button></span>`}).join("");
+  bar.innerHTML=`<span class="fchips">${chips?`<span class="sm">Filtri:</span>${chips}`:`<span class="sm fhint">Clicca un'intestazione per ordinare o filtrare</span>`}</span><label>Ordina per <select data-sk aria-label="Ordina per"><option value="">${S.def}</option>${Object.entries(S.cols).map(([k,c])=>`<option value="${k}" ${o.sort===k?"selected":""}>${esc(colLabel(c))}</option>`).join("")}</select></label>
     <button type="button" class="dir" data-sd ${o.sort?"":"disabled"} aria-label="Direzione: ${o.sort&&o.dir<0?"decrescente":"crescente"}">${o.sort&&o.dir<0?"▼ Decrescente":"▲ Crescente"}</button>
     <span class="cnt">${n} di ${tot} ${S.unit||(view==="clienti"?"account":"prospect")}</span>`;
 }
 function sortRefresh(view){view==="clienti"?renderClienti():view==="lead"?renderLead():renderProspect()}
 for(const view of["lead","clienti","prospect"]){
   const S=SORT[view],o=S.o;
-  document.querySelector(S.th).addEventListener("click",e=>{const b=e.target.closest("[data-sort]");if(!b)return;const k=b.dataset.sort;
-    if(o.sort!==k){o.sort=k;o.dir=1}else if(o.dir>0)o.dir=-1;else o.sort="";   // crescente → decrescente → predefinito
-    sortRefresh(view);document.querySelector(`${S.th} [data-sort="${k}"]`).focus()});
+  document.querySelector(S.th).addEventListener("click",e=>{
+    const h=e.target.closest("[data-hs]");
+    if(h){const k=hm.k,d=+h.dataset.hs;if(d){o.sort=k;o.dir=d}else o.sort="";hmClose(true);return}
+    const b=e.target.closest("[data-sort]");if(!b)return;const k=b.dataset.sort;
+    msClose();const was=hm&&hm.view===view&&hm.k===k;hm=was?null:{view,k};sortRefresh(view);
+    if(!was)document.querySelector(`${S.th} .hpop button`)?.focus();else document.querySelector(`${S.th} [data-sort="${k}"]`).focus()});
   const bar=$(S.bar||(view==="clienti"?"cSort":"pSort"));
   bar.addEventListener("change",e=>{if(e.target.matches("[data-sk]")){o.sort=e.target.value;o.dir=1;sortRefresh(view);bar.querySelector("[data-sk]").focus()}});
-  bar.addEventListener("click",e=>{if(e.target.closest("[data-sd]")){o.dir*=-1;sortRefresh(view);bar.querySelector("[data-sd]").focus()}});
+  bar.addEventListener("click",e=>{if(e.target.closest("[data-sd]")){o.dir*=-1;sortRefresh(view);bar.querySelector("[data-sd]").focus()}
+    const c=e.target.closest("[data-chip]");if(c){const m=MS[c.dataset.chip];m.o[m.k]=m.def?[...m.opts()]:[];sortRefresh(view)}});
 }
 
 // ---------- finestra di conferma ----------
@@ -302,7 +407,7 @@ const only=(L,v)=>same(L,[v])?[]:[v];
 $("mx").addEventListener("click",e=>{const b=e.target.closest("[data-q]");if(!b)return;st.quad=only(st.quad,b.dataset.q);render()});
 $("figs").addEventListener("click",e=>{if(e.target.closest("[data-f=tbd]")){st.owner=only(st.owner,"TBD");render()}if(e.target.closest("[data-f=tnd]")){st.target=only(st.target,ND);render()}});
 $("q").addEventListener("input",e=>{st.q=e.target.value;render()});
-$("clr").addEventListener("click",()=>{Object.assign(st,{q:"",quad:[],owner:[],stato:[],target:[]});$("q").value="";render()});
+$("clr").addEventListener("click",()=>{resetF("clienti");st.q="";$("q").value="";render()});
 $("pickT").addEventListener("click",e=>{const b=e.target.closest("[data-k]");if(b){pickT=b.dataset.k;drawPickT()}});
 $("pick").addEventListener("click",e=>{const b=e.target.closest("[data-k]");if(b){pickQ=b.dataset.k;drawPick()}});
 const openRow=tr=>{const a=A.find(x=>x.id===tr.dataset.id);if(a)openDr(a)};
@@ -327,13 +432,13 @@ function renderProspect(){
   <div class="fg"><b>${won.length}</b><span>vinti · ${fmtK(won.reduce((s,p)=>s+(Number(p.valore)||0),0))} k€</span></div>`;
   $("pPhases").innerHTML=FASI.map(f=>{const L=P.filter(p=>p.fase===f),v=L.reduce((s,p)=>s+(Number(p.valore)||0),0);
     return `<button type="button" class="${fcls(f)} ${same(pst.fase,[f])?"on":""}" data-fase="${f}" aria-pressed="${same(pst.fase,[f])}"><span>${f}</span><b>${L.length}</b><small>${fmtK(v)||0} k€</small></button>`}).join("");
-  for(const id of["pFase","pOwner","pFonte"])msDraw(id);
+  for(const id of FIDS.prospect)msDraw(id);
   const t=pst.q.toLowerCase();
-  const rows=P.filter(p=>msPass(["pFase","pOwner","pFonte"],p)
+  const rows=P.filter(p=>msPass(FIDS.prospect,p)
       &&(!pst.due||(isOpen(p)&&p.nextDate&&p.nextDate<t0))&&(!pst.special||(isOpen(p)&&(pst.special==="late"?!!p.closeDate&&p.closeDate<t0:!p.closeDate)))&&(!t||[p.name,p.contact,p.role,p.email,...(p.prodotti||[]),p.owner,p.nextAction,p.note,p.lostReason].join(" ").toLowerCase().includes(t)))
     .sort((x,y)=>(isOpen(y)-isOpen(x))||(isOpen(x)?((x.nextDate||"9999")<(y.nextDate||"9999")?-1:(x.nextDate||"9999")>(y.nextDate||"9999")?1:0):(y.updatedAt||0)-(x.updatedAt||0))||String(x.name).localeCompare(y.name));
   sortRows(rows,"prospect");
-  $("pClr").hidden=!(!same(pst.fase,APERTE)||pst.owner.length||pst.fonte.length||pst.due||pst.q||pst.special);
+  $("pClr").hidden=!(anyF("prospect")||pst.due||pst.q||pst.special);
   $("pSpec").hidden=!pst.special;$("pSpec").textContent=pst.special==="late"?"Solo con chiusura scaduta ✕":"Solo senza data di chiusura ✕";
   $("ptb").innerHTML=rows.length?rows.map(p=>{const o=isOpen(p),late=o&&p.nextDate&&p.nextDate<t0,tod=o&&p.nextDate===t0;
     return `<tr tabindex="0" data-id="${esc(p.id)}" class="${o?"":"done"}">
@@ -402,7 +507,7 @@ $("pFigs").addEventListener("click",e=>{if(e.target.closest("[data-f=due]")){pst
 $("pPhases").addEventListener("click",e=>{const b=e.target.closest("[data-fase]");if(!b)return;pst.fase=same(pst.fase,[b.dataset.fase])?[...APERTE]:[b.dataset.fase];renderProspect()});
 $("pq").addEventListener("input",e=>{pst.q=e.target.value;renderProspect()});
 $("pSpec").addEventListener("click",()=>{pst.special="";renderProspect()});
-$("pClr").addEventListener("click",()=>{Object.assign(pst,{q:"",fase:[...APERTE],owner:[],fonte:[],due:false,special:""});$("pq").value="";renderProspect()});
+$("pClr").addEventListener("click",()=>{resetF("prospect");Object.assign(pst,{q:"",due:false,special:""});$("pq").value="";renderProspect()});
 const openPRow=tr=>{const p=P.find(x=>x.id===tr.dataset.id);if(p)openPr(p)};
 $("ptb").addEventListener("click",e=>{const tr=e.target.closest("tr[data-id]");if(tr)openPRow(tr)});
 $("ptb").addEventListener("keydown",e=>{const tr=e.target.closest("tr[data-id]");if(tr&&(e.key==="Enter"||e.key===" ")){e.preventDefault();openPRow(tr)}});
@@ -484,7 +589,7 @@ try{localStorage.removeItem("prospectView")}catch{}   // la scelta non viene pi�
 function setView(v){pView=v==="kanban"?"kanban":"table";renderProspect()}
 function kVisible(p,t0){
   const t=pst.q.toLowerCase();
-  return msPass(["pOwner","pFonte"],p)&&(!pst.due||(isOpen(p)&&p.nextDate&&p.nextDate<t0))
+  return msPass(FIDS.prospect.filter(id=>id!=="pFase"),p)&&(!pst.due||(isOpen(p)&&p.nextDate&&p.nextDate<t0))
     &&(!pst.special||(isOpen(p)&&(pst.special==="late"?!!p.closeDate&&p.closeDate<t0:!p.closeDate)))
     &&(!t||[p.name,p.contact,p.role,p.email,...(p.prodotti||[]),p.owner,p.nextAction,p.note,p.lostReason].join(" ").toLowerCase().includes(t));
 }
@@ -499,7 +604,7 @@ function kCard(p,t0){
 }
 function renderKanban(){
   const kb=pView==="kanban";
-  $("board").hidden=$("kInfo").hidden=!kb;$("pTable").hidden=$("pNote").hidden=$("pPhases").hidden=$("pFase").hidden=kb;
+  $("board").hidden=$("kInfo").hidden=!kb;$("vProspect").classList.toggle("xl",!kb);$("pTable").hidden=$("pNote").hidden=$("pPhases").hidden=kb;
   document.querySelectorAll("[data-view]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.view===pView)));
   if(!kb)return null;
   const t0=today(),V=P.filter(p=>kVisible(p,t0));
@@ -810,7 +915,7 @@ function renderLead(){
   const rows=L.filter(x=>msPass(LMS,x)&&(!t||[x.name,x.contact,x.role,x.email,...(x.prodotti||[]),x.owner,x.note,x.lostReason].join(" ").toLowerCase().includes(t)))
     .sort((a,b)=>String(a.name).localeCompare(b.name,"it",{sensitivity:"base"})||String(a.contact).localeCompare(b.contact,"it"));
   sortRows(rows,"lead");drawSort("lead",rows.length,L.length);
-  $("lClr").hidden=!(LMS.some(id=>{const m=MS[id],s=m.o[m.k];return m.def?!same(s,m.def):s.length})||lst.q);
+  $("lClr").hidden=!(anyF("lead")||lst.q);
   $("ltb").innerHTML=rows.length?rows.map(x=>`<tr tabindex="0" data-id="${esc(x.id)}" class="${x.stato==="Scartato"?"done":""}">
     <td class="c-ln"><span class="nm">${esc(x.name)}</span></td><td class="c-lc">${esc(x.contact)}</td><td class="sm c-lr">${esc(x.role)}</td>
     <td class="c-lm">${x.email?esc(x.email):`<span class="sm">—</span>`}</td>
