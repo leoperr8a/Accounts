@@ -9,7 +9,7 @@ const APERTE=FASI.slice(0,4);
 const PROB={"Qualificato":10,"Primo incontro":25,"Proposta inviata":50,"Negoziazione":75,"Vinto":100,"Perso":0};
 const LEAD_STATI=["Nuovo","In qualificazione","Scartato"],LAPERTI=LEAD_STATI.slice(0,2);
 const PRODOTTI=["Training AR/VR","Field Intelligence","Digital Twin","Laboratori Virtuali"];
-const FONTI=["Evento","Referral","Inbound","Outbound","Sub contractor","Altro"];
+const FONTI=["Evento","Referral","Inbound","Outbound","Sub contractor","HubSpot","Altro"];
 const TITLE={lead:"Pipeline non qualificata",prospect:"Prospect",clienti:"Clienti",dashboard:"Dashboard"};
 const SUB={lead:"Lead da qualificare: opportunità che possono diventare prospect",clienti:"Strategia e ricavi anno firmati / in the pocket",prospect:"Pipeline dei lead qualificati con forecast ricavi (non firmati)",dashboard:"Ricavi e pipeline per quarter, rispetto al budget"};
 const TABS=["lead","prospect","clienti","dashboard"];
@@ -1076,13 +1076,118 @@ function impBuild(){
     if(x._st==="dup"&&!I.choice[i])I.choice[i]="keep"});
   I.items=out;
 }
+// File passati da Excel in modo sbagliato: ogni riga in una sola cella ("a,b,c") → si ridivide come CSV;
+// accenti rovinati da una doppia conversione (es. "opportunitÃ¡") → si riparano.
+const CP1252="€\x81‚ƒ„…†‡ˆ‰Š‹Œ\x8dŽ\x8f\x90‘’“”•–—˜™š›œ\x9džŸ";
+function fixMoji(v){
+  if(!/[ÃÂâ][\x80-\xbf€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ¡-¿]/.test(v))return v;
+  const b=[];for(const ch of v){const c=ch.charCodeAt(0),i=CP1252.indexOf(ch);if(c<256)b.push(c);else if(i>=0)b.push(128+i);else return v}
+  try{return new TextDecoder("utf-8",{fatal:true}).decode(new Uint8Array(b))}catch{return v}
+}
+function impFix(rows){
+  const full=rows.filter(r=>r.some(x=>String(x).trim()));
+  const one=full.filter(r=>r.filter(x=>String(x).trim()).length===1&&/[,;\t]/.test(r.find(x=>String(x).trim())));
+  if(full.length&&one.length>=full.length*.8)rows=parseCSV(rows.map(r=>r.find(x=>String(x).trim())||"").join("\n"));
+  return rows.map(r=>r.map(x=>fixMoji(String(x??""))));
+}
+// ---------- import da HubSpot (export delle trattative) ----------
+// Riconosciuto da "Record ID" + nome + fase. Ogni trattativa va dove dice la sua fase; Fonte = HubSpot,
+// il numero HubSpot ("HubSpot #…") nelle Note serve a non importare due volte la stessa trattativa.
+const HS_STAGE={"TARGETED":["lead","Nuovo"],"PROSPECTING":["lead","In qualificazione"],"LOST":["lead","Scartato"],"CLOSED LOST":["lead","Scartato"],
+  "QUALIFIED":["pro","Qualificato"],"FORECASTED":["pro","Negoziazione"],"PROJECT CONFIRMED":["pro","Vinto"],"CLOSED WON":["pro","Vinto"]};
+const HS_COLS={id:/^record id$/i,name:/^(azienda|nome (della )?trattativa|deal name)$/i,stage:/^(stato|fase( della trattativa)?|deal stage)$/i,
+  close:/^(data di chiusura|close date)$/i,owner:/^(owner|proprietario( della trattativa)?|deal owner)$/i,amount:/^(valore|importo|amount)$/i};
+function hsDetect(rows){
+  for(let hi=0;hi<Math.min(rows.length,10);hi++){const c={};
+    rows[hi].forEach((h,i)=>{for(const[k,re]of Object.entries(HS_COLS))if(c[k]==null&&re.test(String(h).trim()))c[k]=i});
+    if(c.id!=null&&c.name!=null&&c.stage!=null)return{hi,c}}
+  return null;
+}
+const hsNorm=s=>String(s||"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[^a-z0-9]+/g," ").trim();
+const hsK=v=>{const n=Number(String(v).replace(",","."));return v!==""&&Number.isFinite(n)&&n>=0?Math.round(n/100)/10:null};
+const hsDate=v=>{const m=String(v).match(/^(\d{4})-(\d{2})-(\d{2})/)||String(v).match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+  return !m?"":m[1].length===4?`${m[1]}-${m[2]}-${m[3]}`:`${m[3]}-${m[2].padStart(2,"0")}-${m[1].padStart(2,"0")}`};
+function hsOwner(v){v=String(v||"").trim();if(!v)return["TBD",""];
+  if(/\(deactivated user\)|\(disattivat/i.test(v))return["TBD",`Owner HubSpot: ${v.replace(/\s*\(.*\)\s*$/,"")} (disattivato)`];
+  return[impOwner(v)[0],""]}
+function hsBuild(){
+  const I=IMP,{hi,c}=I.hs,out=[],seen=new Set();
+  const done=new Set();for(const x of[...L,...P]){const m=String(x.note||"").match(/HubSpot #(\d+)/g);if(m)m.forEach(t=>done.add(t.slice(9)))}
+  const pool=[...L.map(o=>({o,k:"lead",t:"lead"})),...P.map(o=>({o,k:"pro",t:"prospect"})),...A.map(o=>({o,k:"cli",t:"cliente"}))].map(e=>({...e,n:hsNorm(e.o.name)})).filter(e=>e.n);
+  for(const r of I.rows.slice(hi+1)){
+    const g=k=>c[k]==null?"":String(r[c[k]]??"").trim(),name=g("name").replace(/\s+/g," "),id=g("id");
+    if(!name)continue;
+    const stage=g("stage").toUpperCase(),[dest,st]=HS_STAGE[stage]||["lead","Nuovo"];
+    const[owner,on]=hsOwner(g("owner")),k=hsK(g("amount")),close=hsDate(g("close"));
+    const notes=[id?`HubSpot #${id}`:"",on,HS_STAGE[stage]?"":`Fase HubSpot: ${g("stage")||"—"}`];
+    const x={dest,name:name.slice(0,80),contact:"",role:"",email:"",prodotti:[],owner,fonte:"HubSpot",_id:id};
+    if(dest==="lead"){Object.assign(x,{stato:st,lostReason:st==="Scartato"?"Perso su HubSpot":""});
+      if(k!=null||close)notes.push(`Valore HubSpot: ${k!=null?hsKf(k):"—"} · chiusura ${close?hsDf(close):"—"}`)}
+    else Object.assign(x,{fase:st,valore:k,prob:null,closeDate:close,nextAction:"",nextDate:"",lostReason:""});
+    x.note=notes.filter(Boolean).join(" · ");
+    const nn=hsNorm(name),same=pool.find(e=>e.n===nn&&e.k===dest),other=pool.find(e=>e.n===nn&&e.k!==dest),
+      like=dest==="pro"&&!same&&!other&&pool.find(e=>e.n.length>=3&&(` ${nn} `.includes(` ${e.n} `)||` ${e.n} `.includes(` ${nn} `)));
+    if(id&&done.has(id))x._st="done";
+    else if(id&&seen.has(id))x._st="twice";
+    else if(same){x._st="dup";x._old=same.o;x._why=`Già presente tra i ${same.t==="lead"?"lead":"prospect"}${same.k==="pro"?" · fase "+same.o.fase:" · "+same.o.stato}`}
+    else if(other||like){const e=other||like;x._st="ask";x._why=`${other?"Stesso nome di":"Simile a"} ${e.t} “${e.o.name}”${e.k==="pro"?" · fase "+e.o.fase:""}`}
+    else x._st="new";
+    if(id)seen.add(id);out.push(x)}
+  I.items=out;out.forEach((x,i)=>{if(x._st==="dup"&&!I.choice[i])I.choice[i]="keep"});
+}
+const hsKf=k=>fmtK(k)+" k€",hsDf=d=>d.split("-").reverse().join("/");
+function hsDraw(){
+  const I=IMP,d=$("imp"),C={new:0,dup:0,ask:0,done:0,twice:0};I.items.forEach(x=>C[x._st]++);
+  const open=I.items.filter((x,i)=>x._st==="ask"&&!I.choice[i]).length;
+  const go=I.items.filter((x,i)=>x._st==="new"||(x._st==="ask"&&I.choice[i]==="imp")||(x._st==="dup"&&I.choice[i]==="over"));
+  const seg=(i,a,b)=>`<span class="seg">${[a,b].map(([v,l])=>`<button type="button" data-ch="${i}" data-v="${v}" class="${I.choice[i]===v?"on":""}">${l}</button>`).join("")}</span>`;
+  const act=(x,i)=>x._st==="new"?`<span class="chip k-new">Nuovo</span>`:x._st==="done"?`<span class="chip k-skip">Già importato</span>`:x._st==="twice"?`<span class="chip k-skip">Ripetuto nel file</span>`
+    :x._st==="dup"?seg(i,["keep","Tieni esistente"],["over","Aggiorna"])+`<div class="hs-why">${esc(x._why)}</div>`
+    :seg(i,["imp","Importa"],["skip","Salta"])+`<div class="hs-why">⚠ ${esc(x._why)}</div>`;
+  const GR=[["pro","Prospect",["Qualificato","Negoziazione","Vinto"],"fase"],["lead","Pipeline non qualificata",["Nuovo","In qualificazione","Scartato"],"stato"]];
+  const sec=GR.map(([dest,title,sts,f])=>{const all=I.items.filter(x=>x.dest===dest);if(!all.length)return"";
+    return`<h3 class="hs-g">${title} <span class="hs-n">${all.length}</span> <span class="sm">${sts.map(s=>`${s} ${all.filter(x=>x[f]===s).length}`).join(" · ")}</span></h3>`+
+    sts.map(s=>{const rs=I.items.map((x,i)=>[x,i]).filter(([x])=>x.dest===dest&&x[f]===s);if(!rs.length)return"";
+      const ask=rs.some(([x,i])=>x._st==="ask"&&!I.choice[i]);
+      return`<details class="hs-d" ${s!=="Scartato"||ask?"open":""}><summary>${s} · ${rs.length}${ask?' <span class="chip k-dup">da decidere</span>':""}</summary><div class="imp-tw"><table class="imp-t"><thead><tr><th></th><th>Azienda</th><th>Owner</th>${dest==="pro"?"<th>Valore</th><th>Chiusura</th>":""}<th>Note</th></tr></thead><tbody>
+      ${rs.map(([x,i])=>`<tr class="${x._st==="done"||x._st==="twice"||(x._st==="ask"&&I.choice[i]==="skip")?"skip":x._st==="ask"&&!I.choice[i]?"hs-ask":""}"><td>${act(x,i)}</td><td><b>${esc(x.name)}</b></td><td>${esc(x.owner)}</td>
+        ${dest==="pro"?`<td class="num">${x.valore!=null?hsKf(x.valore):"—"}</td><td>${x.closeDate?hsDf(x.closeDate):"—"}</td>`:""}<td class="sm imp-note">${esc(x.note)}</td></tr>`).join("")}</tbody></table></div></details>`}).join("")}).join("");
+  const nl=go.filter(x=>x.dest==="lead").length,np=go.filter(x=>x.dest==="pro").length;
+  d.innerHTML=`<div class="imp-h"><h2 id="impT">Importa “${esc(I.name)}”</h2><p class="sm">${I.items.length} trattative HubSpot trovate.</p></div>
+  <div class="imp-b">
+    <p class="msg hs-info"><b>Export HubSpot riconosciuto.</b> Ogni trattativa va dove dice la sua fase: TARGETED → lead Nuovo · PROSPECTING → lead In qualificazione · LOST → lead Scartato · QUALIFIED → prospect Qualificato · FORECASTED → prospect Negoziazione · PROJECT CONFIRMED → prospect Vinto. Fonte: HubSpot. Il numero HubSpot va nelle Note, così un secondo import della stessa trattativa la salta.</p>
+    <div class="imp-sum"><span class="k-new">${C.new} nuove</span>${C.ask?`<span class="k-dup">${C.ask} con nome simile a dati esistenti</span>`:""}${C.dup?`<span class="k-pro">${C.dup} già presenti</span>`:""}${C.done?`<span class="k-skip">${C.done} già importate</span>`:""}${C.twice?`<span class="k-skip">${C.twice} ripetute nel file</span>`:""}</div>
+    ${C.ask?`<p class="sm">Le righe in giallo hanno un nome uguale o simile a un cliente, prospect o lead esistente: scegli <b>Importa</b> o <b>Salta</b> per ognuna (oppure <span class="seg"><button type="button" data-hall="imp">Importa tutte</button><button type="button" data-hall="skip">Salta tutte</button></span>).</p>`:""}
+    ${C.dup?`<p class="sm">Per le già presenti con lo stesso nome: "Aggiorna" riporta sul dato esistente owner, valore, chiusura e note del file (fase e stato restano).</p>`:""}
+    ${sec}
+    <p class="msg" id="impMsg"></p>
+  </div>
+  <div class="imp-f"><span class="sm">${open?`Scegli cosa fare delle ${open} righe in giallo.`:`Verranno importati ${np} prospect e ${nl} lead. Nessun dato esistente viene cancellato.`}</span><button class="btn" type="button" data-impclose>Annulla</button><button class="btn pri" type="button" id="impGo" ${go.length&&!open?"":"disabled"}>Importa ${go.length}</button></div>`;
+  if(!d.open)d.showModal();
+}
+async function hsSend(){
+  const I=IMP;if(I.busy)return;I.busy=true;$("impGo").disabled=true;
+  const pick=dest=>I.items.map((x,i)=>{if(x.dest!==dest)return null;const{_st,_old,_why,_id,dest:_d,...v}=x;
+    return _st==="new"||(_st==="ask"&&I.choice[i]==="imp")?v:_st==="dup"&&I.choice[i]==="over"?{...v,replaceId:_old.id}:null}).filter(Boolean);
+  const R={lead:[0,0],pro:[0,0]};
+  try{for(const[dest,url]of[["pro","/api/prospects?action=import"],["lead","/api/leads?action=import"]]){const items=pick(dest);
+      for(let i=0;i<items.length;i+=50){$("impMsg").textContent=`Importazione ${dest==="pro"?"prospect":"lead"}… ${i} di ${items.length}`;
+        const r=await api(url,{method:"POST",body:{items:items.slice(i,i+50)}});R[dest][0]+=r.added;R[dest][1]+=r.replaced}}
+    $("imp").close();await load();
+    $("msg").textContent=`Import HubSpot completato: ${R.pro[0]} prospect e ${R.lead[0]} lead aggiunti${R.pro[1]+R.lead[1]?`, ${R.pro[1]+R.lead[1]} aggiornati`:""}.`;
+    setTimeout(()=>{if($("msg").textContent.startsWith("Import HubSpot"))$("msg").textContent=""},10000)}
+  catch(e){const sv=R.pro[0]+R.pro[1]+R.lead[0]+R.lead[1];$("impMsg").textContent=`${e.message}${sv?` (già salvati: ${R.pro[0]} prospect e ${R.lead[0]} lead aggiunti, ${R.pro[1]+R.lead[1]} aggiornati; riaprendo il file le trattative già salvate risultano "Già importate")`:""}`;
+    I.busy=false;$("impGo").disabled=false;if(sv)load(true)}
+}
 async function impOpen(file){
   const d=$("imp");
   try{
     const buf=await file.arrayBuffer(),xlsx=/\.xlsx$/i.test(file.name)||new Uint8Array(buf.slice(0,2)).join()==="80,75";
     if(/\.xls$/i.test(file.name))throw new Error("Il formato .xls (Excel vecchio) non è supportato: salva il file come .xlsx o .csv.");
-    const rows=(xlsx?await parseXLSX(buf):parseCSV(decodeText(buf))).filter(r=>r);
+    const rows=impFix((xlsx?await parseXLSX(buf):parseCSV(decodeText(buf))).filter(r=>r));
     if(!rows.length)throw new Error("Il file è vuoto.");
+    const hs=hsDetect(rows);
+    if(hs){IMP={name:file.name,rows,hs,choice:{},busy:false};hsBuild();hsDraw();return}
     const hi=impHeader(rows),map=impGuess(rows[hi]);
     if(!map.includes("name"))throw new Error("Non trovo la colonna dell'azienda (es. \"Azienda\"): controlla l'intestazione del file.");
     IMP={name:file.name,rows,hi,map,fonte:"",extra:"",choice:{},all:"",busy:false};impBuild();impDraw();
@@ -1092,7 +1197,7 @@ function impStart(){
   IMP=null;const d=$("imp");
   d.innerHTML=`<div class="imp-h"><h2 id="impT">Importa lead da CSV o Excel</h2><p class="sm">Le righe si aggiungono ai lead esistenti: niente viene cancellato. Prima di salvare vedi tutto e scegli cosa fare dei duplicati.</p></div>
     <div class="imp-b"><div class="imp-drop" id="impDrop"><p>Trascina qui il file, oppure</p><button class="btn pri" type="button" id="impPick">Scegli file .csv / .xlsx</button>
-    <p class="sm">Va bene anche un CSV salvato da Excel (separatore ; e accenti). Colonne riconosciute da sole: Azienda, Referente, Ruolo, Mail, Prodotto/Interesse, Owner/Chi invia, Fonte, Note; le altre finiscono nelle Note.</p></div></div>
+    <p class="sm">Va bene anche un CSV salvato da Excel (separatore ; e accenti). Colonne riconosciute da sole: Azienda, Referente, Ruolo, Mail, Prodotto/Interesse, Owner/Chi invia, Fonte, Note; le altre finiscono nelle Note. Un export delle trattative di HubSpot viene riconosciuto e smistato tra lead e prospect secondo la fase.</p></div></div>
     <div class="imp-f"><button class="btn" type="button" data-impclose>Annulla</button></div>`;
   d.showModal();$("impPick").focus();
 }
@@ -1134,9 +1239,10 @@ $("impFile").addEventListener("change",e=>{const f=e.target.files[0];e.target.va
 $("imp").addEventListener("click",e=>{
   if(e.target.closest("[data-impclose]")){$("imp").close();return}
   if(e.target.id==="impPick"){$("impFile").click();return}
-  if(e.target.id==="impGo"){impSend();return}
+  if(e.target.id==="impGo"){IMP.hs?hsSend():impSend();return}
+  const ha=e.target.closest("[data-hall]");if(ha){IMP.items.forEach((x,i)=>{if(x._st==="ask")IMP.choice[i]=ha.dataset.hall});hsDraw();return}
   const a=e.target.closest("[data-all]");if(a){IMP.all=a.dataset.all;IMP.items.forEach((x,i)=>{if(x._st==="dup")IMP.choice[i]=IMP.all});impDraw();return}
-  const c=e.target.closest("[data-ch]");if(c){IMP.choice[c.dataset.ch]=c.dataset.v;IMP.all="";impDraw()}
+  const c=e.target.closest("[data-ch]");if(c){IMP.choice[c.dataset.ch]=c.dataset.v;IMP.all="";IMP.hs?hsDraw():impDraw()}
 });
 $("imp").addEventListener("change",e=>{if(!IMP)return;
   if(e.target.id==="impFonte"){IMP.fonte=e.target.value;impBuild();impDraw()}

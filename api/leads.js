@@ -14,6 +14,12 @@ const { cleanLead, cleanProspect } = require("../lib/validate");
 const { send, body, handler } = require("../lib/http");
 const { notifyProspect } = require("../lib/notify");
 
+// Aggiornando da file: i campi vuoti nel file non cancellano quelli già compilati, e le note si sommano.
+const keepFilled = (prev, d) => ({
+  contact: d.contact || prev.contact || "", role: d.role || prev.role || "", email: d.email || prev.email || "",
+  prodotti: d.prodotti.length ? d.prodotti : prev.prodotti || [], fonte: prev.fonte || d.fonte,
+  note: !prev.note ? d.note : !d.note || prev.note.includes(d.note) ? prev.note : `${prev.note} · ${d.note}`.slice(0, 2000),
+});
 const newId = p => p + crypto.randomBytes(6).toString("hex");
 const MAX_IMPORT = 100; // righe per richiesta: la pagina manda i file grandi a blocchi
 
@@ -37,7 +43,7 @@ module.exports = handler(async (req, res) => {
       const old = rid && /^[\w-]{1,40}$/.test(rid) ? await leads.get(rid) : null;
       if (old) {
         const { id: _, ...prev } = old;
-        out.push([rid, { ...prev, ...d, stato: prev.stato, lostReason: prev.lostReason || "", updatedAt: now }]);
+        out.push([rid, { ...prev, ...d, stato: prev.stato, lostReason: prev.lostReason || "", ...keepFilled(prev, d), updatedAt: now }]);
         replaced++;
       } else {
         out.push([newId("l"), { ...d, createdAt: now, updatedAt: now }]);
