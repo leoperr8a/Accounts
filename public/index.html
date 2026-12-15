@@ -50,6 +50,7 @@
     </nav>
     <div class="sfoot">
       <div class="who" id="sideWho" hidden><span class="av" id="whoAv" aria-hidden="true"></span><span class="wt"><b id="whoName"></b><small id="whoMail"></small></span></div>
+      <button class="sbtn" id="sideBk" type="button" data-tip="Scarica backup" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span class="lbl">Scarica backup</span></button>
       <button class="sbtn" id="sideOut" type="button" data-tip="Esci"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/></svg><span class="lbl">Esci</span></button>
       <button class="sbtn" id="sideColl" type="button" aria-pressed="false" data-tip="Espandi la barra"><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg><span class="lbl">Riduci la barra</span></button>
     </div>
@@ -58,6 +59,11 @@
     <img class="logo-app" src="/techstar-logo.svg" alt="Techstar" width="1210" height="164">
     <span class="uname" id="uName"></span>
     <button class="lnk" id="logoutBtn" type="button">Esci</button>
+    <!-- su telefono, per chi entra con Microsoft: menu con nome, backup ed Esci -->
+    <details class="umenu" id="uMenu" hidden><summary class="lnk">Menu</summary>
+      <div class="umpop"><div class="umw"><b id="umName"></b><small id="umMail"></small></div>
+        <button type="button" id="mBackup"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Scarica backup</button>
+        <button type="button" id="mOut"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/></svg>Esci</button></div></details>
   </div>
   <main class="band">
     <div class="top">
