@@ -117,7 +117,9 @@ function renderTabs(){
 const CS=a=>contractsOf(a);
 // Vista Contratti: tutti i contratti di tutti i clienti, con ricerca, anno di chiusura e ordinamento per colonna.
 const CCOLS=[["name","Contratto",x=>x.c.name.toLowerCase()],["client","Cliente",x=>x.a.name.toLowerCase()],["close","Firma contratto",x=>x.c.closeDate||null],
-  ...REV_YEARS.map(y=>[y,`Ricavi ${y} (k€)`,x=>cRev(x.c,y)]),["from","Origine",x=>x.c.from?1:null]];
+  ...REV_YEARS.map(y=>[y,`Ricavi ${y} (k€)`,x=>cRev(x.c,y)]),["tcv","TCV (k€)",x=>cTcv(x.c)]];
+// TCV (total contract value): somma dei ricavi del contratto su tutti gli anni
+function cTcv(c){const v=REV_YEARS.map(y=>cRev(c,y)).filter(v=>v!=null);return v.length?r1(v.reduce((s,x)=>s+x,0)):null}
 function renderContratti(){
   const all=A.flatMap(a=>CS(a).map(c=>({a,c}))),t=st.q.toLowerCase(),yf=$("cYear").value;
   const ys=[...new Set(all.map(x=>x.c.closeDate.slice(0,4)).filter(Boolean))].sort();
@@ -126,11 +128,11 @@ function renderContratti(){
   const col=CCOLS.find(x=>x[0]===cSortK)||CCOLS[2];
   rows.sort((x,y)=>{const u=col[2](x),v=col[2](y);if(u==null&&v==null)return 0;if(u==null)return 1;if(v==null)return -1;return(u<v?-1:u>v?1:0)*cSortDir});
   $("cCount").textContent=`${rows.length} di ${all.length} contratti`;
-  $("cTable").tHead.innerHTML=`<tr>${CCOLS.map(([k,l])=>`<th class="${/^20/.test(k)?"num":""}" aria-sort="${k===cSortK?(cSortDir>0?"ascending":"descending"):"none"}"><button type="button" data-csort="${k}">${l}<span class="ar" aria-hidden="true">${k===cSortK?(cSortDir>0?" ▲":" ▼"):""}</span></button></th>`).join("")}</tr>`;
+  $("cTable").tHead.innerHTML=`<tr>${CCOLS.map(([k,l])=>`<th class="${/^20|tcv/.test(k)?"num":""}" aria-sort="${k===cSortK?(cSortDir>0?"ascending":"descending"):"none"}"><button type="button" data-csort="${k}">${l}<span class="ar" aria-hidden="true">${k===cSortK?(cSortDir>0?" ▲":" ▼"):""}</span></button></th>`).join("")}</tr>`;
   const tot=REV_YEARS.map(y=>r1(rows.reduce((s,x)=>s+(cRev(x.c,y)||0),0)));
   $("ctb").innerHTML=rows.length?rows.map(({a,c})=>`<tr tabindex="0" data-id="${esc(a.id)}" data-c="${esc(c.id)}"><td><b>${esc(c.name)}</b></td><td>${esc(a.name)}</td><td>${c.closeDate?esc(fmtDay(c.closeDate)):`<span class="sm">—</span>`}</td>
-    ${REV_YEARS.map(y=>`<td class="num">${cRev(c,y)!=null?fmtK(cRev(c,y)):`<span class="sm">—</span>`}</td>`).join("")}<td class="sm">${c.from?"Prospect":"—"}</td></tr>`).join("")
-    +`<tr class="tot"><td colspan="3">Totale</td>${tot.map(v=>`<td class="num">${fmtK(v)}</td>`).join("")}<td></td></tr>`
+    ${REV_YEARS.map(y=>`<td class="num">${cRev(c,y)!=null?fmtK(cRev(c,y)):`<span class="sm">—</span>`}</td>`).join("")}<td class="num"><b>${cTcv(c)!=null?fmtK(cTcv(c)):`<span class="sm">—</span>`}</b></td></tr>`).join("")
+    +`<tr class="tot"><td colspan="3">Totale</td>${tot.map(v=>`<td class="num">${fmtK(v)}</td>`).join("")}<td class="num">${fmtK(r1(tot.reduce((s,x)=>s+x,0)))}</td></tr>`
     :`<tr><td colspan="${CCOLS.length}" class="empty">${all.length?"Nessun contratto corrisponde alla ricerca.":"Ancora nessun contratto: si aggiungono dalla scheda del cliente o convertendo un prospect vinto."}</td></tr>`;
 }
 function renderClienti(){
@@ -487,7 +489,7 @@ $("tb").addEventListener("click",e=>{const x=e.target.closest("[data-exp]");if(x
 $("ctb").addEventListener("click",e=>{const tr=e.target.closest("tr[data-id]");if(tr)openRow(tr)});
 $("ctb").addEventListener("keydown",e=>{const tr=e.target.closest("tr[data-id]");if(tr&&(e.key==="Enter"||e.key===" ")){e.preventDefault();openRow(tr)}});
 $("cTable").addEventListener("click",e=>{const b=e.target.closest("[data-csort]");if(!b)return;const k=b.dataset.csort;
-  if(cSortK===k)cSortDir=-cSortDir;else{cSortK=k;cSortDir=/^20|close/.test(k)?-1:1}renderContratti();$("cTable").querySelector(`[data-csort="${k}"]`)?.focus()});
+  if(cSortK===k)cSortDir=-cSortDir;else{cSortK=k;cSortDir=/^20|close|tcv/.test(k)?-1:1}renderContratti();$("cTable").querySelector(`[data-csort="${k}"]`)?.focus()});
 $("cYear").addEventListener("change",renderContratti);
 document.querySelector('[data-cview]').parentElement.addEventListener("click",e=>{const b=e.target.closest("[data-cview]");if(!b)return;cView=b.dataset.cview;hm=null;renderClienti()});
 $("tb").addEventListener("keydown",e=>{if(e.target.closest("[data-exp]"))return;const tr=e.target.closest("tr[data-id]");if(tr&&(e.key==="Enter"||e.key===" ")){e.preventDefault();openRow(tr)}});
