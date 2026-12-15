@@ -435,16 +435,6 @@ th.flt>button,th.flt>button:hover{color:var(--teal);font-weight:600}th.flt .fi{o
 /* tab attivo ben visibile e percorso Lead › Prospect › Clienti (Dashboard separata: è un riepilogo) */
 .tabs .tar{color:var(--mut);user-select:none;flex:none}
 .tabs .tsep{width:1px;align-self:stretch;background:var(--rule);flex:none}
-@media(min-width:601px){
-.tabs{align-items:center;gap:2px;padding:6px 0 8px}
-.tabs button{display:inline-flex;gap:6px;align-items:center;padding:8px 14px;border-radius:10px;border-bottom:0;margin:0}
-.tabs button:hover{background:var(--soft);color:var(--ink)}
-.tabs button[aria-selected=true]{background:var(--teal);color:var(--bg);box-shadow:0 2px 8px light-dark(#0b5d6340,#0008)}
-.tabs button[aria-selected=true] .tn{color:inherit;opacity:.85}
-.tabs button:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
-.tabs .tar{font-size:18px;padding:0 2px}
-.tabs .tsep{margin:6px 10px}
-}
 @media(max-width:600px){
 .tabs{align-items:flex-start}
 .tabs button,.tabs button:hover{background:none;box-shadow:none;color:var(--mut);padding:0}
@@ -459,3 +449,51 @@ th.flt>button,th.flt>button:hover{color:var(--teal);font-weight:600}th.flt .fi{o
 }
 .fhint{display:none}
 @media(min-width:601px){.xl .fhint{display:inline}}
+
+/* ---------- barra laterale (PC) ---------- */
+.side>.logo-side,.side>.mark-side,.side>.sgrp,.side>.sfoot{display:none}
+@media(min-width:601px){
+:root{--sideW:288px}
+#appView{padding-left:var(--sideW);transition:padding-left .2s}
+#appView.mini{--sideW:72px}
+#appView>.ubar{display:none}
+.side{position:fixed;top:0;left:0;bottom:0;width:var(--sideW);z-index:2;display:flex;flex-direction:column;padding:20px 12px 14px;
+  background:light-dark(#f7f9f9,#0f181a);border-right:1px solid var(--rule);transition:width .2s}
+.side>.logo-side{display:block;height:20px;width:auto;margin:2px 10px 24px;align-self:flex-start}
+.side>.sgrp{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--mut);margin:0 10px 6px;white-space:nowrap}
+.side>.sfoot{display:flex;flex-direction:column;gap:2px;margin-top:auto}
+.tabs{position:static;flex-direction:column;align-items:stretch;gap:0;margin:0;padding:0;border:0;background:none;overflow:visible}
+.tabs button{display:flex;align-items:center;gap:11px;width:100%;padding:9px 10px;margin:0;border:0;border-radius:10px;box-sizing:border-box;position:relative;font-size:15px;white-space:nowrap}
+.tabs button:hover{background:var(--soft);color:var(--ink)}
+.tabs button[aria-selected=true]{background:var(--teal);color:var(--bg);box-shadow:0 2px 8px light-dark(#0b5d6340,#0008)}
+.tabs button:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+.tabs .tic{display:grid;flex:none}
+.tabs .ti{display:block;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8}
+.tabs .tl{flex:1;min-width:0;text-align:left;overflow:hidden;text-overflow:ellipsis}
+.tabs .tn:not(:empty){margin-left:auto;flex:none;background:var(--soft);color:var(--mut);border-radius:99px;padding:0 8px;line-height:20px;font-size:12px;font-weight:600}
+.tabs button[aria-selected=true] .tn{background:rgb(255 255 255/.22);color:inherit}
+/* tra le tappe: linea verticale con il passaggio (qualifica ↓, firma ↓) */
+.tabs .tar{font-size:0;display:flex;align-items:center;height:18px;padding-left:19px}
+.tabs .tar::before{content:"";width:2px;height:18px;background:var(--rule)}
+.tabs .tar::after{content:attr(data-step) " ↓";font-size:11px;color:var(--mut);margin-left:12px}
+.tabs .tsep{width:auto;height:auto;background:none;border-top:1px solid var(--rule);margin:14px 6px 0;padding-top:14px}
+.tabs .tsep::after{content:"Analisi";display:block;font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--mut);margin:0 4px 6px}
+.sbtn{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:11px;padding:9px 10px;border-radius:10px;cursor:pointer;color:var(--mut);font-size:14px;position:relative;white-space:nowrap}
+.sbtn:hover{background:var(--soft);color:var(--ink)}.sbtn:focus-visible{outline:3px solid var(--teal)}
+.sbtn svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;flex:none;transition:transform .2s}
+/* ridotta: solo icone; conteggi come badge, nome al passaggio del mouse */
+.mini .side>.logo-side,.mini .side>.sgrp,.mini .tabs .tl,.mini .tabs .tar::after,.mini .tabs .tsep::after,.mini .sbtn .lbl{display:none}
+.mini .side>.mark-side{display:block;width:24px;height:24px;margin:0 auto 22px}
+.mini .tabs button,.mini .sbtn{justify-content:center;padding:10px 0}
+.mini .tabs .tar{justify-content:center;padding-left:0}
+.mini .tabs .tsep{margin:12px 6px 10px;padding-top:0}
+.mini .tabs .tn:not(:empty){position:absolute;top:2px;right:4px;margin:0;padding:0 5px;line-height:15px;font-size:10px;background:var(--teal);color:var(--bg)}
+.mini .tabs button[aria-selected=true] .tn{background:var(--bg);color:var(--teal)}
+.mini .sbtn .chev{transform:rotate(180deg)}
+.mini .tabs button:hover::after,.mini .sbtn:hover::after,.mini .tabs button:focus-visible::after,.mini .sbtn:focus-visible::after{content:attr(data-tip);position:absolute;left:calc(100% + 10px);top:50%;transform:translateY(-50%);
+  background:var(--ink);color:var(--bg);font-size:12.5px;font-weight:500;padding:4px 9px;border-radius:6px;white-space:nowrap;pointer-events:none;z-index:5}
+}
+@media(min-width:601px) and (prefers-reduced-motion:reduce){#appView,.side,.sbtn svg{transition:none}}
+/* percorso sopra il titolo della sezione */
+.crumb{margin:0 0 4px;font-size:13px;color:var(--mut);display:flex;gap:6px;align-items:center}
+.crumb b{color:var(--teal);font-weight:600}.crumb i{font-style:normal;opacity:.6}

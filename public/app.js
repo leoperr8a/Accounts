@@ -10,6 +10,7 @@ const PROB={"Qualificato":10,"Primo incontro":25,"Proposta inviata":50,"Negoziaz
 const LEAD_STATI=["Nuovo","In qualificazione","Scartato"],LAPERTI=LEAD_STATI.slice(0,2);
 const PRODOTTI=["Training AR/VR","Field Intelligence","Digital Twin","Laboratori Virtuali"];
 const FONTI=["Evento","Referral","Inbound","Outbound","Sub contractor","Altro"];
+const TITLE={lead:"Pipeline non qualificata",prospect:"Prospect",clienti:"Clienti",dashboard:"Dashboard"};
 const SUB={lead:"Lead da qualificare: opportunità che possono diventare prospect",clienti:"Strategia e ricavi anno firmati / in the pocket",prospect:"Pipeline dei lead qualificati con forecast ricavi (non firmati)",dashboard:"Ricavi e pipeline per quarter, rispetto al budget"};
 const TABS=["lead","prospect","clienti","dashboard"];
 const $=id=>document.getElementById(id);
@@ -79,7 +80,9 @@ function renderTabs(){
   for(const b of document.querySelectorAll(".tabs [data-tab]")){const on=b.dataset.tab===tab;b.setAttribute("aria-selected",on);b.tabIndex=on?0:-1}
   $("vLead").hidden=tab!=="lead";$("vClienti").hidden=tab!=="clienti";$("vProspect").hidden=tab!=="prospect";$("vDash").hidden=tab!=="dashboard";$("addBtn").hidden=tab==="dashboard";
   $("nLead").textContent=L.filter(x=>x.stato!=="Scartato").length;$("nClienti").textContent=live().length;$("nProspect").textContent=P.filter(isOpen).length;
-  $("sub").textContent=SUB[tab];$("addBtn").textContent=tab==="lead"?"+ Nuovo lead":tab==="prospect"?"+ Nuovo prospect":"+ Nuovo account";
+  $("sub").textContent=SUB[tab];$("pageT").textContent=TITLE[tab];
+  // sopra il titolo: il percorso con la tappa attuale evidenziata (la Dashboard è un riepilogo)
+  $("crumb").innerHTML=tab==="dashboard"?"Analisi":[["lead","Lead"],["prospect","Prospect"],["clienti","Clienti"]].map(([k,l])=>k===tab?`<b>${l}</b>`:`<span>${l}</span>`).join(`<i aria-hidden="true">›</i>`);$("addBtn").textContent=tab==="lead"?"+ Nuovo lead":tab==="prospect"?"+ Nuovo prospect":"+ Nuovo account";
 }
 function renderClienti(){
   const L=live(),cnt=k=>L.filter(a=>quad(a)===k).length;
@@ -400,7 +403,13 @@ $("loginForm").addEventListener("submit",async e=>{
   try{await api("/api/login",{method:"POST",body:{username:$("l_user").value.trim(),password:$("l_pass").value}});await showApp()}
   catch(err){$("loginMsg").textContent=err.message}
 });
-$("logoutBtn").addEventListener("click",async()=>{try{await api("/api/logout",{method:"POST",body:{}})}catch{}showLogin()});
+for(const id of["logoutBtn","sideOut"])$(id).addEventListener("click",async()=>{try{await api("/api/logout",{method:"POST",body:{}})}catch{}showLogin()});
+// barra laterale (PC): estesa all'apertura, ridotta a icone se l'utente l'ha chiesto (ricordato nel browser)
+function sideMini(on){$("appView").classList.toggle("mini",on);$("sideColl").setAttribute("aria-pressed",String(on));
+  $("sideColl").querySelector(".lbl").textContent=on?"Espandi la barra":"Riduci la barra";$("sideColl").dataset.tip=on?"Espandi la barra":"Riduci la barra";
+  try{localStorage.setItem("sideMini",on?"1":"")}catch{}}
+try{sideMini(localStorage.getItem("sideMini")==="1")}catch{}
+$("sideColl").addEventListener("click",()=>sideMini(!$("appView").classList.contains("mini")));
 
 // clic sulla matrice o sui riquadri: filtra solo quel valore; un secondo clic toglie il filtro
 const only=(L,v)=>same(L,[v])?[]:[v];
@@ -499,7 +508,7 @@ function pCsv(){
 function setTab(t,push){const prev=tab;tab=TABS.includes(t)?t:"prospect";closeAll();hideTip();if(push&&location.hash!=="#"+tab)history.replaceState(null,"","#"+tab);renderTabs();
   if(tab==="prospect"&&prev!=="prospect"&&pView!=="kanban"){pView="kanban";renderProspect()}}
 $("appView").querySelector(".tabs").addEventListener("click",e=>{const b=e.target.closest("[data-tab]");if(b)setTab(b.dataset.tab,true)});
-$("appView").querySelector(".tabs").addEventListener("keydown",e=>{if(e.key==="ArrowRight"||e.key==="ArrowLeft"){const i=TABS.indexOf(tab)+(e.key==="ArrowRight"?1:-1);setTab(TABS[(i+TABS.length)%TABS.length],true);document.querySelector(`[data-tab=${tab}]`).focus()}});
+$("appView").querySelector(".tabs").addEventListener("keydown",e=>{if(["ArrowRight","ArrowLeft","ArrowDown","ArrowUp"].includes(e.key)){e.preventDefault();const i=TABS.indexOf(tab)+(e.key==="ArrowRight"||e.key==="ArrowDown"?1:-1);setTab(TABS[(i+TABS.length)%TABS.length],true);document.querySelector(`[data-tab=${tab}]`).focus()}});
 window.addEventListener("hashchange",()=>setTab(location.hash.slice(1)));
 tab=TABS.includes(location.hash.slice(1))?location.hash.slice(1):"prospect";
 
