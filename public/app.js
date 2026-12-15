@@ -95,7 +95,7 @@ function renderTabs(){
 }
 const CS=a=>contractsOf(a);
 // Vista Contratti: tutti i contratti di tutti i clienti, con ricerca, anno di chiusura e ordinamento per colonna.
-const CCOLS=[["name","Contratto",x=>x.c.name.toLowerCase()],["client","Cliente",x=>x.a.name.toLowerCase()],["close","Chiusura contratto",x=>x.c.closeDate||null],
+const CCOLS=[["name","Contratto",x=>x.c.name.toLowerCase()],["client","Cliente",x=>x.a.name.toLowerCase()],["close","Firma contratto",x=>x.c.closeDate||null],
   ...REV_YEARS.map(y=>[y,`Ricavi ${y} (k€)`,x=>cRev(x.c,y)]),["from","Origine",x=>x.c.from?1:null]];
 function renderContratti(){
   const all=A.flatMap(a=>CS(a).map(c=>({a,c}))),t=st.q.toLowerCase(),yf=$("cYear").value;
@@ -185,7 +185,7 @@ const MS={
   fSub:{o:st,k:"sub",l:"Sub contractor",opts:()=>uVals(A,subV),v:subV,all:()=>A},
   fAct:{o:st,k:"act",l:"Azione",opts:()=>inOrder([...Q.map(q=>q.a),VUOTO],A,a=>act(quad(a))||VUOTO),v:a=>act(quad(a))||VUOTO,all:()=>A},
   fCurr:{o:st,k:"curr",l:"Owner attuale",opts:()=>uVals(A,a=>a.curr||VUOTO),v:a=>a.curr||VUOTO,all:()=>A},
-  fClose:{o:st,k:"close",l:"Chiusura contratto",opts:()=>{const s=new Set(A.map(aCloseV));return[...[...s].filter(x=>/^Q/.test(x)).sort((a,b)=>a.slice(3)-b.slice(3)||a[1]-b[1]),VUOTO].filter(x=>s.has(x))},v:aCloseV,all:()=>A},
+  fClose:{o:st,k:"close",l:"Firma contratto",opts:()=>{const s=new Set(A.map(aCloseV));return[...[...s].filter(x=>/^Q/.test(x)).sort((a,b)=>a.slice(3)-b.slice(3)||a[1]-b[1]),VUOTO].filter(x=>s.has(x))},v:aCloseV,all:()=>A},
   fRev:{o:st,k:"rev",l:"Ricavi",opts:()=>inOrder([...KB,VUOTO],A,a=>kBand(revTot(a,dYear))),v:a=>kBand(revTot(a,dYear)),all:()=>A},
   // pipeline non qualificata: un filtro per colonna; i valori vuoti si filtrano come "(vuoto)"
   lName:{o:lst,k:"name",l:"Azienda",opts:()=>lOpts("name"),v:x=>x.name,all:()=>L},
@@ -259,7 +259,7 @@ const who=v=>v&&v!=="TBD"?v:null;
 const SORT={
   clienti:{o:st,def:"Predefinito (#)",th:"#vClienti thead",cols:{
     n:["#",a=>a.n||null],name:["Cliente",a=>a.name],quad:["Quadrante",a=>idx(QUADS,quad(a))],target:["Quadrante target",a=>idx(QUADS,a.target)],
-    act:["Azione",a=>act(quad(a))||null],curr:["Owner attuale",a=>who(a.curr)],future:["Future owner",a=>who(a.future)],stato:["Stato",a=>idx(STATI,a.stato||"Attivo")],close:["Chiusura contratto",a=>a.closeDate||null],rev:[()=>`Ricavi ${dYear}`,a=>revTot(a,dYear)]}},
+    act:["Azione",a=>act(quad(a))||null],curr:["Owner attuale",a=>who(a.curr)],future:["Future owner",a=>who(a.future)],stato:["Stato",a=>idx(STATI,a.stato||"Attivo")],close:["Firma contratto",a=>a.closeDate||null],rev:[()=>`Ricavi ${dYear}`,a=>revTot(a,dYear)]}},
   lead:{o:lst,def:"Predefinito (Azienda A→Z)",th:"#lTable thead",bar:"lSort",unit:"lead",cols:{
     name:["Azienda",x=>x.name],contact:["Referente",x=>x.contact],role:["Ruolo",x=>x.role],email:["Mail referente",x=>x.email],
     prodotti:["Prodotto di interesse",x=>(x.prodotti||[]).join(", ")],owner:["Owner",x=>who(x.owner)],fonte:["Fonte",x=>x.fonte||null],stato:["Stato",x=>idx(LEAD_STATI,x.stato)]}},
@@ -399,7 +399,7 @@ function drawC(){
     return `<div class="ec" data-i="${i}" data-cid="${esc(c.id||"")}">
     <div class="ec-h"><input class="ec-n" data-f="name" value="${esc(c.name||"")}" maxlength="100" aria-label="Nome del contratto ${i+1}" placeholder="Nome del contratto (es. Rinnovo canoni 2027)"><button type="button" class="lnkb" data-cdel="${i}">Rimuovi</button></div>
     <div class="d-q">${cYears(c).map(y=>`<label>${y}<input type="number" inputmode="decimal" min="0" step="0.1" data-y="${y}" value="${cRev(c,y)??""}" placeholder="—"></label>`).join("")}</div>
-    <label class="ec-d"><span>Data chiusura contratto</span><input type="date" data-f="closeDate" value="${esc(c.closeDate||"")}"></label>
+    <label class="ec-d"><span>Firma contratto</span><input type="date" data-f="closeDate" value="${esc(c.closeDate||"")}"></label>
     ${c.from?`<p class="sm">Da prospect${src?` “${esc(src.name)}”`:""}</p>`:""}</div>`}).join("")||`<p class="sm">Nessun contratto: aggiungine uno con il pulsante qui sotto.</p>`;
   cTotal();
 }
@@ -432,7 +432,7 @@ async function save(ev){
 }
 
 function csv(){
-  const h=["#","Cliente","Sub contractor","Value Realization","Expansion Potential","Account","Azione","Previous Account Owner","Current Account Owner","Future Account Owner (3 months)","Stato","Quadrante target","Chiusura contratto",...REV_YEARS.map(y=>`Ricavi ${y} (k€)`),"Note"];
+  const h=["#","Cliente","Sub contractor","Value Realization","Expansion Potential","Account","Azione","Previous Account Owner","Current Account Owner","Future Account Owner (3 months)","Stato","Quadrante target","Firma contratto",...REV_YEARS.map(y=>`Ricavi ${y} (k€)`),"Note"];
   const c=v=>{v=typeof v==="number"?v.toLocaleString("it-IT",{useGrouping:false}):String(v??"");return /[";\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
   const body=[...A].sort((x,y)=>(x.n||999)-(y.n||999)).map(a=>[a.n,a.name,a.sub,a.value,a.exp,quad(a),act(quad(a)),a.prev,a.curr,a.future,a.stato,tgt(a),a.closeDate?fmtDay(a.closeDate):"",...REV_YEARS.map(y=>revY(a,y)??""),a.note].map(c).join(";"));
   return [h.join(";"),...body].join("\n");
