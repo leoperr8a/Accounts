@@ -10,9 +10,9 @@ const PROB={"Qualificato":10,"Primo incontro":25,"Proposta inviata":50,"Negoziaz
 const LEAD_STATI=["Nuovo","In qualificazione","Scartato"],LAPERTI=LEAD_STATI.slice(0,2);
 const PRODOTTI=["Training AR/VR","Field Intelligence","Digital Twin","Laboratori Virtuali"];
 const FONTI=["Evento","Referral","Inbound","Outbound","Sub contractor","HubSpot","Altro"];
-const TITLE={lead:"Pipeline non qualificata",prospect:"Prospect",clienti:"Clienti",dashboard:"Dashboard"};
-const SUB={lead:"Lead da qualificare: opportunità che possono diventare prospect",clienti:"Strategia e ricavi anno firmati / in the pocket",prospect:"Pipeline dei lead qualificati con forecast ricavi (non firmati)",dashboard:"Burn down del budget ricavi e pipeline pesata"};
-const TABS=["lead","prospect","clienti","dashboard"];
+const TITLE={todo:"Da fare",lead:"Pipeline non qualificata",prospect:"Prospect",clienti:"Clienti",dashboard:"Dashboard"};
+const SUB={todo:"Le cose urgenti e importanti da fare, calcolate dai dati di prospect e lead",lead:"Lead da qualificare: opportunità che possono diventare prospect",clienti:"Strategia e ricavi anno firmati / in the pocket",prospect:"Pipeline dei lead qualificati con forecast ricavi (non firmati)",dashboard:"Burn down del budget ricavi e pipeline pesata"};
+const TABS=["todo","lead","prospect","clienti","dashboard"];
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const quad=a=>(Q.find(q=>q.v===a.value&&q.e===a.exp)||{}).k||"";
@@ -108,14 +108,14 @@ async function load(quiet){
 // ---------- rendering ----------
 function owners(){const s=new Set(BASE_OWNERS);for(const a of A)for(const f of["prev","curr","future"])if(a[f])s.add(String(a[f]));for(const p of P)if(p.owner)s.add(String(p.owner));for(const x of L)if(x.owner)s.add(String(x.owner));return[...s].sort((x,y)=>x==="TBD"?1:y==="TBD"?-1:x.localeCompare(y))}
 function live(){return A.filter(a=>a.stato!=="Chiuso")}
-function render(){if(!dYear)dYear=defaultYear();renderTabs();renderLead();renderClienti();renderProspect();renderDash()}
+function render(){if(!dYear)dYear=defaultYear();renderTabs();renderLead();renderClienti();renderProspect();renderDash();renderTodo()}
 function renderTabs(){
   for(const b of document.querySelectorAll(".tabs [data-tab]")){const on=b.dataset.tab===tab;b.setAttribute("aria-selected",on);b.tabIndex=on?0:-1}
-  $("vLead").hidden=tab!=="lead";$("vClienti").hidden=tab!=="clienti";$("vProspect").hidden=tab!=="prospect";$("vDash").hidden=tab!=="dashboard";$("addBtn").hidden=tab==="dashboard";
+  $("vLead").hidden=tab!=="lead";$("vClienti").hidden=tab!=="clienti";$("vProspect").hidden=tab!=="prospect";$("vDash").hidden=tab!=="dashboard";$("vTodo").hidden=tab!=="todo";$("addBtn").hidden=tab==="dashboard"||tab==="todo";
   $("nLead").textContent=L.filter(x=>x.stato!=="Scartato").length;$("nClienti").textContent=live().length;$("nProspect").textContent=P.filter(isOpen).length;
   $("sub").textContent=SUB[tab];$("pageT").textContent=TITLE[tab];
   // sopra il titolo: il percorso con la tappa attuale evidenziata (la Dashboard è un riepilogo)
-  $("crumb").innerHTML=tab==="dashboard"?"Analisi":[["lead","Lead"],["prospect","Prospect"],["clienti","Clienti"]].map(([k,l])=>k===tab?`<b>${l}</b>`:`<span>${l}</span>`).join(`<i aria-hidden="true">›</i>`);$("addBtn").textContent=tab==="lead"?"+ Nuovo lead":tab==="prospect"?"+ Nuovo prospect":"+ Nuovo account";
+  $("crumb").innerHTML=tab==="dashboard"?"Analisi":tab==="todo"?"Priorità":[["lead","Lead"],["prospect","Prospect"],["clienti","Clienti"]].map(([k,l])=>k===tab?`<b>${l}</b>`:`<span>${l}</span>`).join(`<i aria-hidden="true">›</i>`);$("addBtn").textContent=tab==="lead"?"+ Nuovo lead":tab==="prospect"?"+ Nuovo prospect":"+ Nuovo account";
 }
 const CS=a=>contractsOf(a);
 // Vista Contratti: tutti i contratti di tutti i clienti, con ricerca, anno di chiusura e ordinamento per colonna.
@@ -594,7 +594,7 @@ function pCsv(){
   return [h.join(";"),...P.map(p=>[p.name,p.contact,p.role,p.email,(p.prodotti||[]).join(", "),p.fase,p.owner,p.fonte,p.valore,probOf(p),p.valore!=null?Math.round(weighted(p)*10)/10:"",p.nextAction,fmtDay(p.nextDate),fmtDay(p.closeDate),p.lostReason,p.note].map(c).join(";"))].join("\n");
 }
 
-function setTab(t,push){const prev=tab;tab=TABS.includes(t)?t:"prospect";closeAll();hideTip();if(push&&location.hash!=="#"+tab)history.replaceState(null,"","#"+tab);renderTabs();if(tab==="dashboard"&&prev!=="dashboard")renderDash();
+function setTab(t,push){const prev=tab;tab=TABS.includes(t)?t:"prospect";closeAll();hideTip();if(push&&location.hash!=="#"+tab)history.replaceState(null,"","#"+tab);renderTabs();if(tab==="dashboard"&&prev!=="dashboard")renderDash();if(tab==="todo")renderTodo();
   if(tab==="prospect"&&prev!=="prospect"&&pView!=="kanban"){pView="kanban";renderProspect()}}
 $("appView").querySelector(".tabs").addEventListener("click",e=>{const b=e.target.closest("[data-tab]");if(b)setTab(b.dataset.tab,true)});
 $("appView").querySelector(".tabs").addEventListener("keydown",e=>{if(["ArrowRight","ArrowLeft","ArrowDown","ArrowUp"].includes(e.key)){e.preventDefault();const i=TABS.indexOf(tab)+(e.key==="ArrowRight"||e.key==="ArrowDown"?1:-1);setTab(TABS[(i+TABS.length)%TABS.length],true);document.querySelector(`[data-tab=${tab}]`).focus()}});
@@ -1397,5 +1397,63 @@ $("imp").addEventListener("drop",e=>{e.preventDefault();const f=e.dataTransfer.f
 fetch("/api/me",{credentials:"same-origin"}).then(async r=>{const d=await r.json().catch(()=>({}));
   if(r.ok){setUser(d.user);showApp()}else{setSso(!!d.sso);showLogin()}}).catch(showLogin);
 // il burn down si adatta alla larghezza: ridisegnato quando cambia la finestra
+// ---------- Da fare ----------
+// Elenco calcolato dai dati (nessun servizio esterno): un prospect compare una volta sola, con il primo motivo
+// che lo riguarda (prima gli urgenti). "Solo i miei" usa il nome scelto in "Io sono", salvato nel browser.
+const T_KEY="todoMe",T_MINE="todoMine";
+// tMe: i nomi scelti (più di uno se si seguono account insieme a un collega). Vale anche un owner che li contiene, es. "Leo P. / Luca G.".
+let tMe=(()=>{const v=localStorage.getItem(T_KEY)||"";try{const a=JSON.parse(v);if(Array.isArray(a))return a.filter(x=>typeof x==="string")}catch{}return v?[v]:[]})(),tMine=localStorage.getItem(T_MINE)!=="0",tCache={U:[],I:[]};
+const dayN=s=>{const[y,m,d]=s.split("-").map(Number);return Date.UTC(y,m-1,d)/864e5};
+const dayAdd=n=>{const d=new Date();d.setDate(d.getDate()+n);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`};
+const ggTxt=n=>n===1?"1 giorno":n+" giorni";
+const WD=["domenica","lunedì","martedì","mercoledì","giovedì","venerdì","sabato"];
+function todoItems(){
+  const t=today(),tn=dayN(t),in7=dayAdd(7),in30=dayAdd(30),old30=Date.now()-30*864e5,old14=Date.now()-14*864e5;
+  const isMine=o=>{const t=String(o||"").toLowerCase();return tMe.some(n=>t===n.toLowerCase()||t.includes(n.toLowerCase()))};
+  const mine=tMine&&tMe.length?x=>isMine(x.owner):()=>true;
+  const U=[],I=[];
+  for(const p of P){if(!isOpen(p)||!mine(p))continue;
+    const meta=[p.fase,p.valore!=null&&p.valore!==""?fmtD(p.valore,1):"",p.owner&&!(tMine&&tMe.length===1&&p.owner===tMe[0])?p.owner:""].filter(Boolean).join(" · ");
+    const base={p,meta,name:p.name};
+    if(p.nextDate&&p.nextDate<t){const n=tn-dayN(p.nextDate);U.push({...base,why:"Azione scaduta",what:p.nextAction||"Prossima azione",pill:"scaduta da "+ggTxt(n),late:1,go:"Apri",k:-n});continue}
+    if(p.closeDate&&p.closeDate<t){const n=tn-dayN(p.closeDate);U.push({...base,why:"Chiusura superata",what:"data di chiusura passata, ancora aperto",pill:"da "+ggTxt(n),late:1,go:"Aggiorna",k:-n});continue}
+    if((p.fase==="Proposta inviata"||p.fase==="Negoziazione")&&!p.nextAction&&!p.nextDate){U.push({...base,why:"Senza prossima azione",what:"nessuna azione pianificata",pill:"",go:"Pianifica",k:0});continue}
+    if(p.nextDate&&p.nextDate<=in7){const n=dayN(p.nextDate)-tn;I.push({...base,why:"Azione in arrivo",what:p.nextAction||"Prossima azione",pill:n===0?"oggi":n===1?"domani":WD[new Date(p.nextDate+"T12:00").getDay()]+" "+fmtDay(p.nextDate).slice(0,5),go:"Apri",k:n});continue}
+    if(p.closeDate&&p.closeDate<=in30){const n=dayN(p.closeDate)-tn;I.push({...base,why:"Chiude a breve",what:"chiusura prevista "+(n===0?"oggi":"tra "+ggTxt(n)),pill:fmtDay(p.closeDate),go:"Apri",k:10+n});continue}
+    if(p.updatedAt&&p.updatedAt<old30){const n=Math.floor((Date.now()-p.updatedAt)/864e5);I.push({...base,why:"Fermo",what:"nessun aggiornamento da "+ggTxt(n),pill:"dal "+new Date(p.updatedAt).toLocaleDateString("it-IT",{day:"2-digit",month:"2-digit"}),go:"Apri",k:100-n})}
+  }
+  const nl=L.filter(x=>x.stato==="Nuovo"&&x.createdAt&&x.createdAt<old14&&mine(x));
+  if(nl.length)I.push({lead:1,why:"Lead da qualificare",name:nl.length===1?nl[0].name:nl.length+' lead "Nuovo"',what:"da più di 14 giorni",
+    meta:"Pipeline non qualificata · "+nl.slice(0,3).map(x=>x.name).join(", ")+(nl.length>3?"…":""),pill:String(nl.length),go:"Vedi",k:1e6,one:nl.length===1?nl[0]:null});
+  U.sort((a,b)=>a.k-b.k);I.sort((a,b)=>a.k-b.k);return{U,I};
+}
+function renderTodo(){
+  const os=owners().filter(o=>o!=="TBD");for(const n of tMe)if(!os.includes(n))os.push(n);
+  const want=os.map(o=>`<label><input type="checkbox" value="${esc(o)}"${tMe.includes(o)?" checked":""}> ${esc(o)}</label>`).join("");
+  const ml=$("tMeList");if(ml.dataset.h!==want){ml.innerHTML=want;ml.dataset.h=want}
+  for(const c of ml.querySelectorAll("input"))c.checked=tMe.includes(c.value);
+  $("tMeS").textContent=tMe.length?tMe[0]+(tMe.length>1?" + "+(tMe.length-1):""):"scegli il tuo nome…";$("tMeBox").title=tMe.join(", ");
+  $("tMeClr").hidden=!tMe.length;
+  const on=tMine&&tMe.length>0;
+  for(const b of document.querySelectorAll("[data-tmine]"))b.setAttribute("aria-pressed",String((b.dataset.tmine==="1")===on));
+  $("tHint").textContent=tMine&&!tMe.length?"Scegli il tuo nome in \"Io sono\" per vedere solo le tue attività. Intanto vedi quelle di tutti.":"";
+  const{U,I}=todoItems();
+  $("nTodoU").textContent=U.length||"";$("nTodoI").textContent=I.length||"";
+  $("tabTodo").setAttribute("aria-label","Da fare: "+U.length+" urgenti, "+I.length+" importanti");
+  if(tab!=="todo")return;
+  const row=(x,i,g)=>`<li><button type="button" class="t-row" data-g="${g}" data-i="${i}"><span class="t-why">${esc(x.why)}</span><span class="t-w"><span><b>${esc(x.name)}</b> · ${esc(x.what)}</span><small>${esc(x.meta)}</small></span>${x.pill?`<span class="t-pill${x.late?" late":""}">${esc(x.pill)}</span>`:""}<span class="t-go">${esc(x.go)} ›</span></button></li>`;
+  const box=(cls,title,sub,arr,g)=>`<section class="t-box ${cls}" aria-label="${title}"><h2>${title} · ${arr.length}<small>${sub}</small></h2>${arr.length?`<ul>${arr.map((x,i)=>row(x,i,g)).join("")}</ul>`:`<p class="t-empty">Niente qui. 👍</p>`}</section>`;
+  tCache={U,I};
+  $("tList").innerHTML=box("t-u","Urgente","da fare subito",U,"U")+box("t-i","Importante","prossimi 7–30 giorni",I,"I");
+}
+$("tList").addEventListener("click",e=>{const b=e.target.closest(".t-row");if(!b)return;const x=tCache[b.dataset.g][+b.dataset.i];if(!x)return;
+  if(x.lead){if(x.one){openLe(x.one);return}lst.stato=["Nuovo"];lst.owner=tMine&&tMe.length?L.map(x=>x.owner).filter((o,i,a)=>o&&a.indexOf(o)===i&&tMe.some(n=>String(o).toLowerCase().includes(n.toLowerCase()))):[];setTab("lead",true);renderLead();return}
+  openPr(P.find(p=>p.id===x.p.id)||x.p)});
+const tMeSave=()=>{if(tMe.length)localStorage.setItem(T_KEY,JSON.stringify(tMe));else localStorage.removeItem(T_KEY);renderTodo()};
+$("tMeList").addEventListener("change",e=>{const c=e.target;if(c.type!=="checkbox")return;tMe=c.checked?[...tMe.filter(n=>n!==c.value),c.value]:tMe.filter(n=>n!==c.value);if(c.checked)tMine=true;tMeSave()});
+$("tMeClr").addEventListener("click",()=>{tMe=[];tMeSave()});
+document.addEventListener("click",e=>{const d=$("tMeBox");if(d.open&&!d.contains(e.target))d.open=false});
+document.addEventListener("keydown",e=>{const d=$("tMeBox");if(e.key==="Escape"&&d.open){d.open=false;d.querySelector("summary").focus()}});
+document.querySelector("#vTodo .k-seg").addEventListener("click",e=>{const b=e.target.closest("[data-tmine]");if(!b)return;tMine=b.dataset.tmine==="1";localStorage.setItem(T_MINE,tMine?"1":"0");renderTodo();if(tMine&&!tMe.length)$("tMeBox").open=true});
 let rzT;addEventListener("resize",()=>{clearTimeout(rzT);rzT=setTimeout(()=>{if(tab==="dashboard")renderDash()},150)});
 }

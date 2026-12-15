@@ -41,8 +41,8 @@
   <aside class="side" aria-label="Navigazione">
     <img class="logo-side" src="/techstar-logo.svg" alt="Techstar" width="1210" height="164">
     <img class="mark-side" src="/techstar-mark.svg" alt="Techstar" width="64" height="64">
-    <p class="sgrp" aria-hidden="true">Percorso commerciale</p>
     <nav class="tabs" role="tablist" aria-label="Viste" aria-orientation="vertical">
+      <button type="button" role="tab" id="tabTodo" data-tab="todo" data-tip="Da fare" aria-controls="vTodo"><span class="tic"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11l3 3 8-8"/><path d="M20 12v7a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h11"/></svg></span><span class="tl">Da fare</span><span class="ts">Da fare</span> <span class="tdn" id="nTodo"><b class="tu" id="nTodoU" title="Urgenti"></b><b class="ti2" id="nTodoI" title="Importanti"></b></span></button><span class="tgrp" aria-hidden="true">Percorso commerciale</span>
       <button type="button" role="tab" id="tabLead" data-tab="lead" data-tip="Pipeline non qualificata" aria-controls="vLead"><span class="tic"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18l-7 8v6l-4-2v-4z"/></svg></span><span class="tl">Pipeline non qualificata</span><span class="ts">Lead</span> <span class="tn" id="nLead"></span></button><span class="tar" data-step="qualifica" aria-hidden="true">›</span>
       <button type="button" role="tab" id="tabProspect" data-tab="prospect" data-tip="Prospect" aria-controls="vProspect"><span class="tic"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="5" height="16" rx="1"/><rect x="10" y="4" width="5" height="11" rx="1"/><rect x="17" y="4" width="4" height="7" rx="1"/></svg></span><span class="tl">Prospect</span><span class="ts">Prospect</span> <span class="tn" id="nProspect"></span></button><span class="tar" data-step="firma" aria-hidden="true">›</span>
       <button type="button" role="tab" id="tabClienti" data-tab="clienti" data-tip="Clienti" aria-controls="vClienti"><span class="tic"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V8l8-4 8 4v12"/><path d="M9 20v-6h6v6"/></svg></span><span class="tl">Clienti</span><span class="ts">Clienti</span> <span class="tn" id="nClienti"></span></button><span class="tsep" aria-hidden="true"></span>
@@ -138,6 +138,18 @@
       </table>
       <p class="note" id="pNote">Senza un ordinamento scelto, i prospect aperti sono in ordine di prossima azione: in rosso quelle scadute. Su PC, clic sull'intestazione di una colonna per ordinarla o filtrarla. La pipeline conta solo i prospect aperti (non Vinti né Persi). Quando un prospect è vinto, aprilo e usa "Converti in contratto": diventa un contratto di un cliente nuovo o già esistente.</p>
       <div style="margin-top:14px;display:flex;gap:10px;flex-wrap:wrap"><button class="btn" id="pCsv" type="button">Copia come CSV (per Excel)</button><span class="sm" id="pCsvMsg" style="align-self:center"></span></div>
+    </section>
+
+    <section id="vTodo" role="tabpanel" aria-labelledby="tabTodo" hidden>
+      <div class="t-tools">
+        <div class="t-me"><span id="tMeL">Io sono</span>
+          <details class="tme" id="tMeBox"><summary aria-labelledby="tMeL tMeS"><span id="tMeS">scegli il tuo nome…</span></summary>
+            <div class="tme-pop" role="group" aria-label="I tuoi nomi tra gli owner"><p class="sm">Puoi sceglierne più di uno (es. se segui account insieme a un collega).</p><div id="tMeList"></div><button type="button" class="lnkb" id="tMeClr">Azzera</button></div></details></div>
+        <div class="k-seg" role="group" aria-label="Quali attività"><button type="button" data-tmine="1" aria-pressed="true">Solo i miei</button><button type="button" data-tmine="0" aria-pressed="false">Tutti</button></div>
+      </div>
+      <p class="sm t-hint" id="tHint"></p>
+      <div id="tList"></div>
+      <p class="note">Si aggiorna da solo a ogni modifica. Clic su una riga per aprire la scheda. Urgente: azione scaduta, data di chiusura superata, prospect in Proposta inviata o Negoziazione senza prossima azione. Importante: azioni nei prossimi 7 giorni, chiusure entro 30 giorni, prospect senza aggiornamenti da oltre 30 giorni, lead "Nuovo" da oltre 14 giorni. Prospect vinti e persi esclusi. In "Io sono" puoi scegliere più nomi (anche le coppie, es. "Luca G + Leo"); conta anche un owner che contiene uno dei nomi scelti. La scelta resta salvata in questo browser.</p>
     </section>
 
     <section id="vDash" role="tabpanel" aria-labelledby="tabDash" hidden>
