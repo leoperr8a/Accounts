@@ -69,7 +69,28 @@ async function api(path,opts={}){
 // ---------- viste ----------
 function showLogin(){
   clearInterval(poll);closeAll();
-  $("appView").hidden=true;$("loginView").hidden=false;$("l_pass").value="";setTimeout(()=>$("l_user").focus(),30);
+  $("appView").hidden=true;$("loginView").hidden=false;$("l_pass").value="";
+  if(ssoKnown===null)fetch("/api/me",{credentials:"same-origin"}).then(r=>r.json()).then(d=>{if(d&&"sso"in d){setSso(!!d.sso);if(d.sso)$("ssoBtn").focus()}}).catch(()=>{});
+  setTimeout(()=>($("sharedBox").open?$("l_user"):$("ssoBtn")).focus(),30);
+}
+// Accesso con Microsoft: il pulsante compare solo se il server lo dice attivo (/api/me → sso).
+// Con l'SSO attivo l'accesso condiviso resta, chiuso sotto "Accesso con utente condiviso".
+let ssoKnown=null;
+function setSso(on){
+  ssoKnown=on;
+  $("loginView").classList.toggle("has-sso",on);$("ssoBox").hidden=!on;$("ssoNote").hidden=!on;
+  $("sharedBox").open=!on;
+  $("loginSub").textContent=on?"Accedi con il tuo account Techstar":"Accedi con il tuo utente";
+}
+const SSO_ERR={annullato:"Accesso con Microsoft annullato.",scaduto:"La richiesta di accesso è scaduta: riprova.",
+  dominio:"L'account Microsoft usato non è un account Techstar (@techstar.it). Riprova con il tuo indirizzo Techstar.",
+  errore:"Accesso con Microsoft non riuscito. Riprova o usa l'utente condiviso.",spento:"L'accesso con Microsoft non è attivo."};
+// Chi è collegato: nome e mail per gli account Microsoft, "Utente condiviso" per l'accesso unico.
+function setUser(u){
+  const name=u?u.name:"Utente condiviso",ini=u?(name.split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0]).join("")||"?").toUpperCase():"TS";
+  $("sideWho").hidden=false;$("sideWho").classList.toggle("shared",!u);$("sideWho").title=u?name+" · "+u.email:"Utente condiviso (non nominativo)";
+  $("whoAv").textContent=ini;$("whoName").textContent=name;$("whoMail").textContent=u?u.email:"non nominativo";
+  $("uName").textContent=u?name:"";
 }
 async function showApp(){
   $("loginView").hidden=true;$("appView").hidden=false;$("msg").textContent="";
@@ -441,7 +462,7 @@ function csv(){
 // ---------- eventi ----------
 $("loginForm").addEventListener("submit",async e=>{
   e.preventDefault();$("loginMsg").textContent="";
-  try{await api("/api/login",{method:"POST",body:{username:$("l_user").value.trim(),password:$("l_pass").value}});await showApp()}
+  try{await api("/api/login",{method:"POST",body:{username:$("l_user").value.trim(),password:$("l_pass").value}});setUser(null);$("ssoMsg").textContent="";await showApp()}
   catch(err){$("loginMsg").textContent=err.message}
 });
 for(const id of["logoutBtn","sideOut"])$(id).addEventListener("click",async()=>{try{await api("/api/logout",{method:"POST",body:{}})}catch{}showLogin()});
@@ -1351,7 +1372,10 @@ $("imp").addEventListener("dragleave",()=>$("impDrop")?.classList.remove("over")
 $("imp").addEventListener("drop",e=>{e.preventDefault();const f=e.dataTransfer.files[0];if(f)impOpen(f)});
 
 // avvio: se la sessione è valida si entra direttamente
-fetch("/api/me",{credentials:"same-origin"}).then(r=>r.ok?r.json():null).then(d=>d?showApp():showLogin()).catch(showLogin);
+{const q=new URLSearchParams(location.search),e=q.get("sso");
+  if(e){$("ssoMsg").textContent=SSO_ERR[e]||SSO_ERR.errore;q.delete("sso");history.replaceState(null,"",location.pathname+(q.size?"?"+q:"")+location.hash)}}
+fetch("/api/me",{credentials:"same-origin"}).then(async r=>{const d=await r.json().catch(()=>({}));
+  if(r.ok){setUser(d.user);showApp()}else{setSso(!!d.sso);showLogin()}}).catch(showLogin);
 // il burn down si adatta alla larghezza: ridisegnato quando cambia la finestra
 let rzT;addEventListener("resize",()=>{clearTimeout(rzT);rzT=setTimeout(()=>{if(tab==="dashboard")renderDash()},150)});
 }
