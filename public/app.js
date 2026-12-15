@@ -7,9 +7,11 @@ const ND="Da definire";
 const FASI=["Qualificato","Primo incontro","Proposta inviata","Negoziazione","Vinto","Perso"];
 const APERTE=FASI.slice(0,4);
 const PROB={"Qualificato":10,"Primo incontro":25,"Proposta inviata":50,"Negoziazione":75,"Vinto":100,"Perso":0};
+const LEAD_STATI=["Nuovo","In qualificazione","Scartato"],LAPERTI=LEAD_STATI.slice(0,2);
+const PRODOTTI=["Training AR/VR","Field Intelligence","Digital Twin","Laboratori Virtuali"];
 const FONTI=["Evento","Referral","Inbound","Outbound","Sub contractor","Altro"];
-const SUB={clienti:"Strategia e ricavi anno firmati / in the pocket",prospect:"Pipeline dei lead qualificati con forecast ricavi (non firmati)",dashboard:"Ricavi e pipeline per quarter, rispetto al budget"};
-const TABS=["prospect","clienti","dashboard"];
+const SUB={lead:"Lead da qualificare: opportunità che possono diventare prospect",clienti:"Strategia e ricavi anno firmati / in the pocket",prospect:"Pipeline dei lead qualificati con forecast ricavi (non firmati)",dashboard:"Ricavi e pipeline per quarter, rispetto al budget"};
+const TABS=["lead","prospect","clienti","dashboard"];
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const quad=a=>(Q.find(q=>q.v===a.value&&q.e===a.exp)||{}).k||"";
@@ -19,12 +21,13 @@ const tgt=a=>a.target||ND;
 const fmtK=v=>v==null||v===""?"":Number(v).toLocaleString("it-IT",{maximumFractionDigits:1});
 const fmtDate=t=>new Date(t).toLocaleString("it-IT",{dateStyle:"short",timeStyle:"short"});
 
-let A=[],P=[],editing=null,pEditing=null,pickQ="",pickT="",pickF="",poll=null,tab="prospect";
+let A=[],P=[],L=[],lEditing=null,pickL="",editing=null,pEditing=null,pickQ="",pickT="",pickF="",poll=null,tab="prospect";
 // Filtri: ogni filtro è l'elenco dei valori scelti (vuoto = nessun filtro). Solo la fase dei prospect ha
 // un valore di partenza: le 4 fasi aperte. sort = colonna scelta ("" = ordine predefinito), dir = 1 crescente / -1 decrescente.
 // Filtri e ordinamento non vengono salvati: ricaricando la pagina si riparte da zero.
 const st={q:"",quad:[],owner:[],stato:[],target:[],sort:"",dir:1};
 const pst={q:"",fase:[...APERTE],owner:[],fonte:[],due:false,special:"",sort:"",dir:1};
+const lst={q:"",name:[],contact:[],role:[],email:[],prodotti:[],owner:[],fonte:[],stato:[...LAPERTI],sort:"",dir:1};
 let BUD={},dYear=null,dSel=null,revWork={},revYear="",revAuto=false;
 const fcls=f=>"f-"+f.replace(/\s/g,"");
 const isOpen=p=>APERTE.includes(p.fase);
@@ -64,19 +67,19 @@ async function showApp(){
   clearInterval(poll);poll=setInterval(()=>{if(!document.hidden)load(true)},15000);
 }
 async function load(quiet){
-  try{const [a,p,b]=await Promise.all([api("/api/accounts"),api("/api/prospects"),api("/api/budget").catch(()=>null)]);A=a.accounts;P=p.prospects;if(b)BUD=b.budget||{};render()}
+  try{const [a,p,b,l]=await Promise.all([api("/api/accounts"),api("/api/prospects"),api("/api/budget").catch(()=>null),api("/api/leads").catch(()=>null)]);A=a.accounts;P=p.prospects;if(b)BUD=b.budget||{};if(l)L=l.leads||[];render()}
   catch(e){if(!quiet&&e.status!==401)$("msg").textContent="Impossibile leggere i dati: "+e.message}
 }
 
 // ---------- rendering ----------
-function owners(){const s=new Set(BASE_OWNERS);for(const a of A)for(const f of["prev","curr","future"])if(a[f])s.add(String(a[f]));for(const p of P)if(p.owner)s.add(String(p.owner));return[...s].sort((x,y)=>x==="TBD"?1:y==="TBD"?-1:x.localeCompare(y))}
+function owners(){const s=new Set(BASE_OWNERS);for(const a of A)for(const f of["prev","curr","future"])if(a[f])s.add(String(a[f]));for(const p of P)if(p.owner)s.add(String(p.owner));for(const x of L)if(x.owner)s.add(String(x.owner));return[...s].sort((x,y)=>x==="TBD"?1:y==="TBD"?-1:x.localeCompare(y))}
 function live(){return A.filter(a=>a.stato!=="Chiuso")}
-function render(){if(!dYear)dYear=defaultYear();renderTabs();renderClienti();renderProspect();renderDash()}
+function render(){if(!dYear)dYear=defaultYear();renderTabs();renderLead();renderClienti();renderProspect();renderDash()}
 function renderTabs(){
   for(const b of document.querySelectorAll(".tabs [data-tab]")){const on=b.dataset.tab===tab;b.setAttribute("aria-selected",on);b.tabIndex=on?0:-1}
-  $("vClienti").hidden=tab!=="clienti";$("vProspect").hidden=tab!=="prospect";$("vDash").hidden=tab!=="dashboard";$("addBtn").hidden=tab==="dashboard";
-  $("nClienti").textContent=`(${live().length})`;$("nProspect").textContent=`(${P.filter(isOpen).length})`;
-  $("sub").textContent=SUB[tab];$("addBtn").textContent=tab==="prospect"?"+ Nuovo prospect":"+ Nuovo account";
+  $("vLead").hidden=tab!=="lead";$("vClienti").hidden=tab!=="clienti";$("vProspect").hidden=tab!=="prospect";$("vDash").hidden=tab!=="dashboard";$("addBtn").hidden=tab==="dashboard";
+  $("nLead").textContent=`(${L.filter(x=>x.stato!=="Scartato").length})`;$("nClienti").textContent=`(${live().length})`;$("nProspect").textContent=`(${P.filter(isOpen).length})`;
+  $("sub").textContent=SUB[tab];$("addBtn").textContent=tab==="lead"?"+ Nuovo lead":tab==="prospect"?"+ Nuovo prospect":"+ Nuovo account";
 }
 function renderClienti(){
   const L=live(),cnt=k=>L.filter(a=>quad(a)===k).length;
@@ -113,41 +116,63 @@ const MS={
   fTarget:{o:st,k:"target",l:"Target",opts:()=>[...QUADS,ND],v:tgt,all:()=>A},
   pFase:{o:pst,k:"fase",l:"Fase",opts:()=>FASI,v:p=>p.fase,all:()=>P,def:APERTE,quick:[["Aperti",APERTE],["Tutte",FASI],["Nessuna",[]]]},
   pOwner:{o:pst,k:"owner",l:"Owner",opts:owners,v:p=>p.owner,all:()=>P},
-  pFonte:{o:pst,k:"fonte",l:"Fonte",opts:()=>FONTI,v:p=>p.fonte,all:()=>P}
+  pFonte:{o:pst,k:"fonte",l:"Fonte",opts:()=>FONTI,v:p=>p.fonte,all:()=>P},
+  // pipeline non qualificata: un filtro per colonna; i valori vuoti si filtrano come "(vuoto)"
+  lName:{o:lst,k:"name",l:"Azienda",opts:()=>lOpts("name"),v:x=>x.name,all:()=>L},
+  lContact:{o:lst,k:"contact",l:"Referente",opts:()=>lOpts("contact"),v:x=>x.contact||VUOTO,all:()=>L},
+  lRole:{o:lst,k:"role",l:"Ruolo",opts:()=>lOpts("role"),v:x=>x.role||VUOTO,all:()=>L},
+  lEmail:{o:lst,k:"email",l:"Mail referente",opts:()=>lOpts("email"),v:x=>x.email||VUOTO,all:()=>L},
+  lProd:{o:lst,k:"prodotti",l:"Prodotto di interesse",opts:()=>lOpts("prodotti"),vs:x=>x.prodotti&&x.prodotti.length?x.prodotti:[VUOTO],all:()=>L},
+  lOwner:{o:lst,k:"owner",l:"Owner",opts:()=>lOpts("owner"),v:x=>x.owner||"TBD",all:()=>L},
+  lFonte:{o:lst,k:"fonte",l:"Fonte",opts:()=>lOpts("fonte"),v:x=>x.fonte||VUOTO,all:()=>L},
+  lStato:{o:lst,k:"stato",l:"Stato",opts:()=>LEAD_STATI,v:x=>x.stato||"Nuovo",all:()=>L,def:LAPERTI,quick:[["Aperti",LAPERTI],["Tutti",LEAD_STATI],["Nessuno",[]]],defLabel:"Aperti"}
 };
+const LMS=["lName","lContact","lRole","lEmail","lProd","lOwner","lFonte","lStato"];
+const VUOTO="(vuoto)";
+const msVals=(m,r)=>m.vs?m.vs(r):[m.v(r)];
+function lOpts(k){const id=LMS.find(i=>MS[i].k===k),m=MS[id],s=new Set();for(const x of L)for(const v of msVals(m,x))s.add(v);
+  if(k==="prodotti")PRODOTTI.forEach(p=>s.add(p));
+  return[...s].sort((a,b)=>a===VUOTO?1:b===VUOTO?-1:a==="TBD"?1:b==="TBD"?-1:a.localeCompare(b,"it",{sensitivity:"base"}))}
 let msOpen="";
 // Dentro lo stesso filtro vale "o", tra filtri diversi vale "e". La fase si confronta sempre con l'elenco scelto.
-const msPass=(ids,r)=>ids.every(id=>{const m=MS[id],s=m.o[m.k];return m.def?s.includes(m.v(r)):!s.length||s.includes(m.v(r))});
+const msPass=(ids,r)=>ids.every(id=>{const m=MS[id],s=m.o[m.k],v=msVals(m,r);return m.def?v.some(x=>s.includes(x)):!s.length||v.some(x=>s.includes(x))});
 function msLabel(m){const s=m.o[m.k];
-  if(m.def){if(same(s,m.def))return"Aperti";if(!s.length)return"Nessuna";if(same(s,m.opts()))return"Tutte"}
+  if(m.def){const lead=!!m.defLabel;if(same(s,m.def))return"Aperti";if(!s.length)return lead?"Nessuno":"Nessuna";if(same(s,m.opts()))return lead?"Tutti":"Tutte"}
   else if(!s.length)return"Tutti";
   return s.length<=2?s.join(", "):`${s.length} selezionati`}
 function msDraw(id){
   const m=MS[id],s=m.o[m.k],on=m.def?!same(s,m.def):s.length>0,open=msOpen===id,box=$(id);
-  const cnt=o=>m.all().filter(r=>m.v(r)===o).length;
+  const cnt=o=>m.all().filter(r=>msVals(m,r).includes(o)).length,O=m.opts(),long=O.length>8;
   box.innerHTML=`<button type="button" class="${on?"on":""}" data-ms aria-haspopup="true" aria-expanded="${open}" title="${esc(m.l)}: ${esc(msLabel(m))}"><span>${esc(m.l)}: <b>${esc(msLabel(m))}</b></span></button>`
     +(open?`<div class="pop" role="group" aria-label="Filtra per ${esc(m.l.toLowerCase())}"><div class="qa">${(m.quick||[["Togli filtro (tutti)",[]]]).map(([l],i)=>`<button type="button" data-quick="${i}">${l}</button>`).join("")}</div>
-      ${m.opts().map(o=>`<label><input type="checkbox" value="${esc(o)}" ${s.includes(o)?"checked":""}><span>${esc(o)}</span><small>${cnt(o)}</small></label>`).join("")}</div>`:"");
+      ${long?`<input type="search" class="ps" placeholder="Cerca in ${esc(m.l.toLowerCase())}…" aria-label="Cerca tra i valori">`:""}
+      ${O.map(o=>`<label><input type="checkbox" value="${esc(o)}" ${s.includes(o)?"checked":""}><span>${esc(o)}</span><small>${cnt(o)}</small></label>`).join("")}</div>`:"");
   if(open){const pop=box.querySelector(".pop"),r=pop.getBoundingClientRect(),w=document.documentElement.clientWidth;if(r.right>w-8)pop.style.left=Math.max(8-box.getBoundingClientRect().left,w-8-r.right)+"px"}
 }
-function msRefresh(id){MS[id].o===st?renderClienti():renderProspect()}
+function msRefresh(id){const o=MS[id].o;o===st?renderClienti():o===lst?renderLead():renderProspect()}
 function msClose(focus){if(!msOpen)return;const id=msOpen;msOpen="";msDraw(id);if(focus)$(id).querySelector("[data-ms]").focus()}
 document.addEventListener("click",e=>{
   const box=e.target.closest(".ms");
   if(!box){if(e.target.isConnected)msClose();return}
   const m=MS[box.id];
   if(e.target.closest("[data-ms]")){const was=msOpen;msOpen=was===box.id?"":box.id;if(was&&was!==box.id)msDraw(was);msDraw(box.id);box.querySelector(".pop input")?.focus();return}
+  if(e.target.closest(".pop .ps"))return;
   const q=e.target.closest("[data-quick]");
   if(q){const i=q.dataset.quick;m.o[m.k]=[...(m.quick||[[0,[]]])[+i][1]];msRefresh(box.id);$(box.id).querySelector(`[data-quick="${i}"]`)?.focus()}
 });
 document.addEventListener("change",e=>{
   const box=e.target.closest(".ms");if(!box||e.target.type!=="checkbox")return;
-  const m=MS[box.id],v=[...box.querySelectorAll(".pop input:checked")].map(i=>i.value),val=e.target.value;
+  const m=MS[box.id],v=[...box.querySelectorAll(".pop input[type=checkbox]:checked")].map(i=>i.value),val=e.target.value;
   m.o[m.k]=!m.def&&v.length===m.opts().length?[]:v;   // tutte spuntate = nessun filtro
+  const q=box.querySelector(".pop .ps")?.value||"";
   msRefresh(box.id);
-  [...$(box.id).querySelectorAll(".pop input")].find(i=>i.value===val)?.focus();
+  const ps=$(box.id).querySelector(".pop .ps");if(ps&&q){ps.value=q;msSearch(ps)}
+  [...$(box.id).querySelectorAll(".pop input[type=checkbox]")].find(i=>i.value===val)?.focus();
 });
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&msOpen){e.stopPropagation();msClose(true)}},true);
+// ricerca dentro un menu lungo: nasconde le voci che non corrispondono (le scelte restano)
+function msSearch(inp){const q=inp.value.trim().toLowerCase();for(const l of inp.closest(".pop").querySelectorAll("label"))l.hidden=!!q&&!l.textContent.toLowerCase().includes(q)}
+document.addEventListener("input",e=>{if(e.target.matches(".pop .ps"))msSearch(e.target)});
 
 // Colonne ordinabili: etichetta e valore da confrontare (null = vuoto, sempre in fondo).
 // Quadrante, target, stato e fase seguono il loro ordine logico, non quello alfabetico.
@@ -157,6 +182,9 @@ const SORT={
   clienti:{o:st,def:"Predefinito (#)",th:"#vClienti thead",cols:{
     n:["#",a=>a.n||null],name:["Cliente",a=>a.name],quad:["Quadrante",a=>idx(QUADS,quad(a))],target:["Quadrante target",a=>idx(QUADS,a.target)],
     curr:["Owner attuale",a=>who(a.curr)],future:["Future owner",a=>who(a.future)],stato:["Stato",a=>idx(STATI,a.stato||"Attivo")],rev:[()=>`Ricavi ${dYear}`,a=>revTot(a,dYear)]}},
+  lead:{o:lst,def:"Predefinito (Azienda A→Z)",th:"#lTable thead",bar:"lSort",unit:"lead",cols:{
+    name:["Azienda",x=>x.name],contact:["Referente",x=>x.contact],role:["Ruolo",x=>x.role],email:["Mail referente",x=>x.email],
+    prodotti:["Prodotto di interesse",x=>(x.prodotti||[]).join(", ")],owner:["Owner",x=>who(x.owner)],fonte:["Fonte",x=>x.fonte||null],stato:["Stato",x=>idx(LEAD_STATI,x.stato)]}},
   prospect:{o:pst,def:"Predefinito (prossima azione)",th:"#pTable thead",cols:{
     name:["Azienda",p=>p.name],fase:["Fase",p=>idx(FASI,p.fase)],owner:["Owner",p=>who(p.owner)],fonte:["Fonte",p=>p.fonte||null],
     valore:["Valore stimato",p=>p.valore],prob:["Probabilità",p=>p.valore!=null||p.prob!=null?probOf(p):null],w:["Pesato",p=>p.valore!=null?weighted(p):null],
@@ -171,20 +199,20 @@ function sortRows(rows,view){
     return (typeof x==="number"&&typeof y==="number"?x-y:String(x).localeCompare(String(y),"it",{sensitivity:"base",numeric:true}))*S.o.dir});
 }
 function drawSort(view,n,tot){
-  const S=SORT[view],o=S.o,bar=$(view==="clienti"?"cSort":"pSort");
+  const S=SORT[view],o=S.o,bar=$(S.bar||(view==="clienti"?"cSort":"pSort"));
   for(const th of document.querySelectorAll(`${S.th} th[data-s]`)){const on=o.sort===th.dataset.s;
     th.setAttribute("aria-sort",on?(o.dir>0?"ascending":"descending"):"none");th.querySelector(".ar").textContent=on?(o.dir>0?"▲":"▼"):"↕"}
   bar.innerHTML=`<label>Ordina per <select data-sk aria-label="Ordina per"><option value="">${S.def}</option>${Object.entries(S.cols).map(([k,c])=>`<option value="${k}" ${o.sort===k?"selected":""}>${esc(colLabel(c))}</option>`).join("")}</select></label>
     <button type="button" class="dir" data-sd ${o.sort?"":"disabled"} aria-label="Direzione: ${o.sort&&o.dir<0?"decrescente":"crescente"}">${o.sort&&o.dir<0?"▼ Decrescente":"▲ Crescente"}</button>
-    <span class="cnt">${n} di ${tot} ${view==="clienti"?"account":"prospect"}</span>`;
+    <span class="cnt">${n} di ${tot} ${S.unit||(view==="clienti"?"account":"prospect")}</span>`;
 }
-function sortRefresh(view){view==="clienti"?renderClienti():renderProspect()}
-for(const view of["clienti","prospect"]){
+function sortRefresh(view){view==="clienti"?renderClienti():view==="lead"?renderLead():renderProspect()}
+for(const view of["lead","clienti","prospect"]){
   const S=SORT[view],o=S.o;
   document.querySelector(S.th).addEventListener("click",e=>{const b=e.target.closest("[data-sort]");if(!b)return;const k=b.dataset.sort;
     if(o.sort!==k){o.sort=k;o.dir=1}else if(o.dir>0)o.dir=-1;else o.sort="";   // crescente → decrescente → predefinito
     sortRefresh(view);document.querySelector(`${S.th} [data-sort="${k}"]`).focus()});
-  const bar=$(view==="clienti"?"cSort":"pSort");
+  const bar=$(S.bar||(view==="clienti"?"cSort":"pSort"));
   bar.addEventListener("change",e=>{if(e.target.matches("[data-sk]")){o.sort=e.target.value;o.dir=1;sortRefresh(view);bar.querySelector("[data-sk]").focus()}});
   bar.addEventListener("click",e=>{if(e.target.closest("[data-sd]")){o.dir*=-1;sortRefresh(view);bar.querySelector("[data-sd]").focus()}});
 }
@@ -203,7 +231,7 @@ function confirmBox({title,html,ok,danger}){
 
 // ---------- pannelli ----------
 function openPanel(id){closeAll(true);$(id).classList.add("open");$(id).setAttribute("aria-hidden","false");document.body.classList.add("open")}
-function closeAll(keepScrim){for(const d of document.querySelectorAll(".dr")){d.classList.remove("open");d.setAttribute("aria-hidden","true")}if(!keepScrim)document.body.classList.remove("open");editing=null;pEditing=null}
+function closeAll(keepScrim){for(const d of document.querySelectorAll(".dr")){d.classList.remove("open");d.setAttribute("aria-hidden","true")}if(!keepScrim)document.body.classList.remove("open");editing=null;pEditing=null;lEditing=null}
 
 function opt(sel,list,val){sel.innerHTML=list.map(o=>`<option ${o===val?"selected":""}>${esc(o)}</option>`).join("")}
 function drawPickT(){$("pickT").innerHTML=["Adopt","Grow","At Risk","Retain"].map(k=>`<button type="button" class="${cls(k)} ${pickT===k?"on":""}" data-k="${k}" aria-pressed="${pickT===k}">${k}</button>`).join("")+`<button type="button" class="nd ${pickT===""?"on":""}" data-k="" aria-pressed="${pickT===""}">${ND}</button>`}
@@ -280,7 +308,7 @@ $("pick").addEventListener("click",e=>{const b=e.target.closest("[data-k]");if(b
 const openRow=tr=>{const a=A.find(x=>x.id===tr.dataset.id);if(a)openDr(a)};
 $("tb").addEventListener("click",e=>{const tr=e.target.closest("tr[data-id]");if(tr)openRow(tr)});
 $("tb").addEventListener("keydown",e=>{const tr=e.target.closest("tr[data-id]");if(tr&&(e.key==="Enter"||e.key===" ")){e.preventDefault();openRow(tr)}});
-$("addBtn").addEventListener("click",()=>tab==="prospect"?openPr(null):openDr(null));
+$("addBtn").addEventListener("click",()=>tab==="lead"?openLe(null):tab==="prospect"?openPr(null):openDr(null));
 $("fm").addEventListener("submit",save);
 document.addEventListener("click",e=>{if(e.target.closest("[data-close]"))closeAll()});
 $("scrim").addEventListener("click",()=>closeAll());
@@ -302,7 +330,7 @@ function renderProspect(){
   for(const id of["pFase","pOwner","pFonte"])msDraw(id);
   const t=pst.q.toLowerCase();
   const rows=P.filter(p=>msPass(["pFase","pOwner","pFonte"],p)
-      &&(!pst.due||(isOpen(p)&&p.nextDate&&p.nextDate<t0))&&(!pst.special||(isOpen(p)&&(pst.special==="late"?!!p.closeDate&&p.closeDate<t0:!p.closeDate)))&&(!t||[p.name,p.contact,p.role,p.owner,p.nextAction,p.note,p.lostReason].join(" ").toLowerCase().includes(t)))
+      &&(!pst.due||(isOpen(p)&&p.nextDate&&p.nextDate<t0))&&(!pst.special||(isOpen(p)&&(pst.special==="late"?!!p.closeDate&&p.closeDate<t0:!p.closeDate)))&&(!t||[p.name,p.contact,p.role,p.email,...(p.prodotti||[]),p.owner,p.nextAction,p.note,p.lostReason].join(" ").toLowerCase().includes(t)))
     .sort((x,y)=>(isOpen(y)-isOpen(x))||(isOpen(x)?((x.nextDate||"9999")<(y.nextDate||"9999")?-1:(x.nextDate||"9999")>(y.nextDate||"9999")?1:0):(y.updatedAt||0)-(x.updatedAt||0))||String(x.name).localeCompare(y.name));
   sortRows(rows,"prospect");
   $("pClr").hidden=!(!same(pst.fase,APERTE)||pst.owner.length||pst.fonte.length||pst.due||pst.q||pst.special);
@@ -325,6 +353,7 @@ function openPr(p){
   openPanel("prDr");pEditing=p||null;
   $("prT").textContent=p?"Modifica prospect":"Nuovo prospect";
   for(const[k,f]of[["p_name","name"],["p_contact","contact"],["p_role","role"],["p_lost","lostReason"],["p_next","nextAction"],["p_nextDate","nextDate"],["p_close","closeDate"],["p_note","note"]])$(k).value=x[f]||"";
+  $("p_email").value=x.email||"";drawProds("pProds","p_prodAltro",x.prodotti);
   $("p_val").value=x.valore??"";$("p_prob").value=x.prob??PROB[x.fase]??"";$("p_newOwner").value="";
   opt($("p_owner"),owners(),x.owner||"TBD");
   $("p_fonte").innerHTML=`<option value="">—</option>`+FONTI.map(f=>`<option ${x.fonte===f?"selected":""}>${f}</option>`).join("");
@@ -342,7 +371,7 @@ function readPr(){
   const v=$("p_val").value.trim(),pr=$("p_prob").value.trim();
   if(v!==""&&!(Number(v)>=0))throw new Error("Il valore deve essere un numero in k€ (es. 60).");
   if(pr!==""&&!(Number(pr)>=0&&Number(pr)<=100))throw new Error("La probabilità deve essere tra 0 e 100.");
-  return {name,contact:$("p_contact").value.trim(),role:$("p_role").value.trim(),fase:pickF,owner:$("p_newOwner").value.trim()||$("p_owner").value,fonte:$("p_fonte").value,
+  return {name,contact:$("p_contact").value.trim(),role:$("p_role").value.trim(),email:$("p_email").value.trim(),prodotti:readProds("pProds","p_prodAltro"),fase:pickF,owner:$("p_newOwner").value.trim()||$("p_owner").value,fonte:$("p_fonte").value,
     valore:v===""?null:Number(v),prob:pr===""?null:Number(pr),nextAction:$("p_next").value.trim(),nextDate:$("p_nextDate").value,closeDate:$("p_close").value,
     lostReason:pickF==="Perso"?$("p_lost").value.trim():"",note:$("p_note").value.trim()};
 }
@@ -357,9 +386,9 @@ async function savePr(){
   finally{$("pSave").disabled=$("pConvert").disabled=false}
 }
 function pCsv(){
-  const h=["Azienda","Referente","Ruolo","Fase","Owner","Fonte","Valore stimato (k€)","Probabilità %","Pesato (k€)","Prossima azione","Entro il","Chiusura prevista","Motivo perso","Note"];
+  const h=["Azienda","Referente","Ruolo","Mail referente","Prodotto di interesse","Fase","Owner","Fonte","Valore stimato (k€)","Probabilità %","Pesato (k€)","Prossima azione","Entro il","Chiusura prevista","Motivo perso","Note"];
   const c=v=>{v=typeof v==="number"?v.toLocaleString("it-IT",{useGrouping:false}):String(v??"");return /[";\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
-  return [h.join(";"),...P.map(p=>[p.name,p.contact,p.role,p.fase,p.owner,p.fonte,p.valore,probOf(p),p.valore!=null?Math.round(weighted(p)*10)/10:"",p.nextAction,fmtDay(p.nextDate),fmtDay(p.closeDate),p.lostReason,p.note].map(c).join(";"))].join("\n");
+  return [h.join(";"),...P.map(p=>[p.name,p.contact,p.role,p.email,(p.prodotti||[]).join(", "),p.fase,p.owner,p.fonte,p.valore,probOf(p),p.valore!=null?Math.round(weighted(p)*10)/10:"",p.nextAction,fmtDay(p.nextDate),fmtDay(p.closeDate),p.lostReason,p.note].map(c).join(";"))].join("\n");
 }
 
 function setTab(t,push){const prev=tab;tab=TABS.includes(t)?t:"prospect";closeAll();hideTip();if(push&&location.hash!=="#"+tab)history.replaceState(null,"","#"+tab);renderTabs();
@@ -457,7 +486,7 @@ function kVisible(p,t0){
   const t=pst.q.toLowerCase();
   return msPass(["pOwner","pFonte"],p)&&(!pst.due||(isOpen(p)&&p.nextDate&&p.nextDate<t0))
     &&(!pst.special||(isOpen(p)&&(pst.special==="late"?!!p.closeDate&&p.closeDate<t0:!p.closeDate)))
-    &&(!t||[p.name,p.contact,p.role,p.owner,p.nextAction,p.note,p.lostReason].join(" ").toLowerCase().includes(t));
+    &&(!t||[p.name,p.contact,p.role,p.email,...(p.prodotti||[]),p.owner,p.nextAction,p.note,p.lostReason].join(" ").toLowerCase().includes(t));
 }
 function kCard(p,t0){
   const lc=p.closeDate&&p.closeDate<t0,ln=p.nextDate&&p.nextDate<t0;
@@ -597,10 +626,10 @@ $("board").addEventListener("keydown",e=>{
 
 // ---------- eliminazione ----------
 async function removeItem(kind,item,msgEl){
-  const isAcc=kind==="accounts";
+  const isAcc=kind==="accounts",isLead=kind==="leads";
   const extra=isAcc?(P.some(p=>p.convertedTo===item.id)?"\nIl prospect da cui è nato resta nella vista Prospect, come Vinto.":"")
     :(item.convertedTo?"\nL'account cliente creato dalla conversione non viene toccato.":"");
-  if(!await confirmBox({title:isAcc?"Eliminare questo account?":"Eliminare questo prospect?",ok:"Elimina definitivamente",danger:true,
+  if(!await confirmBox({title:isAcc?"Eliminare questo account?":isLead?"Eliminare questo lead?":"Eliminare questo prospect?",ok:"Elimina definitivamente",danger:true,
     html:`Stai per eliminare <b>${esc(item.name)}</b>. L'operazione non si può annullare: i dati spariscono per tutti.${extra}`}))return;
   try{await api(`/api/${kind}?id=${encodeURIComponent(item.id)}`,{method:"DELETE",body:{}});closeAll();await load();
     $("msg").textContent=`"${item.name}" è stato eliminato.`;setTimeout(()=>{if($("msg").textContent.endsWith("è stato eliminato."))$("msg").textContent=""},6000)}
@@ -762,6 +791,246 @@ $("bud").addEventListener("submit",async e=>{
   catch(err){$("budMsg").textContent=err.message}
   finally{$("budSave").disabled=false}
 });
+
+// ---------- pipeline non qualificata (lead) ----------
+// Stessi nomi di campo dei prospect: name, contact, role, email, prodotti, owner, fonte, note.
+const lcls=s=>"l-"+String(s).replace(/\s/g,"");
+function drawProds(box,altro,sel){sel=sel||[];
+  $(box).innerHTML=PRODOTTI.map(p=>`<label><input type="checkbox" value="${esc(p)}" ${sel.includes(p)?"checked":""}> ${esc(p)}</label>`).join("");
+  $(altro).value=sel.filter(p=>!PRODOTTI.includes(p)).join(", ")}
+function readProds(box,altro){return[...[...$(box).querySelectorAll("input:checked")].map(i=>i.value),...$(altro).value.split(",").map(x=>x.trim()).filter(Boolean)]}
+function renderLead(){
+  const O=L.filter(x=>x.stato!=="Scartato"),cnt=p=>O.filter(x=>(x.prodotti||[]).includes(p)).length;
+  $("lFigs").innerHTML=`<div class="fg"><b>${O.length}</b><span>lead aperti${L.length-O.length?` · ${L.length-O.length} scartati`:""}</span></div>
+  <div class="fg"><b>${L.filter(x=>x.stato==="Nuovo").length}</b><span>nuovi, da contattare</span></div>
+  <div class="fg"><b>${L.filter(x=>x.stato==="In qualificazione").length}</b><span>in qualificazione</span></div>
+  <div class="fg"><b>${cnt("Field Intelligence")} · ${cnt("Training AR/VR")}</b><span>aperti interessati a Field Intelligence · Training AR/VR</span></div>`;
+  for(const id of LMS)msDraw(id);
+  const t=lst.q.toLowerCase();
+  const rows=L.filter(x=>msPass(LMS,x)&&(!t||[x.name,x.contact,x.role,x.email,...(x.prodotti||[]),x.owner,x.note,x.lostReason].join(" ").toLowerCase().includes(t)))
+    .sort((a,b)=>String(a.name).localeCompare(b.name,"it",{sensitivity:"base"})||String(a.contact).localeCompare(b.contact,"it"));
+  sortRows(rows,"lead");drawSort("lead",rows.length,L.length);
+  $("lClr").hidden=!(LMS.some(id=>{const m=MS[id],s=m.o[m.k];return m.def?!same(s,m.def):s.length})||lst.q);
+  $("ltb").innerHTML=rows.length?rows.map(x=>`<tr tabindex="0" data-id="${esc(x.id)}" class="${x.stato==="Scartato"?"done":""}">
+    <td class="c-ln"><span class="nm">${esc(x.name)}</span></td><td class="c-lc">${esc(x.contact)}</td><td class="sm c-lr">${esc(x.role)}</td>
+    <td class="c-lm">${x.email?esc(x.email):`<span class="sm">—</span>`}</td>
+    <td class="c-lp">${(x.prodotti||[]).map(p=>`<span class="chip pr">${esc(p)}</span>`).join("")||`<span class="sm">—</span>`}</td>
+    <td class="c-lo">${x.owner==="TBD"?`<span class="tbd">TBD</span>`:esc(x.owner)}</td><td class="sm c-lf">${esc(x.fonte)}</td>
+    <td class="c-ls"><span class="chip ${lcls(x.stato)}">${esc(x.stato)}</span></td></tr>`).join("")
+    :`<tr><td colspan="8" class="empty">${L.length?"Nessun lead corrisponde ai filtri.":"Ancora nessun lead: aggiungine uno o importa un file CSV / Excel."}</td></tr>`;
+}
+function drawPickL(){$("lPick").innerHTML=LEAD_STATI.map(s=>`<button type="button" class="${lcls(s)} ${pickL===s?"on":""}" data-k="${s}" aria-pressed="${pickL===s}">${s}</button>`).join("");$("l_lostWrap").hidden=pickL!=="Scartato"}
+function openLe(x){
+  const n=!x;x=x||{name:"",contact:"",role:"",email:"",prodotti:[],owner:"TBD",fonte:"",stato:"Nuovo",note:""};
+  openPanel("leDr");lEditing=n?null:x;
+  $("leT").textContent=n?"Nuovo lead":"Lead";
+  for(const[k,f]of[["l_name","name"],["l_contact","contact"],["l_role","role"],["l_email","email"],["l_lost","lostReason"],["l_note","note"]])$(k).value=x[f]||"";
+  drawProds("lProds","l_prodAltro",x.prodotti);
+  opt($("l_owner"),owners(),x.owner||"TBD");$("l_newOwner").value="";
+  $("l_fonte").innerHTML=`<option value="">—</option>`+FONTI.map(f=>`<option ${x.fonte===f?"selected":""}>${f}</option>`).join("");
+  pickL=x.stato||"Nuovo";drawPickL();$("lfmMsg").textContent="";
+  $("lConvert").hidden=$("lConvBox").hidden=n;$("lDel").hidden=n;
+  $("lLastMod").textContent=!n&&x.updatedAt?"Ultima modifica: "+fmtDate(x.updatedAt):"";
+  setTimeout(()=>$("l_name").focus(),60);
+}
+function readLe(){
+  const name=$("l_name").value.trim();if(!name)throw new Error("Il nome dell'azienda è obbligatorio.");
+  const email=$("l_email").value.trim();if(email&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email))throw new Error("La mail del referente non è valida.");
+  return {name,contact:$("l_contact").value.trim(),role:$("l_role").value.trim(),email,prodotti:readProds("lProds","l_prodAltro"),
+    stato:pickL,lostReason:pickL==="Scartato"?$("l_lost").value.trim():"",owner:$("l_newOwner").value.trim()||$("l_owner").value,fonte:$("l_fonte").value,note:$("l_note").value.trim()};
+}
+async function saveLe(){
+  let d;try{d=readLe()}catch(e){$("lfmMsg").textContent=e.message;return null}
+  $("lSave").disabled=$("lConvert").disabled=true;$("lfmMsg").textContent="Salvataggio…";
+  try{
+    if(lEditing){await api(`/api/leads?id=${encodeURIComponent(lEditing.id)}`,{method:"PUT",body:{...d,baseUpdatedAt:lEditing.updatedAt}});return lEditing.id}
+    return (await api("/api/leads",{method:"POST",body:d})).id;
+  }catch(e){$("lfmMsg").textContent=e.message;if(e.status===409)load(true);return null}
+  finally{$("lSave").disabled=$("lConvert").disabled=false}
+}
+$("lfm").addEventListener("submit",async e=>{e.preventDefault();if(await saveLe()){closeAll();await load()}});
+$("lPick").addEventListener("click",e=>{const b=e.target.closest("[data-k]");if(b){pickL=b.dataset.k;drawPickL()}});
+$("lDel").addEventListener("click",()=>{if(lEditing)removeItem("leads",lEditing,$("lfmMsg"))});
+$("lConvert").addEventListener("click",async()=>{
+  const name=$("l_name").value.trim()||"questo lead";
+  if(!await confirmBox({title:"Convertire in prospect?",ok:"Converti in prospect",
+    html:`Viene creato il prospect <b>${esc(name)}</b> in fase Qualificato, con referente, mail, prodotti, owner, fonte e note. Il lead esce dalla Pipeline non qualificata.`}))return;
+  const id=await saveLe();if(!id)return;
+  try{const {prospectId}=await api(`/api/leads?id=${encodeURIComponent(id)}&action=convert`,{method:"POST",body:{}});
+    await load();setTab("prospect",true);const p=P.find(x=>x.id===prospectId);if(p)openPr(p);$("pfmMsg").textContent="Prospect creato dal lead: aggiungi valore stimato, prossima azione e chiusura prevista, poi salva."}
+  catch(e){$("lfmMsg").textContent=e.message}
+});
+const openLRow=tr=>{const x=L.find(v=>v.id===tr.dataset.id);if(x)openLe(x)};
+$("ltb").addEventListener("click",e=>{const tr=e.target.closest("tr[data-id]");if(tr)openLRow(tr)});
+$("ltb").addEventListener("keydown",e=>{const tr=e.target.closest("tr[data-id]");if(tr&&(e.key==="Enter"||e.key===" ")){e.preventDefault();openLRow(tr)}});
+$("lq").addEventListener("input",e=>{lst.q=e.target.value;renderLead()});
+$("lClr").addEventListener("click",()=>{Object.assign(lst,{q:"",name:[],contact:[],role:[],email:[],prodotti:[],owner:[],fonte:[],stato:[...LAPERTI]});$("lq").value="";renderLead()});
+function lCsv(){
+  const h=["Azienda","Referente","Ruolo","Mail referente","Prodotto di interesse","Owner","Fonte","Stato","Motivo (scartato)","Note"];
+  const c=v=>{v=String(v??"");return /[";\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+  return [h.join(";"),...L.map(x=>[x.name,x.contact,x.role,x.email,(x.prodotti||[]).join(", "),x.owner,x.fonte,x.stato,x.lostReason,x.note].map(c).join(";"))].join("\n");
+}
+$("lCsv").addEventListener("click",async()=>{try{await navigator.clipboard.writeText(lCsv());$("lCsvMsg").textContent="Copiato: incollalo in Excel (separatore ;)."}catch{$("lCsvMsg").textContent="Copia non consentita dal browser."}});
+
+// ---------- import CSV / Excel ----------
+// Tutto avviene nella pagina: si legge il file, si riconoscono le colonne, si controllano i duplicati
+// (stessa mail, oppure stessa Azienda + Referente se la mail manca) contro lead e prospect,
+// e solo dopo la conferma si manda al server, a blocchi. Non si cancella mai niente.
+const IMP_FIELDS=[["name","Azienda",/^(azienda|societ[aà]|company|ragione sociale|cliente)$/i],["contact","Referente",/^(referente|nome referente|nome|contatto|nome e cognome)$/i],
+  ["role","Ruolo",/^(ruolo|role|posizione|job title|qualifica)$/i],["email","Mail referente",/(mail|e-mail)/i],["prodotti","Prodotto di interesse",/(prodott|interess)/i],
+  ["owner","Owner",/^(owner|chi invia|responsabile|commerciale)$/i],["fonte","Fonte",/^(fonte|source|origine)$/i],["note","Note",/^(note|nota|commenti)$/i]];
+let IMP=null;
+const impEmpty=v=>!v||/^[-–—]$/.test(String(v).trim());
+const impKey=x=>x.email?"m:"+x.email.toLowerCase():"n:"+(x.name+"|"+(x.contact||"")).toLowerCase().replace(/\s+/g," ").trim();
+function decodeText(buf){try{return new TextDecoder("utf-8",{fatal:true}).decode(buf).replace(/^﻿/,"")}catch{return new TextDecoder("windows-1252").decode(buf)}}
+function parseCSV(text){
+  const head=text.split(/\r?\n/).slice(0,10).join("\n"),sep=(head.match(/;/g)||[]).length>=(head.match(/,/g)||[]).length?";":(head.includes("\t")?"\t":",");
+  const rows=[];let row=[],cell="",q=false;
+  for(let i=0;i<text.length;i++){const ch=text[i];
+    if(q){if(ch=='"'){if(text[i+1]=='"'){cell+='"';i++}else q=false}else cell+=ch}
+    else if(ch=='"'&&!cell)q=true;else if(ch===sep){row.push(cell);cell=""}
+    else if(ch=="\n"||ch=="\r"){if(ch=="\r"&&text[i+1]=="\n")i++;row.push(cell);rows.push(row);row=[];cell=""}else cell+=ch}
+  if(cell||row.length){row.push(cell);rows.push(row)}
+  return rows.map(r=>r.map(x=>x.trim()));
+}
+// Lettore minimo di .xlsx (zip + XML), senza librerie: legge il primo foglio.
+async function unzip(buf){
+  const dv=new DataView(buf),u8=new Uint8Array(buf),files={};
+  let e=buf.byteLength-22;while(e>=0&&dv.getUint32(e,true)!==0x06054b50)e--;
+  if(e<0)throw new Error("Il file Excel non è leggibile.");
+  let p=dv.getUint32(e+16,true);const n=dv.getUint16(e+10,true);
+  for(let i=0;i<n;i++){
+    const meth=dv.getUint16(p+10,true),size=dv.getUint32(p+20,true),nl=dv.getUint16(p+28,true),xl=dv.getUint16(p+30,true),cl=dv.getUint16(p+32,true),off=dv.getUint32(p+42,true);
+    const name=new TextDecoder().decode(u8.subarray(p+46,p+46+nl));p+=46+nl+xl+cl;
+    files[name]=async()=>{const lnl=dv.getUint16(off+26,true),lxl=dv.getUint16(off+28,true),data=u8.slice(off+30+lnl+lxl,off+30+lnl+lxl+size);
+      if(meth===0)return new TextDecoder().decode(data);
+      if(meth!==8)throw new Error("Formato Excel non supportato.");
+      return new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).text()};
+  }
+  return files;
+}
+async function parseXLSX(buf){
+  const z=await unzip(buf),xml=async n=>z[n]?new DOMParser().parseFromString(await z[n](),"application/xml"):null;
+  const ss=await xml("xl/sharedStrings.xml"),strs=ss?[...ss.getElementsByTagName("si")].map(si=>[...si.getElementsByTagName("t")].map(t=>t.textContent).join("")):[];
+  const wb=await xml("xl/workbook.xml"),rels=await xml("xl/_rels/workbook.xml.rels");
+  let sheet="xl/worksheets/sheet1.xml";
+  const first=wb&&wb.getElementsByTagName("sheet")[0];
+  if(first&&rels){const rid=first.getAttribute("r:id")||first.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships","id");
+    const r=[...rels.getElementsByTagName("Relationship")].find(x=>x.getAttribute("Id")===rid);
+    if(r){const t=r.getAttribute("Target");sheet=t.startsWith("/")?t.slice(1):"xl/"+t.replace(/^\.\//,"")}}
+  const ws=await xml(sheet);if(!ws)throw new Error("Nel file Excel non trovo il foglio.");
+  const col=ref=>{let n=0;for(const ch of ref.replace(/\d+/g,""))n=n*26+ch.charCodeAt(0)-64;return n-1};
+  const rows=[];
+  for(const r of ws.getElementsByTagName("row")){const out=[];
+    for(const c of r.getElementsByTagName("c")){const t=c.getAttribute("t"),v=c.getElementsByTagName("v")[0]?.textContent??"";
+      const val=t==="s"?strs[+v]??"":t==="inlineStr"?[...c.getElementsByTagName("t")].map(x=>x.textContent).join(""):t==="b"?(v==="1"?"VERO":"FALSO"):v;
+      out[col(c.getAttribute("r")||"A")]=String(val).trim()}
+    rows[(+r.getAttribute("r")||rows.length+1)-1]=Array.from(out,x=>x??"")}
+  return Array.from(rows,r=>r||[]);
+}
+function impGuess(head){const used=new Set();return head.map(h=>{const f=IMP_FIELDS.find(([k,,re])=>!used.has(k)&&re.test(String(h).trim()));if(f){used.add(f[0]);return f[0]}return String(h).trim()?"+note":""})}
+function impHeader(rows){let best=0,bi=0;rows.slice(0,20).forEach((r,i)=>{const n=impGuess(r).filter(k=>k&&k!=="+note").length;if(n>best){best=n;bi=i}});return bi}
+// "Mattia Vidiri (Davide e Ila)" → owner "Mattia V." + nota "Owner: Davide e Ila"; un owner già noto resta com'è
+function impOwner(v){if(impEmpty(v))return["TBD",""];const m=String(v).match(/^([^(]+?)\s*(?:\((.*)\))?$/),base=(m?m[1]:v).trim(),extra=m&&m[2]?m[2].trim():"";
+  const known=owners().find(o=>o.toLowerCase()===base.toLowerCase());if(known)return[known,extra?`Owner: ${extra}`:""];
+  const p=base.split(/\s+/),short=p.length>1?p[0][0].toUpperCase()+p[0].slice(1).toLowerCase()+" "+p[p.length-1][0].toUpperCase()+".":base;
+  return[short,extra?`Owner: ${extra}`:""]}
+// prodotti riconosciuti dalle parole; se la cella non è un semplice elenco di prodotti, il testo originale va nelle Note
+function impProd(v){if(impEmpty(v))return[[],""];
+  const map=[[/training|ar\/vr|realt[aà] (virtuale|aumentata)/i,"Training AR/VR"],[/field intelligence/i,"Field Intelligence"],[/digital twin/i,"Digital Twin"],[/laborator/i,"Laboratori Virtuali"]];
+  const out=map.filter(([re])=>re.test(v)).map(([,p])=>p);
+  const clean=out.length&&String(v).split(/\s*[+,;]\s*|\s+e\s+/).every(part=>part.split(/\s+/).length<=3&&map.some(([re])=>re.test(part)));
+  return[out,clean?"":`Interesse: ${v}`]}
+const xlDate=(h,v)=>/data|date/i.test(h)&&/^\d{5}(\.\d+)?$/.test(v)?new Date(Math.round((+v-25569)*864e5)).toLocaleDateString("it-IT",{timeZone:"UTC"}):v;
+function impBuild(){
+  const I=IMP,head=I.rows[I.hi],out=[];
+  for(const r of I.rows.slice(I.hi+1)){
+    const x={name:"",contact:"",role:"",email:"",prodotti:[],owner:"TBD",fonte:I.fonte,stato:"Nuovo",note:""},notes=[];
+    I.map.forEach((k,i)=>{const v=String(r[i]??"").trim();if(!k||impEmpty(v))return;
+      if(k==="+note")notes.push(`${head[i]}: ${xlDate(head[i],v)}`);
+      else if(k==="prodotti"){const[p,n]=impProd(v);x.prodotti=p;if(n)notes.unshift(n)}
+      else if(k==="owner"){const[o,n]=impOwner(v);x.owner=o;if(n)notes.push(n)}
+      else if(k==="note")notes.unshift(v);
+      else if(k==="fonte")x.fonte=FONTI.find(f=>f.toLowerCase()===v.toLowerCase())||I.fonte;
+      else x[k]=v.slice(0,k==="email"?120:k==="name"?80:60)});
+    const other=I.map.some((k,i)=>k&&k!=="name"&&!impEmpty(String(r[i]??"")));
+    if(!x.name||/^\d+$/.test(x.name)||!other)continue;   // righe di titolo, totali, note
+    if(x.email&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x.email)){notes.push(`Mail non valida: ${x.email}`);x.email=""}
+    x.note=[I.extra.trim(),...notes].filter(Boolean).join(" · ").slice(0,2000);out.push(x)}
+  const leads=new Map(L.map(v=>[impKey(v),v])),pros=new Map(P.map(v=>[impKey(v),v])),seen=new Set();
+  out.forEach((x,i)=>{const k=impKey(x);x._st=pros.has(k)?"pro":leads.has(k)?"dup":seen.has(k)?"twice":"new";x._old=leads.get(k)||pros.get(k);seen.add(k);
+    if(x._st==="dup"&&!I.choice[i])I.choice[i]="keep"});
+  I.items=out;
+}
+async function impOpen(file){
+  const d=$("imp");
+  try{
+    const buf=await file.arrayBuffer(),xlsx=/\.xlsx$/i.test(file.name)||new Uint8Array(buf.slice(0,2)).join()==="80,75";
+    if(/\.xls$/i.test(file.name))throw new Error("Il formato .xls (Excel vecchio) non è supportato: salva il file come .xlsx o .csv.");
+    const rows=(xlsx?await parseXLSX(buf):parseCSV(decodeText(buf))).filter(r=>r);
+    if(!rows.length)throw new Error("Il file è vuoto.");
+    const hi=impHeader(rows),map=impGuess(rows[hi]);
+    if(!map.includes("name"))throw new Error("Non trovo la colonna dell'azienda (es. \"Azienda\"): controlla l'intestazione del file.");
+    IMP={name:file.name,rows,hi,map,fonte:"",extra:"",choice:{},all:"",busy:false};impBuild();impDraw();
+  }catch(e){d.innerHTML=`<div class="imp-h"><h2 id="impT">Importa lead</h2></div><div class="imp-b"><p class="msg err">${esc(e.message)}</p></div><div class="imp-f"><button class="btn" value="close" data-impclose>Chiudi</button></div>`;if(!d.open)d.showModal()}
+}
+function impStart(){
+  IMP=null;const d=$("imp");
+  d.innerHTML=`<div class="imp-h"><h2 id="impT">Importa lead da CSV o Excel</h2><p class="sm">Le righe si aggiungono ai lead esistenti: niente viene cancellato. Prima di salvare vedi tutto e scegli cosa fare dei duplicati.</p></div>
+    <div class="imp-b"><div class="imp-drop" id="impDrop"><p>Trascina qui il file, oppure</p><button class="btn pri" type="button" id="impPick">Scegli file .csv / .xlsx</button>
+    <p class="sm">Va bene anche un CSV salvato da Excel (separatore ; e accenti). Colonne riconosciute da sole: Azienda, Referente, Ruolo, Mail, Prodotto/Interesse, Owner/Chi invia, Fonte, Note; le altre finiscono nelle Note.</p></div></div>
+    <div class="imp-f"><button class="btn" type="button" data-impclose>Annulla</button></div>`;
+  d.showModal();$("impPick").focus();
+}
+function impDraw(){
+  const I=IMP,d=$("imp"),C={new:0,dup:0,pro:0,twice:0};I.items.forEach(x=>C[x._st]++);
+  const over=I.items.filter((x,i)=>x._st==="dup"&&I.choice[i]==="over").length,tot=C.new+over;
+  const head=I.rows[I.hi],fl=[["","— ignora —"],["+note","→ nelle Note"],...IMP_FIELDS.map(([k,l])=>[k,l])];
+  const st=x=>x._st==="new"?`<span class="chip k-new">Nuovo</span>`:x._st==="pro"?`<span class="chip k-pro" title="${esc(x._old.name)} · fase ${esc(x._old.fase)}">Già prospect</span>`:x._st==="twice"?`<span class="chip k-skip">Ripetuto nel file</span>`:"";
+  d.innerHTML=`<div class="imp-h"><h2 id="impT">Importa “${esc(I.name)}”</h2><p class="sm">${I.items.length} righe trovate (intestazione alla riga ${I.hi+1}; righe vuote, titoli e totali ignorati).</p></div>
+  <div class="imp-b">
+    <div class="row2 imp-opt"><label class="f"><span>Fonte per tutte le righe</span><select id="impFonte"><option value="">—</option>${FONTI.map(f=>`<option ${f===I.fonte?"selected":""}>${f}</option>`).join("")}</select></label>
+    <label class="f"><span>Aggiungi alle Note di ogni lead</span><input id="impExtra" maxlength="100" placeholder="es. SMAU Milano 2026" value="${esc(I.extra)}"></label></div>
+    <details class="imp-map"><summary>Colonne del file → campi (riconosciute da sole, puoi correggerle)</summary><div class="imp-cols">${head.map((h,i)=>`<label>${esc(h)||"(senza nome)"}<select data-col="${i}">${fl.map(([k,l])=>`<option value="${k}" ${I.map[i]===k?"selected":""}>${l}</option>`).join("")}</select></label>`).join("")}</div></details>
+    <div class="imp-sum"><span class="k-new">${C.new} nuovi</span>${C.dup?`<span class="k-dup">${C.dup} già presenti tra i lead</span>`:""}${C.pro?`<span class="k-pro">${C.pro} già prospect (non importati)</span>`:""}${C.twice?`<span class="k-skip">${C.twice} ripetuti nel file (non importati)</span>`:""}</div>
+    ${C.dup?`<p class="sm">Per i già presenti: <span class="seg"><button type="button" data-all="keep" class="${I.all==="keep"?"on":""}">Tieni tutti gli esistenti</button><button type="button" data-all="over" class="${I.all==="over"?"on":""}">Sovrascrivi tutti</button></span> oppure scegli riga per riga. "Sovrascrivi" aggiorna i dati del lead esistente con quelli del file (lo stato resta).</p>`:""}
+    <div class="imp-tw"><table class="imp-t"><thead><tr><th></th><th>Azienda</th><th>Referente</th><th>Ruolo</th><th>Mail referente</th><th>Prodotto di interesse</th><th>Owner</th><th>Note</th></tr></thead><tbody>
+    ${I.items.map((x,i)=>`<tr class="${x._st==="pro"||x._st==="twice"?"skip":""}"><td>${x._st==="dup"?`<span class="seg"><button type="button" data-ch="${i}" data-v="keep" class="${I.choice[i]==="keep"?"on":""}">Tieni esistente</button><button type="button" data-ch="${i}" data-v="over" class="${I.choice[i]==="over"?"on":""}">Sovrascrivi</button></span>`:st(x)}</td>
+      <td><b>${esc(x.name)}</b></td><td>${esc(x.contact)}</td><td>${esc(x.role)}</td><td>${esc(x.email)||'<span class="sm">—</span>'}</td>
+      <td>${x.prodotti.map(p=>`<span class="chip pr">${esc(p)}</span>`).join("")||'<span class="sm">—</span>'}</td>
+      <td>${esc(x.owner)}${x._st==="dup"&&x._old.owner!==x.owner?`<br><span class="sm">ora: ${esc(x._old.owner)}</span>`:""}</td><td class="sm imp-note">${esc(x.note)}</td></tr>`).join("")}
+    </tbody></table></div>
+    <p class="msg" id="impMsg"></p>
+  </div>
+  <div class="imp-f"><span class="sm">Verranno aggiunti ${C.new} lead${over?` e aggiornati ${over}`:""}. Nessun dato esistente viene cancellato.</span><button class="btn" type="button" data-impclose>Annulla</button><button class="btn pri" type="button" id="impGo" ${tot?"":"disabled"}>Importa ${tot}</button></div>`;
+  if(!d.open)d.showModal();
+}
+async function impSend(){
+  const I=IMP;if(I.busy)return;I.busy=true;$("impGo").disabled=true;
+  const items=I.items.map((x,i)=>{const{_st,_old,...v}=x;return _st==="new"?v:_st==="dup"&&I.choice[i]==="over"?{...v,replaceId:_old.id}:null}).filter(Boolean);
+  let added=0,replaced=0;
+  try{for(let i=0;i<items.length;i+=50){$("impMsg").textContent=`Importazione… ${i} di ${items.length}`;
+      const r=await api("/api/leads?action=import",{method:"POST",body:{items:items.slice(i,i+50)}});added+=r.added;replaced+=r.replaced}
+    $("imp").close();await load();
+    $("msg").textContent=`Import completato: ${added} lead aggiunti${replaced?`, ${replaced} aggiornati`:""}.`;setTimeout(()=>{if($("msg").textContent.startsWith("Import completato"))$("msg").textContent=""},8000)}
+  catch(e){$("impMsg").textContent=`${e.message}${added||replaced?` (già salvati: ${added} aggiunti, ${replaced} aggiornati)`:""}`;I.busy=false;$("impGo").disabled=false;if(added||replaced)load(true)}
+}
+$("impBtn").addEventListener("click",impStart);
+$("impFile").addEventListener("change",e=>{const f=e.target.files[0];e.target.value="";if(f)impOpen(f)});
+$("imp").addEventListener("click",e=>{
+  if(e.target.closest("[data-impclose]")){$("imp").close();return}
+  if(e.target.id==="impPick"){$("impFile").click();return}
+  if(e.target.id==="impGo"){impSend();return}
+  const a=e.target.closest("[data-all]");if(a){IMP.all=a.dataset.all;IMP.items.forEach((x,i)=>{if(x._st==="dup")IMP.choice[i]=IMP.all});impDraw();return}
+  const c=e.target.closest("[data-ch]");if(c){IMP.choice[c.dataset.ch]=c.dataset.v;IMP.all="";impDraw()}
+});
+$("imp").addEventListener("change",e=>{if(!IMP)return;
+  if(e.target.id==="impFonte"){IMP.fonte=e.target.value;impBuild();impDraw()}
+  if(e.target.dataset.col!=null){IMP.map[+e.target.dataset.col]=e.target.value;impBuild();impDraw()}
+  if(e.target.id==="impExtra"){IMP.extra=e.target.value;impBuild();impDraw()}});
+$("imp").addEventListener("dragover",e=>{if($("impDrop")){e.preventDefault();$("impDrop").classList.add("over")}});
+$("imp").addEventListener("dragleave",()=>$("impDrop")?.classList.remove("over"));
+$("imp").addEventListener("drop",e=>{e.preventDefault();const f=e.dataTransfer.files[0];if(f)impOpen(f)});
 
 // avvio: se la sessione è valida si entra direttamente
 fetch("/api/me",{credentials:"same-origin"}).then(r=>r.ok?r.json():null).then(d=>d?showApp():showLogin()).catch(showLogin);

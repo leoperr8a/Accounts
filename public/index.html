@@ -39,6 +39,7 @@
       <div class="topacts"><button class="btn pri" id="addBtn" type="button">+ Nuovo prospect</button></div>
     </div>
     <nav class="tabs" role="tablist" aria-label="Viste">
+      <button type="button" role="tab" id="tabLead" data-tab="lead" aria-controls="vLead">Pipeline non qualificata <span id="nLead"></span></button>
       <button type="button" role="tab" id="tabProspect" data-tab="prospect" aria-controls="vProspect">Prospect <span id="nProspect"></span></button>
       <button type="button" role="tab" id="tabClienti" data-tab="clienti" aria-controls="vClienti">Clienti <span id="nClienti"></span></button>
       <button type="button" role="tab" id="tabDash" data-tab="dashboard" aria-controls="vDash">Dashboard</button>
@@ -64,6 +65,30 @@
     </table>
     <p class="note">Tocca una riga per rinominare, cambiare quadrante attuale e target, owner o stato. Ogni modifica viene salvata subito e la vedono tutti. Gli account "Chiuso" restano in elenco ma escono dai conteggi.</p>
     <div style="margin-top:14px;display:flex;gap:10px;flex-wrap:wrap"><button class="btn" id="csv" type="button">Copia come CSV (per Excel)</button><span class="sm" id="csvMsg" style="align-self:center"></span></div>
+    </section>
+
+    <section id="vLead" role="tabpanel" aria-labelledby="tabLead" hidden>
+      <div class="figs figs4" id="lFigs"></div>
+      <div class="tools">
+        <input id="lq" type="search" placeholder="Cerca azienda, referente, mail, prodotto, note…" aria-label="Cerca lead">
+        <div class="ms" id="lName"></div>
+        <div class="ms" id="lContact"></div>
+        <div class="ms" id="lRole"></div>
+        <div class="ms" id="lEmail"></div>
+        <div class="ms" id="lProd"></div>
+        <div class="ms" id="lOwner"></div>
+        <div class="ms" id="lFonte"></div>
+        <div class="ms" id="lStato"></div>
+        <button class="chipf" id="lClr" type="button" hidden>Azzera filtri</button>
+        <button class="btn push" id="impBtn" type="button">⇪ Importa CSV / Excel</button>
+      </div>
+      <div class="sortbar" id="lSort"></div>
+      <table class="stack lstack" id="lTable">
+        <thead><tr><th data-s="name"><button type="button" data-sort="name">Azienda<span class="ar" aria-hidden="true"></span></button></th><th data-s="contact"><button type="button" data-sort="contact">Referente<span class="ar" aria-hidden="true"></span></button></th><th data-s="role"><button type="button" data-sort="role">Ruolo<span class="ar" aria-hidden="true"></span></button></th><th data-s="email"><button type="button" data-sort="email">Mail referente<span class="ar" aria-hidden="true"></span></button></th><th data-s="prodotti"><button type="button" data-sort="prodotti">Prodotto di interesse<span class="ar" aria-hidden="true"></span></button></th><th data-s="owner"><button type="button" data-sort="owner">Owner<span class="ar" aria-hidden="true"></span></button></th><th data-s="fonte"><button type="button" data-sort="fonte">Fonte<span class="ar" aria-hidden="true"></span></button></th><th data-s="stato"><button type="button" data-sort="stato">Stato<span class="ar" aria-hidden="true"></span></button></th></tr></thead>
+        <tbody id="ltb"></tbody>
+      </table>
+      <p class="note">Qui stanno le opportunità ancora da qualificare (es. contatti di un evento). Quando un lead è qualificato, aprilo e usa "Converti in prospect": passa nel tab Prospect con tutti i suoi dati. L'import aggiunge righe senza cancellare niente e chiede cosa fare dei duplicati.</p>
+      <div style="margin-top:14px;display:flex;gap:10px;flex-wrap:wrap"><button class="btn" id="lCsv" type="button">Copia come CSV (per Excel)</button><span class="sm" id="lCsvMsg" style="align-self:center"></span></div>
     </section>
 
     <section id="vProspect" role="tabpanel" aria-labelledby="tabProspect">
@@ -175,6 +200,8 @@
       <label class="f"><span>Referente</span><input id="p_contact" maxlength="60" placeholder="es. Maria Rossi"></label>
       <label class="f"><span>Ruolo</span><input id="p_role" maxlength="60" placeholder="es. HR Director"></label>
     </div>
+    <label class="f"><span>Mail referente</span><input id="p_email" type="email" maxlength="120" placeholder="es. maria.rossi@azienda.it"></label>
+    <div class="f"><span>Prodotto di interesse</span><div class="prods" id="pProds"></div><input id="p_prodAltro" maxlength="120" placeholder="Altro prodotto (testo libero, separati da virgola)"></div>
     <div class="f"><span>Fase</span><div class="pick pick3" id="pPick"></div></div>
     <label class="f" id="p_lostWrap"><span>Motivo (perso)</span><input id="p_lost" maxlength="300" placeholder="es. budget, scelto un concorrente…"></label>
     <div class="row2">
@@ -191,7 +218,7 @@
       <label class="f"><span>Entro il</span><input id="p_nextDate" type="date"></label>
     </div>
     <label class="f"><span>Chiusura prevista</span><input id="p_close" type="date"></label>
-    <label class="f"><span>Note</span><textarea id="p_note" maxlength="1000"></textarea></label>
+    <label class="f"><span>Note</span><textarea id="p_note" maxlength="2000"></textarea></label>
     <p class="msg" id="pfmMsg"></p>
     <p class="msg" id="pConv" hidden></p>
     <div class="acts">
@@ -203,6 +230,41 @@
     <p class="sm" id="pLastMod"></p>
   </form>
 </aside>
+
+<!-- Modifica lead (pipeline non qualificata) -->
+<aside class="dr" id="leDr" aria-label="Modifica lead" aria-hidden="true">
+  <form id="lfm" autocomplete="off">
+    <h2 id="leT">Lead</h2>
+    <label class="f"><span>Azienda</span><input id="l_name" required maxlength="80"></label>
+    <div class="row2">
+      <label class="f"><span>Referente</span><input id="l_contact" maxlength="60" placeholder="es. Maria Rossi"></label>
+      <label class="f"><span>Ruolo</span><input id="l_role" maxlength="60" placeholder="es. HR Director"></label>
+    </div>
+    <label class="f"><span>Mail referente</span><input id="l_email" type="email" maxlength="120" placeholder="es. maria.rossi@azienda.it"></label>
+    <div class="f"><span>Prodotto di interesse</span><div class="prods" id="lProds"></div><input id="l_prodAltro" maxlength="120" placeholder="Altro prodotto (testo libero, separati da virgola)"></div>
+    <div class="f"><span>Stato</span><div class="pick pick3" id="lPick"></div></div>
+    <label class="f" id="l_lostWrap"><span>Motivo (scartato)</span><input id="l_lost" maxlength="300" placeholder="es. non in target, nessun budget…"></label>
+    <div class="row2">
+      <label class="f"><span>Owner</span><select id="l_owner"></select></label>
+      <label class="f"><span>Fonte</span><select id="l_fonte"></select></label>
+    </div>
+    <label class="f"><span>Nuovo owner (se non è in elenco)</span><input id="l_newOwner" maxlength="40" placeholder="es. Giulia R."></label>
+    <label class="f"><span>Note</span><textarea id="l_note" maxlength="2000"></textarea></label>
+    <p class="msg" id="lfmMsg"></p>
+    <div class="l-conv" id="lConvBox"><b>Qualificato?</b> "Converti in prospect" crea il prospect in fase Qualificato con tutti questi dati, lo apre nel tab Prospect per completare valore e date, e toglie il lead da qui.</div>
+    <div class="acts">
+      <button class="btn pri" type="submit" id="lSave">Salva</button>
+      <button class="btn" type="button" id="lConvert" hidden>Converti in prospect</button>
+      <button class="btn" type="button" data-close>Annulla</button>
+      <button class="btn danger push" type="button" id="lDel" hidden>Elimina</button>
+    </div>
+    <p class="sm" id="lLastMod"></p>
+  </form>
+</aside>
+
+<!-- Import lead da CSV / Excel -->
+<dialog class="imp" id="imp" aria-labelledby="impT"></dialog>
+<input type="file" id="impFile" accept=".csv,.txt,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
 
 <!-- Notifiche prospect -->
 <aside class="dr" id="nDr" aria-label="Notifiche prospect" aria-hidden="true">
