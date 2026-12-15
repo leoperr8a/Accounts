@@ -523,3 +523,33 @@ th.flt>button,th.flt>button:hover{color:var(--teal);font-weight:600}th.flt .fi{o
 .d-b1 input{min-height:40px;padding:0 10px;border-radius:8px;border:1px solid var(--rule);background:var(--bg)}
 .e-close input{max-width:220px}
 @media(max-width:600px){.stack .c-cl{order:6;font-size:13px;color:var(--mut)}.stack .c-cl::before{content:"· chiusura "}.stack .c-cl:has(.sm){display:none}}
+/* contratti: schede nella scheda cliente, sotto-righe nella tabella, vista Contratti */
+#e_cs{display:grid;gap:10px;margin:4px 0 10px}
+.ec{border:1px solid var(--rule);border-radius:10px;padding:12px;display:grid;gap:10px;background:var(--bg);transition:box-shadow .3s,border-color .3s}
+.ec.hl{border-color:var(--teal);box-shadow:0 0 0 3px color-mix(in srgb,var(--teal) 25%,transparent)}
+.ec-h{display:flex;gap:8px;align-items:center}
+.ec-n{flex:1;min-height:40px;padding:0 10px;border-radius:8px;border:1px solid var(--rule);background:var(--bg);font-weight:600}
+.ec .d-q{grid-template-columns:repeat(4,minmax(0,1fr))}
+.ec-d{font-size:13px;color:var(--mut);display:grid;gap:4px}
+.ec-d input{max-width:220px;min-height:40px;padding:0 10px;border-radius:8px;border:1px solid var(--rule);background:var(--bg)}
+.ec .sm{margin:0}
+.cexp{border:0;background:none;cursor:pointer;color:var(--teal);font-size:14px;padding:0 6px 0 0;min-width:24px;min-height:24px}
+.ccount{display:inline-block;margin-left:4px;padding:1px 8px;border-radius:99px;background:var(--soft);color:var(--teal);font-size:12px;font-weight:600;white-space:nowrap}
+tr.csub td{background:var(--soft);font-size:14px;padding-top:6px;padding-bottom:6px}
+tr.csub{cursor:pointer}
+.c-sname{color:var(--ink)}
+.tools .k-seg{margin-right:4px}
+.cv-off{display:none!important}
+.ctab{width:100%;border-collapse:collapse;font-size:14px}
+.ctab th,.ctab td{padding:8px 10px;border-bottom:1px solid var(--rule);text-align:left;white-space:nowrap}
+.ctab td:first-child{white-space:normal;min-width:160px}
+.ctab .num{text-align:right}
+.ctab th button{border:0;background:none;font:inherit;font-weight:600;color:var(--mut);cursor:pointer;padding:0;min-height:32px;text-align:inherit}
+.ctab th[aria-sort="ascending"] button,.ctab th[aria-sort="descending"] button{color:var(--ink)}
+.ctab tbody tr[data-id]{cursor:pointer}
+.ctab tbody tr[data-id]:hover td{background:var(--soft)}
+.ctab tr.tot td{font-weight:700;border-top:2px solid var(--rule)}
+@media(max-width:600px){.ec .d-q{grid-template-columns:repeat(2,minmax(0,1fr))}tr.csub .c-sname{display:block}}
+.stack tr.csub[data-id]{padding-left:18px}
+#cBox .sortbar>label{display:inline-flex!important;align-items:center;gap:4px}
+@media(max-width:600px){.stack tr.csub[data-id]{background:var(--soft);padding:8px 10px 8px 22px}.stack tr.csub td{background:none;padding:0}.stack tr.csub .c-sname{flex:1 0 100%}}
