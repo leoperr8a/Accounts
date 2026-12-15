@@ -142,34 +142,43 @@ function msLabel(m){const s=m.o[m.k];
   return s.length<=2?s.join(", "):`${s.length} selezionati`}
 function msDraw(id){
   const m=MS[id],s=m.o[m.k],on=m.def?!same(s,m.def):s.length>0,open=msOpen===id,box=$(id);
-  const cnt=o=>m.all().filter(r=>msVals(m,r).includes(o)).length,O=m.opts(),long=O.length>8;
   box.innerHTML=`<button type="button" class="${on?"on":""}" data-ms aria-haspopup="true" aria-expanded="${open}" title="${esc(m.l)}: ${esc(msLabel(m))}"><span>${esc(m.l)}: <b>${esc(msLabel(m))}</b></span></button>`
-    +(open?`<div class="pop" role="group" aria-label="Filtra per ${esc(m.l.toLowerCase())}"><div class="qa">${(m.quick||[["Togli filtro (tutti)",[]]]).map(([l],i)=>`<button type="button" data-quick="${i}">${l}</button>`).join("")}</div>
-      ${long?`<input type="search" class="ps" placeholder="Cerca in ${esc(m.l.toLowerCase())}…" aria-label="Cerca tra i valori">`:""}
-      ${O.map(o=>`<label><input type="checkbox" value="${esc(o)}" ${s.includes(o)?"checked":""}><span>${esc(o)}</span><small>${cnt(o)}</small></label>`).join("")}</div>`:"");
-  if(open){const pop=box.querySelector(".pop"),r=pop.getBoundingClientRect(),w=document.documentElement.clientWidth;if(r.right>w-8)pop.style.left=Math.max(8-box.getBoundingClientRect().left,w-8-r.right)+"px"}
+    +(open?`<div class="pop" role="group" aria-label="Filtra per ${esc(m.l.toLowerCase())}">${msBody(id)}</div>`:"");
+  if(open)popFit(box.querySelector(".pop"),box);
 }
+// contenuto del menu di un filtro (scelte rapide, ricerca, valori): usato dai pulsanti e dai menu delle intestazioni
+function msBody(id){
+  const m=MS[id],s=m.o[m.k],cnt=o=>m.all().filter(r=>msVals(m,r).includes(o)).length,O=m.opts(),long=O.length>8;
+  return `<div class="qa">${(m.quick||[["Togli filtro (tutti)",[]]]).map(([l],i)=>`<button type="button" data-quick="${i}">${l}</button>`).join("")}</div>
+      ${long?`<input type="search" class="ps" placeholder="Cerca in ${esc(m.l.toLowerCase())}…" aria-label="Cerca tra i valori">`:""}
+      ${O.map(o=>`<label><input type="checkbox" value="${esc(o)}" ${s.includes(o)?"checked":""}><span>${esc(o)}</span><small>${cnt(o)}</small></label>`).join("")}`}
+// tiene il menu dentro lo schermo a destra
+function popFit(pop,anchor){const r=pop.getBoundingClientRect(),w=document.documentElement.clientWidth;if(r.right>w-8)pop.style.left=Math.max(8-anchor.getBoundingClientRect().left,w-8-r.right)+"px"}
+// il riquadro del filtro aperto: il menu dell'intestazione se c'è, altrimenti il pulsante nella barra
+const mid=box=>box.dataset.mid||box.id;
+const msBox=id=>document.querySelector(`.msx[data-mid="${id}"]`)||$(id);
 function msRefresh(id){const o=MS[id].o;o===st?renderClienti():o===lst?renderLead():renderProspect()}
 function msClose(focus){if(!msOpen)return;const id=msOpen;msOpen="";msDraw(id);if(focus)$(id).querySelector("[data-ms]").focus()}
 document.addEventListener("click",e=>{
-  const box=e.target.closest(".ms");
+  if(hm&&e.target.isConnected&&!e.target.closest(".hpop,th[data-s]"))hmClose();
+  const box=e.target.closest(".ms,.msx");
   if(!box){if(e.target.isConnected)msClose();return}
-  const m=MS[box.id];
+  const m=MS[mid(box)];if(!m)return;
   if(e.target.closest("[data-ms]")){const was=msOpen;msOpen=was===box.id?"":box.id;if(was&&was!==box.id)msDraw(was);msDraw(box.id);box.querySelector(".pop input")?.focus();return}
   if(e.target.closest(".pop .ps"))return;
   const q=e.target.closest("[data-quick]");
-  if(q){const i=q.dataset.quick;m.o[m.k]=[...(m.quick||[[0,[]]])[+i][1]];msRefresh(box.id);$(box.id).querySelector(`[data-quick="${i}"]`)?.focus()}
+  if(q){const i=q.dataset.quick,id=mid(box);m.o[m.k]=[...(m.quick||[[0,[]]])[+i][1]];msRefresh(id);msBox(id).querySelector(`[data-quick="${i}"]`)?.focus()}
 });
 document.addEventListener("change",e=>{
-  const box=e.target.closest(".ms");if(!box||e.target.type!=="checkbox")return;
-  const m=MS[box.id],v=[...box.querySelectorAll(".pop input[type=checkbox]:checked")].map(i=>i.value),val=e.target.value;
+  const box=e.target.closest(".ms,.msx");if(!box||e.target.type!=="checkbox")return;
+  const id=mid(box),m=MS[id],v=[...box.querySelectorAll(".pop input[type=checkbox]:checked")].map(i=>i.value),val=e.target.value;
   m.o[m.k]=!m.def&&v.length===m.opts().length?[]:v;   // tutte spuntate = nessun filtro
   const q=box.querySelector(".pop .ps")?.value||"";
-  msRefresh(box.id);
-  const ps=$(box.id).querySelector(".pop .ps");if(ps&&q){ps.value=q;msSearch(ps)}
-  [...$(box.id).querySelectorAll(".pop input[type=checkbox]")].find(i=>i.value===val)?.focus();
+  msRefresh(id);
+  const nb=msBox(id),ps=nb.querySelector(".pop .ps");if(ps&&q){ps.value=q;msSearch(ps)}
+  [...nb.querySelectorAll(".pop input[type=checkbox]")].find(i=>i.value===val)?.focus();
 });
-document.addEventListener("keydown",e=>{if(e.key==="Escape"&&msOpen){e.stopPropagation();msClose(true)}},true);
+document.addEventListener("keydown",e=>{if(e.key!=="Escape")return;if(hm){e.stopPropagation();hmClose(true)}else if(msOpen){e.stopPropagation();msClose(true)}},true);
 // ricerca dentro un menu lungo: nasconde le voci che non corrispondono (le scelte restano)
 function msSearch(inp){const q=inp.value.trim().toLowerCase();for(const l of inp.closest(".pop").querySelectorAll("label"))l.hidden=!!q&&!l.textContent.toLowerCase().includes(q)}
 document.addEventListener("input",e=>{if(e.target.matches(".pop .ps"))msSearch(e.target)});
@@ -198,23 +207,49 @@ function sortRows(rows,view){
   return rows.sort((a,b)=>{const x=val(a),y=val(b);if(x===null||y===null)return x===y?0:x===null?1:-1;
     return (typeof x==="number"&&typeof y==="number"?x-y:String(x).localeCompare(String(y),"it",{sensitivity:"base",numeric:true}))*S.o.dir});
 }
+// Filtri nelle intestazioni (stile Excel): colonna → filtro; colonne di testo ordinate "dalla A alla Z"
+const FIDS={clienti:["fQuad","fOwner","fStato","fTarget"],lead:LMS,prospect:["pFase","pOwner","pFonte"]};
+const COLF={clienti:{quad:"fQuad",target:"fTarget",future:"fOwner",stato:"fStato"},lead:{name:"lName",contact:"lContact",role:"lRole",email:"lEmail",prodotti:"lProd",owner:"lOwner",fonte:"lFonte",stato:"lStato"},prospect:{fase:"pFase",owner:"pOwner",fonte:"pFonte"}};
+const TXT={clienti:["name","curr","future"],lead:["name","contact","role","email","prodotti","owner","fonte"],prospect:["name","owner","fonte"]};
+// un filtro restringe davvero se non mostra tutto (lo stato dei lead parte già da "Aperti")
+const msActive=id=>{const m=MS[id],s=m.o[m.k];return m.def?!same(s,m.opts()):s.length>0};
+let hm=null;   // menu di intestazione aperto: {view,k}
+function hmClose(focus){if(!hm)return;const {view,k}=hm;hm=null;sortRefresh(view);if(focus)document.querySelector(`${SORT[view].th} [data-sort="${k}"]`)?.focus()}
 function drawSort(view,n,tot){
   const S=SORT[view],o=S.o,bar=$(S.bar||(view==="clienti"?"cSort":"pSort"));
-  for(const th of document.querySelectorAll(`${S.th} th[data-s]`)){const on=o.sort===th.dataset.s;
-    th.setAttribute("aria-sort",on?(o.dir>0?"ascending":"descending"):"none");th.querySelector(".ar").textContent=on?(o.dir>0?"▲":"▼"):"↕"}
-  bar.innerHTML=`<label>Ordina per <select data-sk aria-label="Ordina per"><option value="">${S.def}</option>${Object.entries(S.cols).map(([k,c])=>`<option value="${k}" ${o.sort===k?"selected":""}>${esc(colLabel(c))}</option>`).join("")}</select></label>
+  for(const th of document.querySelectorAll(`${S.th} th[data-s]`)){const k=th.dataset.s,on=o.sort===k,fid=COLF[view][k],b=th.querySelector("[data-sort]");
+    th.setAttribute("aria-sort",on?(o.dir>0?"ascending":"descending"):"none");th.querySelector(".ar").textContent=on?(o.dir>0?"▲":"▼"):"";
+    if(!b.querySelector(".fi"))b.insertAdjacentHTML("beforeend",`<span class="fi" aria-hidden="true">▾</span>`);
+    th.classList.toggle("flt",!!fid&&msActive(fid));
+    const open=!!hm&&hm.view===view&&hm.k===k;b.setAttribute("aria-haspopup","true");b.setAttribute("aria-expanded",String(open));
+    th.querySelector(".hpop")?.remove();
+    if(open){const t=TXT[view].includes(k),lab=colLabel(S.cols[k]);
+      th.insertAdjacentHTML("beforeend",`<div class="pop hpop${fid?" msx":""}" ${fid?`data-mid="${fid}"`:""} role="group" aria-label="Ordina e filtra ${esc(lab)}">
+        <div class="tt">Ordina</div>
+        <button type="button" class="hs${on&&o.dir>0?" on":""}" data-hs="1">↑ ${t?"Dalla A alla Z":"Crescente"}</button>
+        <button type="button" class="hs${on&&o.dir<0?" on":""}" data-hs="-1">↓ ${t?"Dalla Z alla A":"Decrescente"}</button>
+        ${on?`<button type="button" class="hs" data-hs="0">Ordine predefinito</button>`:""}
+        ${fid?`<div class="tt sep">Filtra ${esc(lab.toLowerCase())}</div>${msBody(fid)}`:""}</div>`);
+      popFit(th.querySelector(".hpop"),th)}
+  }
+  const chips=FIDS[view].filter(msActive).map(id=>{const m=MS[id];return `<span class="fchip">${esc(m.l)}: <b>${esc(msLabel(m))}</b><button type="button" data-chip="${id}" aria-label="Togli il filtro ${esc(m.l)}">×</button></span>`}).join("");
+  bar.innerHTML=`<span class="fchips">${chips?`<span class="sm">Filtri:</span>${chips}`:`<span class="sm">Clicca un'intestazione per ordinare o filtrare</span>`}</span><label>Ordina per <select data-sk aria-label="Ordina per"><option value="">${S.def}</option>${Object.entries(S.cols).map(([k,c])=>`<option value="${k}" ${o.sort===k?"selected":""}>${esc(colLabel(c))}</option>`).join("")}</select></label>
     <button type="button" class="dir" data-sd ${o.sort?"":"disabled"} aria-label="Direzione: ${o.sort&&o.dir<0?"decrescente":"crescente"}">${o.sort&&o.dir<0?"▼ Decrescente":"▲ Crescente"}</button>
     <span class="cnt">${n} di ${tot} ${S.unit||(view==="clienti"?"account":"prospect")}</span>`;
 }
 function sortRefresh(view){view==="clienti"?renderClienti():view==="lead"?renderLead():renderProspect()}
 for(const view of["lead","clienti","prospect"]){
   const S=SORT[view],o=S.o;
-  document.querySelector(S.th).addEventListener("click",e=>{const b=e.target.closest("[data-sort]");if(!b)return;const k=b.dataset.sort;
-    if(o.sort!==k){o.sort=k;o.dir=1}else if(o.dir>0)o.dir=-1;else o.sort="";   // crescente → decrescente → predefinito
-    sortRefresh(view);document.querySelector(`${S.th} [data-sort="${k}"]`).focus()});
+  document.querySelector(S.th).addEventListener("click",e=>{
+    const h=e.target.closest("[data-hs]");
+    if(h){const k=hm.k,d=+h.dataset.hs;if(d){o.sort=k;o.dir=d}else o.sort="";hmClose(true);return}
+    const b=e.target.closest("[data-sort]");if(!b)return;const k=b.dataset.sort;
+    msClose();const was=hm&&hm.view===view&&hm.k===k;hm=was?null:{view,k};sortRefresh(view);
+    if(!was)document.querySelector(`${S.th} .hpop button`)?.focus();else document.querySelector(`${S.th} [data-sort="${k}"]`).focus()});
   const bar=$(S.bar||(view==="clienti"?"cSort":"pSort"));
   bar.addEventListener("change",e=>{if(e.target.matches("[data-sk]")){o.sort=e.target.value;o.dir=1;sortRefresh(view);bar.querySelector("[data-sk]").focus()}});
-  bar.addEventListener("click",e=>{if(e.target.closest("[data-sd]")){o.dir*=-1;sortRefresh(view);bar.querySelector("[data-sd]").focus()}});
+  bar.addEventListener("click",e=>{if(e.target.closest("[data-sd]")){o.dir*=-1;sortRefresh(view);bar.querySelector("[data-sd]").focus()}
+    const c=e.target.closest("[data-chip]");if(c){const m=MS[c.dataset.chip];m.o[m.k]=m.def?[...m.opts()]:[];sortRefresh(view)}});
 }
 
 // ---------- finestra di conferma ----------
@@ -499,7 +534,7 @@ function kCard(p,t0){
 }
 function renderKanban(){
   const kb=pView==="kanban";
-  $("board").hidden=$("kInfo").hidden=!kb;$("pTable").hidden=$("pNote").hidden=$("pPhases").hidden=$("pFase").hidden=kb;
+  $("board").hidden=$("kInfo").hidden=!kb;$("vProspect").classList.toggle("xl",!kb);$("pTable").hidden=$("pNote").hidden=$("pPhases").hidden=$("pFase").hidden=kb;
   document.querySelectorAll("[data-view]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.view===pView)));
   if(!kb)return null;
   const t0=today(),V=P.filter(p=>kVisible(p,t0));
