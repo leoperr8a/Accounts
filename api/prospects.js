@@ -91,7 +91,9 @@ module.exports = handler(async (req, res) => {
     const accountId = await createAccount(cleanAccount({
       name: old.name, sub: "-", value: "Low", exp: "High",
       prev: "TBD", curr: old.owner, future: old.owner, stato: "Attivo",
-      forecast: old.valore,
+      // come prima: il valore del prospect va sui ricavi 2027 (anno di budget), da correggere nella scheda se serve
+      rev: old.valore != null ? { "2027": old.valore } : {},
+      closeDate: new Date().toISOString().slice(0, 10),
       note: [`Da prospect${old.fonte ? ` (fonte: ${old.fonte})` : ""}${old.contact ? `, referente ${old.contact}${old.role ? ` – ${old.role}` : ""}` : ""}.`, old.note].filter(Boolean).join("\n"),
     }));
     const { id: _, ...prev } = old;
