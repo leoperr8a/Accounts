@@ -1401,17 +1401,19 @@ fetch("/api/me",{credentials:"same-origin"}).then(async r=>{const d=await r.json
 // Elenco calcolato dai dati (nessun servizio esterno): un prospect compare una volta sola, con il primo motivo
 // che lo riguarda (prima gli urgenti). "Solo i miei" usa il nome scelto in "Io sono", salvato nel browser.
 const T_KEY="todoMe",T_MINE="todoMine";
-let tMe=localStorage.getItem(T_KEY)||"",tMine=localStorage.getItem(T_MINE)!=="0",tCache={U:[],I:[]};
+// tMe: i nomi scelti (più di uno se si seguono account insieme a un collega). Vale anche un owner che li contiene, es. "Leo P. / Luca G.".
+let tMe=(()=>{const v=localStorage.getItem(T_KEY)||"";try{const a=JSON.parse(v);if(Array.isArray(a))return a.filter(x=>typeof x==="string")}catch{}return v?[v]:[]})(),tMine=localStorage.getItem(T_MINE)!=="0",tCache={U:[],I:[]};
 const dayN=s=>{const[y,m,d]=s.split("-").map(Number);return Date.UTC(y,m-1,d)/864e5};
 const dayAdd=n=>{const d=new Date();d.setDate(d.getDate()+n);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`};
 const ggTxt=n=>n===1?"1 giorno":n+" giorni";
 const WD=["domenica","lunedì","martedì","mercoledì","giovedì","venerdì","sabato"];
 function todoItems(){
   const t=today(),tn=dayN(t),in7=dayAdd(7),in30=dayAdd(30),old30=Date.now()-30*864e5,old14=Date.now()-14*864e5;
-  const mine=tMine&&tMe?x=>x.owner===tMe:()=>true;
+  const isMine=o=>{const t=String(o||"").toLowerCase();return tMe.some(n=>t===n.toLowerCase()||t.includes(n.toLowerCase()))};
+  const mine=tMine&&tMe.length?x=>isMine(x.owner):()=>true;
   const U=[],I=[];
   for(const p of P){if(!isOpen(p)||!mine(p))continue;
-    const meta=[p.fase,p.valore!=null&&p.valore!==""?fmtD(p.valore,1):"",p.owner&&!(tMine&&tMe)?p.owner:""].filter(Boolean).join(" · ");
+    const meta=[p.fase,p.valore!=null&&p.valore!==""?fmtD(p.valore,1):"",p.owner&&!(tMine&&tMe.length===1&&p.owner===tMe[0])?p.owner:""].filter(Boolean).join(" · ");
     const base={p,meta,name:p.name};
     if(p.nextDate&&p.nextDate<t){const n=tn-dayN(p.nextDate);U.push({...base,why:"Azione scaduta",what:p.nextAction||"Prossima azione",pill:"scaduta da "+ggTxt(n),late:1,go:"Apri",k:-n});continue}
     if(p.closeDate&&p.closeDate<t){const n=tn-dayN(p.closeDate);U.push({...base,why:"Chiusura superata",what:"data di chiusura passata, ancora aperto",pill:"da "+ggTxt(n),late:1,go:"Aggiorna",k:-n});continue}
@@ -1426,13 +1428,15 @@ function todoItems(){
   U.sort((a,b)=>a.k-b.k);I.sort((a,b)=>a.k-b.k);return{U,I};
 }
 function renderTodo(){
-  const os=owners().filter(o=>o!=="TBD"),sel=$("tMe");
-  if(tMe&&!os.includes(tMe))os.push(tMe);
-  const want=`<option value="">scegli il tuo nome…</option>`+os.map(o=>`<option${o===tMe?" selected":""}>${esc(o)}</option>`).join("");
-  if(sel.dataset.h!==want){sel.innerHTML=want;sel.dataset.h=want}
-  sel.value=tMe;
-  for(const b of document.querySelectorAll("[data-tmine]"))b.setAttribute("aria-pressed",String((b.dataset.tmine==="1")===(tMine&&!!tMe)));
-  $("tHint").textContent=tMine&&!tMe?"Scegli il tuo nome in \"Io sono\" per vedere solo le tue attività. Intanto vedi quelle di tutti.":"";
+  const os=owners().filter(o=>o!=="TBD");for(const n of tMe)if(!os.includes(n))os.push(n);
+  const want=os.map(o=>`<label><input type="checkbox" value="${esc(o)}"${tMe.includes(o)?" checked":""}> ${esc(o)}</label>`).join("");
+  const ml=$("tMeList");if(ml.dataset.h!==want){ml.innerHTML=want;ml.dataset.h=want}
+  for(const c of ml.querySelectorAll("input"))c.checked=tMe.includes(c.value);
+  $("tMeS").textContent=tMe.length?tMe[0]+(tMe.length>1?" + "+(tMe.length-1):""):"scegli il tuo nome…";$("tMeBox").title=tMe.join(", ");
+  $("tMeClr").hidden=!tMe.length;
+  const on=tMine&&tMe.length>0;
+  for(const b of document.querySelectorAll("[data-tmine]"))b.setAttribute("aria-pressed",String((b.dataset.tmine==="1")===on));
+  $("tHint").textContent=tMine&&!tMe.length?"Scegli il tuo nome in \"Io sono\" per vedere solo le tue attività. Intanto vedi quelle di tutti.":"";
   const{U,I}=todoItems();
   $("nTodoU").textContent=U.length||"";$("nTodoI").textContent=I.length||"";
   $("tabTodo").setAttribute("aria-label","Da fare: "+U.length+" urgenti, "+I.length+" importanti");
@@ -1443,9 +1447,13 @@ function renderTodo(){
   $("tList").innerHTML=box("t-u","Urgente","da fare subito",U,"U")+box("t-i","Importante","prossimi 7–30 giorni",I,"I");
 }
 $("tList").addEventListener("click",e=>{const b=e.target.closest(".t-row");if(!b)return;const x=tCache[b.dataset.g][+b.dataset.i];if(!x)return;
-  if(x.lead){if(x.one){openLe(x.one);return}lst.stato=["Nuovo"];lst.owner=tMine&&tMe?[tMe]:[];setTab("lead",true);renderLead();return}
+  if(x.lead){if(x.one){openLe(x.one);return}lst.stato=["Nuovo"];lst.owner=tMine&&tMe.length?L.map(x=>x.owner).filter((o,i,a)=>o&&a.indexOf(o)===i&&tMe.some(n=>String(o).toLowerCase().includes(n.toLowerCase()))):[];setTab("lead",true);renderLead();return}
   openPr(P.find(p=>p.id===x.p.id)||x.p)});
-$("tMe").addEventListener("change",e=>{tMe=e.target.value;if(tMe)localStorage.setItem(T_KEY,tMe);else localStorage.removeItem(T_KEY);if(tMe)tMine=true;renderTodo()});
-document.querySelector("#vTodo .k-seg").addEventListener("click",e=>{const b=e.target.closest("[data-tmine]");if(!b)return;tMine=b.dataset.tmine==="1";localStorage.setItem(T_MINE,tMine?"1":"0");renderTodo();if(tMine&&!tMe)$("tMe").focus()});
+const tMeSave=()=>{if(tMe.length)localStorage.setItem(T_KEY,JSON.stringify(tMe));else localStorage.removeItem(T_KEY);renderTodo()};
+$("tMeList").addEventListener("change",e=>{const c=e.target;if(c.type!=="checkbox")return;tMe=c.checked?[...tMe.filter(n=>n!==c.value),c.value]:tMe.filter(n=>n!==c.value);if(c.checked)tMine=true;tMeSave()});
+$("tMeClr").addEventListener("click",()=>{tMe=[];tMeSave()});
+document.addEventListener("click",e=>{const d=$("tMeBox");if(d.open&&!d.contains(e.target))d.open=false});
+document.addEventListener("keydown",e=>{const d=$("tMeBox");if(e.key==="Escape"&&d.open){d.open=false;d.querySelector("summary").focus()}});
+document.querySelector("#vTodo .k-seg").addEventListener("click",e=>{const b=e.target.closest("[data-tmine]");if(!b)return;tMine=b.dataset.tmine==="1";localStorage.setItem(T_MINE,tMine?"1":"0");renderTodo();if(tMine&&!tMe.length)$("tMeBox").open=true});
 let rzT;addEventListener("resize",()=>{clearTimeout(rzT);rzT=setTimeout(()=>{if(tab==="dashboard")renderDash()},150)});
 }

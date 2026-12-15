@@ -142,12 +142,14 @@
 
     <section id="vTodo" role="tabpanel" aria-labelledby="tabTodo" hidden>
       <div class="t-tools">
-        <label>Io sono <select id="tMe" aria-label="Il tuo nome tra gli owner"><option value="">scegli il tuo nome…</option></select></label>
+        <div class="t-me"><span id="tMeL">Io sono</span>
+          <details class="tme" id="tMeBox"><summary aria-labelledby="tMeL tMeS"><span id="tMeS">scegli il tuo nome…</span></summary>
+            <div class="tme-pop" role="group" aria-label="I tuoi nomi tra gli owner"><p class="sm">Puoi sceglierne più di uno (es. se segui account insieme a un collega).</p><div id="tMeList"></div><button type="button" class="lnkb" id="tMeClr">Azzera</button></div></details></div>
         <div class="k-seg" role="group" aria-label="Quali attività"><button type="button" data-tmine="1" aria-pressed="true">Solo i miei</button><button type="button" data-tmine="0" aria-pressed="false">Tutti</button></div>
       </div>
       <p class="sm t-hint" id="tHint"></p>
       <div id="tList"></div>
-      <p class="note">Si aggiorna da solo a ogni modifica. Clic su una riga per aprire la scheda. Urgente: azione scaduta, data di chiusura superata, prospect in Proposta inviata o Negoziazione senza prossima azione. Importante: azioni nei prossimi 7 giorni, chiusure entro 30 giorni, prospect senza aggiornamenti da oltre 30 giorni, lead "Nuovo" da oltre 14 giorni. Prospect vinti e persi esclusi. Il nome scelto resta salvato in questo browser.</p>
+      <p class="note">Si aggiorna da solo a ogni modifica. Clic su una riga per aprire la scheda. Urgente: azione scaduta, data di chiusura superata, prospect in Proposta inviata o Negoziazione senza prossima azione. Importante: azioni nei prossimi 7 giorni, chiusure entro 30 giorni, prospect senza aggiornamenti da oltre 30 giorni, lead "Nuovo" da oltre 14 giorni. Prospect vinti e persi esclusi. In "Io sono" puoi scegliere più nomi (anche le coppie, es. "Luca G + Leo"); conta anche un owner che contiene uno dei nomi scelti. La scelta resta salvata in questo browser.</p>
     </section>
 
     <section id="vDash" role="tabpanel" aria-labelledby="tabDash" hidden>
