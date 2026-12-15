@@ -91,6 +91,9 @@ function setUser(u){
   $("sideWho").hidden=false;$("sideWho").classList.toggle("shared",!u);$("sideWho").title=u?name+" · "+u.email:"Utente condiviso (non nominativo)";
   $("whoAv").textContent=ini;$("whoName").textContent=name;$("whoMail").textContent=u?u.email:"non nominativo";
   $("uName").textContent=u?name:"";
+  // backup solo per chi è entrato con Microsoft
+  $("sideBk").hidden=$("uMenu").hidden=!u;$("logoutBtn").hidden=$("uName").hidden=!!u;$("uMenu").open=false;
+  $("umName").textContent=u?name:"";$("umMail").textContent=u?u.email:"";
 }
 async function showApp(){
   $("loginView").hidden=true;$("appView").hidden=false;$("msg").textContent="";
@@ -467,6 +470,21 @@ $("loginForm").addEventListener("submit",async e=>{
   try{await api("/api/login",{method:"POST",body:{username:$("l_user").value.trim(),password:$("l_pass").value}});setUser(null);$("ssoMsg").textContent="";await showApp()}
   catch(err){$("loginMsg").textContent=err.message}
 });
+// Backup: file Excel con tutti i dati, generato dal server (solo con accesso Microsoft)
+async function backup(){
+  $("uMenu").open=false;
+  const nc=A.reduce((n,a)=>n+contractsOf(a).length,0),by=Object.keys(BUD).filter(y=>BUD[y]!=null).sort();
+  if(!await confirmBox({title:"Scaricare il backup?",ok:"Scarica",html:`Un file Excel con <b>tutti i dati</b> dell'app, oggi:<ul class="bk-l"><li>${A.length} clienti (${nc} contratti)</li><li>${P.length} prospect · ${L.length} lead</li><li>budget ${by.join(", ")||"—"} · iscritti alle notifiche</li></ul><p class="sm">Il file contiene dati riservati: conservalo in un posto sicuro (es. OneDrive aziendale), non mandarlo per mail.</p>`}))return;
+  try{const r=await fetch("/api/backup",{credentials:"same-origin"});
+    if(!r.ok){const j=await r.json().catch(()=>({}));throw new Error(j.error||"Backup non riuscito.")}
+    const name=(r.headers.get("Content-Disposition")||"").match(/filename="([^"]+)"/)?.[1]||"techstar-portfolio-backup.xlsx";
+    const u=URL.createObjectURL(await r.blob()),a=document.createElement("a");a.href=u;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),5000);
+    toast("Backup scaricato: "+name,false)}
+  catch(e){toast(e.message,false)}
+}
+for(const id of["sideBk","mBackup"])$(id).addEventListener("click",backup);
+$("mOut").addEventListener("click",()=>{$("uMenu").open=false;$("logoutBtn").click()});
+document.addEventListener("click",e=>{if($("uMenu").open&&!e.target.closest("#uMenu"))$("uMenu").open=false});
 for(const id of["logoutBtn","sideOut"])$(id).addEventListener("click",async()=>{try{await api("/api/logout",{method:"POST",body:{}})}catch{}showLogin()});
 // barra laterale (PC): estesa all'apertura, ridotta a icone se l'utente l'ha chiesto (ricordato nel browser)
 function sideMini(on){$("appView").classList.toggle("mini",on);$("sideColl").setAttribute("aria-pressed",String(on));
