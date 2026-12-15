@@ -26,6 +26,23 @@
 
 <!-- Applicazione -->
 <div id="appView" hidden>
+  <!-- Navigazione. PC: barra laterale fissa a sinistra (estesa o ridotta a icone, scelta ricordata nel browser),
+       con il percorso Lead › Prospect › Clienti e la Dashboard a parte. Telefono (<=600px): la nav diventa la barra in basso. -->
+  <aside class="side" aria-label="Navigazione">
+    <img class="logo-side" src="/techstar-logo.svg" alt="Techstar" width="1210" height="164">
+    <img class="mark-side" src="/techstar-mark.svg" alt="Techstar" width="64" height="64">
+    <p class="sgrp" aria-hidden="true">Percorso commerciale</p>
+    <nav class="tabs" role="tablist" aria-label="Viste" aria-orientation="vertical">
+      <button type="button" role="tab" id="tabLead" data-tab="lead" data-tip="Pipeline non qualificata" aria-controls="vLead"><span class="tic"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18l-7 8v6l-4-2v-4z"/></svg></span><span class="tl">Pipeline non qualificata</span><span class="ts">Lead</span> <span class="tn" id="nLead"></span></button><span class="tar" data-step="qualifica" aria-hidden="true">›</span>
+      <button type="button" role="tab" id="tabProspect" data-tab="prospect" data-tip="Prospect" aria-controls="vProspect"><span class="tic"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="5" height="16" rx="1"/><rect x="10" y="4" width="5" height="11" rx="1"/><rect x="17" y="4" width="4" height="7" rx="1"/></svg></span><span class="tl">Prospect</span><span class="ts">Prospect</span> <span class="tn" id="nProspect"></span></button><span class="tar" data-step="firma" aria-hidden="true">›</span>
+      <button type="button" role="tab" id="tabClienti" data-tab="clienti" data-tip="Clienti" aria-controls="vClienti"><span class="tic"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V8l8-4 8 4v12"/><path d="M9 20v-6h6v6"/></svg></span><span class="tl">Clienti</span><span class="ts">Clienti</span> <span class="tn" id="nClienti"></span></button><span class="tsep" aria-hidden="true"></span>
+      <button type="button" role="tab" id="tabDash" data-tab="dashboard" data-tip="Dashboard" aria-controls="vDash"><span class="tic"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg></span><span class="tl">Dashboard</span><span class="ts">Dashboard</span></button>
+    </nav>
+    <div class="sfoot">
+      <button class="sbtn" id="sideOut" type="button" data-tip="Esci"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/></svg><span class="lbl">Esci</span></button>
+      <button class="sbtn" id="sideColl" type="button" aria-pressed="false" data-tip="Espandi la barra"><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg><span class="lbl">Riduci la barra</span></button>
+    </div>
+  </aside>
   <div class="ubar">
     <img class="logo-app" src="/techstar-logo.svg" alt="Techstar" width="1210" height="164">
     <button class="lnk" id="logoutBtn" type="button">Esci</button>
@@ -33,18 +50,12 @@
   <main class="band">
     <div class="top">
       <div>
-        <h1>Account Portfolio Review</h1>
+        <p class="crumb" id="crumb"></p>
+        <h1 id="pageT">Prospect</h1>
         <p class="sub" id="sub">Pipeline dei lead qualificati con forecast ricavi (non firmati)</p>
       </div>
       <div class="topacts"><button class="btn pri" id="addBtn" type="button">+ Nuovo prospect</button></div>
     </div>
-    <!-- su desktop tab in alto (pillola sul tab attivo, frecce del percorso Lead › Prospect › Clienti); da telefono (<=600px) la stessa nav diventa una barra fissa in basso con icona e nome breve -->
-    <nav class="tabs" role="tablist" aria-label="Viste">
-      <button type="button" role="tab" id="tabLead" data-tab="lead" aria-controls="vLead"><span class="tic"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18l-7 8v6l-4-2v-4z"/></svg></span><span class="tl">Pipeline non qualificata</span><span class="ts">Lead</span> <span class="tn" id="nLead"></span></button><span class="tar" aria-hidden="true">›</span>
-      <button type="button" role="tab" id="tabProspect" data-tab="prospect" aria-controls="vProspect"><span class="tic"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="5" height="16" rx="1"/><rect x="10" y="4" width="5" height="11" rx="1"/><rect x="17" y="4" width="4" height="7" rx="1"/></svg></span><span class="tl">Prospect</span><span class="ts">Prospect</span> <span class="tn" id="nProspect"></span></button><span class="tar" aria-hidden="true">›</span>
-      <button type="button" role="tab" id="tabClienti" data-tab="clienti" aria-controls="vClienti"><span class="tic"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V8l8-4 8 4v12"/><path d="M9 20v-6h6v6"/></svg></span><span class="tl">Clienti</span><span class="ts">Clienti</span> <span class="tn" id="nClienti"></span></button><span class="tsep" aria-hidden="true"></span>
-      <button type="button" role="tab" id="tabDash" data-tab="dashboard" aria-controls="vDash"><span class="tic"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg></span><span class="tl">Dashboard</span><span class="ts">Dashboard</span></button>
-    </nav>
     <p class="msg" id="msg" role="status"></p>
     <section id="vClienti" class="xl" role="tabpanel" aria-labelledby="tabClienti" hidden>
     <section class="hero" aria-label="Riepilogo">
