@@ -29,7 +29,7 @@ let A=[],P=[],L=[],lEditing=null,pickL="",editing=null,pEditing=null,pickQ="",pi
 const st={q:"",quad:[],owner:[],stato:[],target:[],n:[],name:[],sub:[],act:[],curr:[],close:[],rev:[],sort:"",dir:1};
 const pst={q:"",fase:[...APERTE],owner:[],fonte:[],name:[],valore:[],prob:[],w:[],next:[],close:[],due:false,special:"",sort:"",dir:1};
 const lst={q:"",name:[],contact:[],role:[],email:[],prodotti:[],owner:[],fonte:[],stato:[...LAPERTI],sort:"",dir:1};
-let BUD={},dYear=null,dSel=null,revWork={};
+let BUD={},dYear=null,dSel=null,cWork=[],cView="clienti",cOpen=new Set(),cSortK="close",cSortDir=-1;
 const fcls=f=>"f-"+f.replace(/\s/g,"");
 const isOpen=p=>APERTE.includes(p.fase);
 const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`};
@@ -47,6 +47,13 @@ function revY(a,y){const v=a.rev&&a.rev[y];
   if(v!=null&&v!=="")return Number(v);
   return y==="2027"&&a.forecast!=null&&!(a.rev&&Object.keys(a.rev).length)?Number(a.forecast):null}
 const revTot=revY;
+// Contratti di un cliente: ognuno con nome, data di chiusura e ricavi per anno (il cliente ne porta la somma in rev).
+// Clienti salvati prima dei contratti: un unico contratto con i loro ricavi e la loro data.
+function contractsOf(a){if(Array.isArray(a.contracts))return a.contracts;
+  const rev={};for(const y of new Set([...Object.keys(a.rev||{}),...(a.forecast!=null?["2027"]:[])])){const v=revY(a,y);if(v!=null)rev[y]=v}
+  return Object.keys(rev).length||a.closeDate?[{id:"c0",name:a.name,closeDate:a.closeDate||"",rev,from:"",note:""}]:[]}
+const cRev=(c,y)=>{const v=c.rev&&c.rev[y];if(Array.isArray(v))return v.some(x=>x!=null&&x!=="")?r1(v.reduce((s,x)=>s+(Number(x)||0),0)):null;return v!=null&&v!==""?Number(v):null};
+const cYears=c=>[...new Set([...REV_YEARS,...Object.keys(c.rev||{})])].sort();
 function years(){const s=new Set([curYear(),String(+curYear()+1),String(+curYear()+2),"2027",...REV_YEARS,...Object.keys(BUD)]);for(const a of A)for(const y of Object.keys(a.rev||{}))s.add(y);for(const p of P)if(isOpen(p)&&p.closeDate)s.add(p.closeDate.slice(0,4));return [...s].filter(y=>/^20\d\d$/.test(y)).sort()}
 function defaultYear(){const c=curYear(),n=String(+c+1);return BUD[c]?c:BUD[n]?n:c}
 
@@ -86,6 +93,25 @@ function renderTabs(){
   // sopra il titolo: il percorso con la tappa attuale evidenziata (la Dashboard è un riepilogo)
   $("crumb").innerHTML=tab==="dashboard"?"Analisi":[["lead","Lead"],["prospect","Prospect"],["clienti","Clienti"]].map(([k,l])=>k===tab?`<b>${l}</b>`:`<span>${l}</span>`).join(`<i aria-hidden="true">›</i>`);$("addBtn").textContent=tab==="lead"?"+ Nuovo lead":tab==="prospect"?"+ Nuovo prospect":"+ Nuovo account";
 }
+const CS=a=>contractsOf(a);
+// Vista Contratti: tutti i contratti di tutti i clienti, con ricerca, anno di chiusura e ordinamento per colonna.
+const CCOLS=[["name","Contratto",x=>x.c.name.toLowerCase()],["client","Cliente",x=>x.a.name.toLowerCase()],["close","Chiusura contratto",x=>x.c.closeDate||null],
+  ...REV_YEARS.map(y=>[y,`Ricavi ${y} (k€)`,x=>cRev(x.c,y)]),["from","Origine",x=>x.c.from?1:null]];
+function renderContratti(){
+  const all=A.flatMap(a=>CS(a).map(c=>({a,c}))),t=st.q.toLowerCase(),yf=$("cYear").value;
+  const ys=[...new Set(all.map(x=>x.c.closeDate.slice(0,4)).filter(Boolean))].sort();
+  $("cYear").innerHTML=`<option value="">tutti gli anni</option>`+ys.map(y=>`<option ${y===yf?"selected":""}>${y}</option>`).join("")+(all.some(x=>!x.c.closeDate)?`<option value="none" ${yf==="none"?"selected":""}>senza data</option>`:"");
+  const rows=all.filter(({a,c})=>(!yf||(yf==="none"?!c.closeDate:c.closeDate.slice(0,4)===yf))&&(!t||[a.name,c.name,a.sub,a.curr,a.future,c.note].join(" ").toLowerCase().includes(t)));
+  const col=CCOLS.find(x=>x[0]===cSortK)||CCOLS[2];
+  rows.sort((x,y)=>{const u=col[2](x),v=col[2](y);if(u==null&&v==null)return 0;if(u==null)return 1;if(v==null)return -1;return(u<v?-1:u>v?1:0)*cSortDir});
+  $("cCount").textContent=`${rows.length} di ${all.length} contratti`;
+  $("cTable").tHead.innerHTML=`<tr>${CCOLS.map(([k,l])=>`<th class="${/^20/.test(k)?"num":""}" aria-sort="${k===cSortK?(cSortDir>0?"ascending":"descending"):"none"}"><button type="button" data-csort="${k}">${l}<span class="ar" aria-hidden="true">${k===cSortK?(cSortDir>0?" ▲":" ▼"):""}</span></button></th>`).join("")}</tr>`;
+  const tot=REV_YEARS.map(y=>r1(rows.reduce((s,x)=>s+(cRev(x.c,y)||0),0)));
+  $("ctb").innerHTML=rows.length?rows.map(({a,c})=>`<tr tabindex="0" data-id="${esc(a.id)}" data-c="${esc(c.id)}"><td><b>${esc(c.name)}</b></td><td>${esc(a.name)}</td><td>${c.closeDate?esc(fmtDay(c.closeDate)):`<span class="sm">—</span>`}</td>
+    ${REV_YEARS.map(y=>`<td class="num">${cRev(c,y)!=null?fmtK(cRev(c,y)):`<span class="sm">—</span>`}</td>`).join("")}<td class="sm">${c.from?"Prospect":"—"}</td></tr>`).join("")
+    +`<tr class="tot"><td colspan="3">Totale</td>${tot.map(v=>`<td class="num">${fmtK(v)}</td>`).join("")}<td></td></tr>`
+    :`<tr><td colspan="${CCOLS.length}" class="empty">${all.length?"Nessun contratto corrisponde alla ricerca.":"Ancora nessun contratto: si aggiungono dalla scheda del cliente o convertendo un prospect vinto."}</td></tr>`;
+}
 function renderClienti(){
   const L=live(),cnt=k=>L.filter(a=>quad(a)===k).length;
   const c=k=>{const q=Q.find(x=>x.k===k);return `<button type="button" class="cell ${cls(k)} ${st.quad.includes(k)?"on":""}" data-q="${k}" aria-pressed="${st.quad.includes(k)}"><span>${k}</span><b>${cnt(k)}</b><small>${q.a}</small></button>`};
@@ -96,6 +122,11 @@ function renderClienti(){
   <div class="fg"><b>${fmtK(fcTot)} k€</b><span>ricavi ${dYear} (totale, contratti firmati)</span></div>
   <div class="fg"><button type="button" data-f="tnd"><b>${L.filter(a=>!a.target).length}</b><span>con quadrante target da definire</span></button></div>`;
   $("thFc").textContent=`Ricavi ${dYear} (k€)`;
+  // vista Clienti (una riga per cliente, contratti apribili) o Contratti (una riga per contratto)
+  for(const b of document.querySelectorAll("[data-cview]"))b.setAttribute("aria-pressed",b.dataset.cview===cView);
+  const cv=cView==="contratti";$("aTable").hidden=cv;$("cSort").hidden=cv;$("cBox").hidden=!cv;
+  document.querySelector('[data-fp="clienti"]').classList.toggle("cv-off",cv);
+  if(cv){renderContratti();$("clr").hidden=!st.q;return}
   for(const id of FIDS.clienti)msDraw(id);
   const t=st.q.toLowerCase();
   const rows=A.filter(a=>msPass(FIDS.clienti,a)&&(!t||[a.name,a.sub,a.prev,a.curr,a.future,a.note].join(" ").toLowerCase().includes(t)))
@@ -103,10 +134,11 @@ function renderClienti(){
   sortRows(rows,"clienti");drawSort("clienti",rows.length,A.length);
   $("clr").hidden=!(anyF("clienti")||st.q);
   $("tb").innerHTML=rows.length?rows.map(a=>{const k=quad(a);return `<tr tabindex="0" data-id="${esc(a.id)}" class="${a.stato==="Chiuso"?"closed":""}">
-    <td class="sm c-n">${esc(a.n||"")}</td><td class="c-name"><span class="nm">${esc(a.name)}</span>${a.sub&&a.sub!=="-"&&a.sub!=="NA"?`<br><span class="sm">via ${esc(a.sub)}</span>`:""}</td>
+    <td class="sm c-n">${esc(a.n||"")}</td><td class="c-name">${CS(a).length>1?`<button type="button" class="cexp" data-exp="${esc(a.id)}" aria-expanded="${cOpen.has(a.id)}" aria-label="${cOpen.has(a.id)?"Chiudi":"Apri"} i ${CS(a).length} contratti di ${esc(a.name)}">${cOpen.has(a.id)?"▾":"▸"}</button>`:""}<span class="nm">${esc(a.name)}</span>${CS(a).length>1?` <span class="ccount">${CS(a).length} contratti</span>`:""}${a.sub&&a.sub!=="-"&&a.sub!=="NA"?`<br><span class="sm">via ${esc(a.sub)}</span>`:""}</td>
     <td class="c-q">${k?`<span class="chip ${cls(k)}">${k}</span>`:""}</td><td class="sm c-act">${esc(act(k))}</td>
     <td class="c-t">${a.target&&Q.some(q=>q.k===a.target)?`<span class="chip ${cls(a.target)}">→ ${esc(a.target)}</span>`:`<span class="tgt">${ND}</span>`}</td>
-    <td class="c-cur">${esc(a.curr)}</td><td class="c-fut">${a.future==="TBD"?`<span class="tbd">TBD</span>`:esc(a.future)}</td><td class="st c-st">${esc(a.stato||"Attivo")}</td><td class="c-cl">${a.closeDate?esc(fmtDay(a.closeDate)):`<span class="sm">—</span>`}</td><td class="num c-fc">${revTot(a,dYear)!=null?fmtK(revTot(a,dYear)):`<span class="sm">—</span>`}</td></tr>`}).join("")
+    <td class="c-cur">${esc(a.curr)}</td><td class="c-fut">${a.future==="TBD"?`<span class="tbd">TBD</span>`:esc(a.future)}</td><td class="st c-st">${esc(a.stato||"Attivo")}</td><td class="c-cl">${a.closeDate?esc(fmtDay(a.closeDate)):`<span class="sm">—</span>`}</td><td class="num c-fc">${revTot(a,dYear)!=null?fmtK(revTot(a,dYear)):`<span class="sm">—</span>`}</td></tr>`
+    +(cOpen.has(a.id)&&CS(a).length>1?[...CS(a)].sort((x,y)=>(y.closeDate||"").localeCompare(x.closeDate||"")).map(c=>`<tr class="csub" tabindex="0" data-id="${esc(a.id)}" data-c="${esc(c.id)}"><td class="c-n"></td><td class="c-sname" colspan="7"><span aria-hidden="true">↳ </span>${esc(c.name)}${c.from?` <span class="sm">· da prospect</span>`:""}</td><td class="c-cl">${c.closeDate?esc(fmtDay(c.closeDate)):`<span class="sm">—</span>`}</td><td class="num c-fc">${cRev(c,dYear)!=null?fmtK(cRev(c,dYear)):`<span class="sm">—</span>`}</td></tr>`).join(""):"")}).join("")
     :`<tr><td colspan="10" class="empty">${A.length?"Nessun account corrisponde ai filtri.":"Ancora nessun account."}</td></tr>`;
 }
 
@@ -348,42 +380,48 @@ function closeAll(keepScrim){for(const d of document.querySelectorAll(".dr")){d.
 function opt(sel,list,val){sel.innerHTML=list.map(o=>`<option ${o===val?"selected":""}>${esc(o)}</option>`).join("")}
 function drawPickT(){$("pickT").innerHTML=["Adopt","Grow","At Risk","Retain"].map(k=>`<button type="button" class="${cls(k)} ${pickT===k?"on":""}" data-k="${k}" aria-pressed="${pickT===k}">${k}</button>`).join("")+`<button type="button" class="nd ${pickT===""?"on":""}" data-k="" aria-pressed="${pickT===""}">${ND}</button>`}
 function drawPick(){$("pick").innerHTML=["Adopt","Grow","At Risk","Retain"].map(k=>{const q=Q.find(x=>x.k===k);return `<button type="button" class="${cls(k)} ${pickQ===k?"on":""}" data-k="${k}" aria-pressed="${pickQ===k}">${k}<small>Value ${q.v} · Exp. ${q.e}</small></button>`}).join("")}
-function openDr(a){
+function openDr(a,cid){
   const x=a||{name:"",sub:"-",value:"High",exp:"High",prev:"TBD",curr:"TBD",future:"TBD",stato:"Attivo",note:""};
   openPanel("dr");editing=a||null;
   $("drT").textContent=a?"Modifica account":"Nuovo account";
   $("e_name").value=x.name||"";$("e_sub").value=x.sub||"";$("e_note").value=x.note||"";$("e_newOwner").value="";
   const os=owners();opt($("e_prev"),os,x.prev);opt($("e_curr"),os,x.curr);opt($("e_future"),os,x.future);opt($("e_stato"),STATI,x.stato||"Attivo");
-  revWork={};for(const y of new Set([...REV_YEARS,...Object.keys(x.rev||{})]))revWork[y]=revY(x,y);
-  $("e_close").value=x.closeDate||"";drawRev();
+  cWork=JSON.parse(JSON.stringify(a?contractsOf(a):[]));drawC();
   pickQ=quad(x);drawPick();pickT=Q.some(q=>q.k===x.target)?x.target:"";drawPickT();$("fmMsg").textContent="";
   $("lastMod").textContent=a&&a.updatedAt?"Ultima modifica: "+fmtDate(a.updatedAt):"";
   $("del").hidden=!a;
-  setTimeout(()=>$("e_name").focus(),60);
+  setTimeout(()=>{const card=cid&&$("e_cs").querySelector(`[data-cid="${CSS.escape(cid)}"]`);
+    if(card){card.scrollIntoView({block:"center"});card.classList.add("hl");card.querySelector("input").focus()}else $("e_name").focus()},60);
 }
-// Ricavi per anno nella scheda cliente: un campo per anno (2026–2029, più eventuali altri anni già salvati).
-function drawRev(){
-  const ys=Object.keys(revWork).sort();
-  $("e_q").innerHTML=ys.map(y=>`<label>${y}<input type="number" inputmode="decimal" min="0" step="0.1" data-y="${y}" value="${revWork[y]??""}" placeholder="—"></label>`).join("");
-  revTotal();
+// Contratti nella scheda cliente: si lavora su una copia (cWork), una scheda per contratto.
+function drawC(){
+  $("e_cs").innerHTML=cWork.map((c,i)=>{const src=c.from&&P.find(p=>p.id===c.from);
+    return `<div class="ec" data-i="${i}" data-cid="${esc(c.id||"")}">
+    <div class="ec-h"><input class="ec-n" data-f="name" value="${esc(c.name||"")}" maxlength="100" aria-label="Nome del contratto ${i+1}" placeholder="Nome del contratto (es. Rinnovo canoni 2027)"><button type="button" class="lnkb" data-cdel="${i}">Rimuovi</button></div>
+    <div class="d-q">${cYears(c).map(y=>`<label>${y}<input type="number" inputmode="decimal" min="0" step="0.1" data-y="${y}" value="${cRev(c,y)??""}" placeholder="—"></label>`).join("")}</div>
+    <label class="ec-d"><span>Data chiusura contratto</span><input type="date" data-f="closeDate" value="${esc(c.closeDate||"")}"></label>
+    ${c.from?`<p class="sm">Da prospect${src?` “${esc(src.name)}”`:""}</p>`:""}</div>`}).join("")||`<p class="sm">Nessun contratto: aggiungine uno con il pulsante qui sotto.</p>`;
+  cTotal();
 }
-function readRev(){
-  for(const i of $("e_q").querySelectorAll("input")){const v=i.value.trim();if(v===""){revWork[i.dataset.y]=null;continue}
-    const n=Number(v);if(!(n>=0))throw new Error(`I ricavi ${i.dataset.y} devono essere un numero in k€ (es. 30).`);revWork[i.dataset.y]=n}
-  return revWork;
+function readC(){
+  $("e_cs").querySelectorAll(".ec").forEach(el=>{const c=cWork[+el.dataset.i];
+    c.name=el.querySelector('[data-f="name"]').value.trim();c.closeDate=el.querySelector('[data-f="closeDate"]').value;c.rev={};
+    for(const i of el.querySelectorAll("input[data-y]")){const v=i.value.trim();if(v==="")continue;const n=Number(v);
+      if(!(n>=0))throw new Error(`Contratto “${c.name||+el.dataset.i+1}”: i ricavi ${i.dataset.y} devono essere un numero in k€ (es. 30).`);c.rev[i.dataset.y]=n}});
+  return cWork;
 }
-function revTotal(){
-  try{readRev()}catch{}
-  const t=r1(Object.values(revWork).reduce((s,x)=>s+(x||0),0));
-  $("e_qTot").textContent=t?`Totale contratto: ${fmtD(t,1)}`:"Compila solo gli anni in cui cadono i ricavi del contratto.";
+function cTotal(){
+  try{readC()}catch{}
+  const t=r1(cWork.reduce((s,c)=>s+Object.values(c.rev||{}).reduce((u,v)=>u+(Number(v)||0),0),0)),t27=r1(cWork.reduce((s,c)=>s+(cRev(c,"2027")||0),0));
+  $("e_qTot").textContent=cWork.length?`${cWork.length} ${cWork.length===1?"contratto":"contratti"} · totale ${fmtD(t,1)} · ricavi 2027 ${fmtD(t27,1)}`:"";
 }
 async function save(ev){
   ev.preventDefault();
   const name=$("e_name").value.trim();if(!name){$("fmMsg").textContent="Il nome del cliente è obbligatorio.";return}
   if(!pickQ){$("fmMsg").textContent="Scegli un quadrante.";return}
   const q=Q.find(x=>x.k===pickQ),no=$("e_newOwner").value.trim();
-  try{readRev()}catch(e){$("fmMsg").textContent=e.message;return}
-  const d={name,sub:$("e_sub").value.trim()||"-",value:q.v,exp:q.e,prev:$("e_prev").value,curr:$("e_curr").value,future:no||$("e_future").value,stato:$("e_stato").value,target:pickT,note:$("e_note").value.trim(),rev:revWork,closeDate:$("e_close").value};
+  try{readC()}catch(e){$("fmMsg").textContent=e.message;return}
+  const d={name,sub:$("e_sub").value.trim()||"-",value:q.v,exp:q.e,prev:$("e_prev").value,curr:$("e_curr").value,future:no||$("e_future").value,stato:$("e_stato").value,target:pickT,note:$("e_note").value.trim(),contracts:cWork.map(({id,...c})=>id?{id,...c}:c)};
   $("save").disabled=true;$("fmMsg").textContent="Salvataggio…";
   try{
     if(editing)await api(`/api/accounts?id=${encodeURIComponent(editing.id)}`,{method:"PUT",body:{...d,baseUpdatedAt:editing.updatedAt}});
@@ -422,9 +460,16 @@ $("q").addEventListener("input",e=>{st.q=e.target.value;render()});
 $("clr").addEventListener("click",()=>{resetF("clienti");st.q="";$("q").value="";render()});
 $("pickT").addEventListener("click",e=>{const b=e.target.closest("[data-k]");if(b){pickT=b.dataset.k;drawPickT()}});
 $("pick").addEventListener("click",e=>{const b=e.target.closest("[data-k]");if(b){pickQ=b.dataset.k;drawPick()}});
-const openRow=tr=>{const a=A.find(x=>x.id===tr.dataset.id);if(a)openDr(a)};
-$("tb").addEventListener("click",e=>{const tr=e.target.closest("tr[data-id]");if(tr)openRow(tr)});
-$("tb").addEventListener("keydown",e=>{const tr=e.target.closest("tr[data-id]");if(tr&&(e.key==="Enter"||e.key===" ")){e.preventDefault();openRow(tr)}});
+const openRow=tr=>{const a=A.find(x=>x.id===tr.dataset.id);if(a)openDr(a,tr.dataset.c)};
+$("tb").addEventListener("click",e=>{const x=e.target.closest("[data-exp]");if(x){const id=x.dataset.exp;cOpen.has(id)?cOpen.delete(id):cOpen.add(id);renderClienti();$("tb").querySelector(`[data-exp="${CSS.escape(id)}"]`)?.focus();return}
+  const tr=e.target.closest("tr[data-id]");if(tr)openRow(tr)});
+$("ctb").addEventListener("click",e=>{const tr=e.target.closest("tr[data-id]");if(tr)openRow(tr)});
+$("ctb").addEventListener("keydown",e=>{const tr=e.target.closest("tr[data-id]");if(tr&&(e.key==="Enter"||e.key===" ")){e.preventDefault();openRow(tr)}});
+$("cTable").addEventListener("click",e=>{const b=e.target.closest("[data-csort]");if(!b)return;const k=b.dataset.csort;
+  if(cSortK===k)cSortDir=-cSortDir;else{cSortK=k;cSortDir=/^20|close/.test(k)?-1:1}renderContratti();$("cTable").querySelector(`[data-csort="${k}"]`)?.focus()});
+$("cYear").addEventListener("change",renderContratti);
+document.querySelector('[data-cview]').parentElement.addEventListener("click",e=>{const b=e.target.closest("[data-cview]");if(!b)return;cView=b.dataset.cview;hm=null;renderClienti()});
+$("tb").addEventListener("keydown",e=>{if(e.target.closest("[data-exp]"))return;const tr=e.target.closest("tr[data-id]");if(tr&&(e.key==="Enter"||e.key===" ")){e.preventDefault();openRow(tr)}});
 $("addBtn").addEventListener("click",()=>tab==="lead"?openLe(null):tab==="prospect"?openPr(null):openDr(null));
 $("fm").addEventListener("submit",save);
 document.addEventListener("click",e=>{if(e.target.closest("[data-close]"))closeAll()});
@@ -508,7 +553,7 @@ function pCsv(){
   return [h.join(";"),...P.map(p=>[p.name,p.contact,p.role,p.email,(p.prodotti||[]).join(", "),p.fase,p.owner,p.fonte,p.valore,probOf(p),p.valore!=null?Math.round(weighted(p)*10)/10:"",p.nextAction,fmtDay(p.nextDate),fmtDay(p.closeDate),p.lostReason,p.note].map(c).join(";"))].join("\n");
 }
 
-function setTab(t,push){const prev=tab;tab=TABS.includes(t)?t:"prospect";closeAll();hideTip();if(push&&location.hash!=="#"+tab)history.replaceState(null,"","#"+tab);renderTabs();
+function setTab(t,push){const prev=tab;tab=TABS.includes(t)?t:"prospect";closeAll();hideTip();if(push&&location.hash!=="#"+tab)history.replaceState(null,"","#"+tab);renderTabs();if(tab==="dashboard"&&prev!=="dashboard")renderDash();
   if(tab==="prospect"&&prev!=="prospect"&&pView!=="kanban"){pView="kanban";renderProspect()}}
 $("appView").querySelector(".tabs").addEventListener("click",e=>{const b=e.target.closest("[data-tab]");if(b)setTab(b.dataset.tab,true)});
 $("appView").querySelector(".tabs").addEventListener("keydown",e=>{if(["ArrowRight","ArrowLeft","ArrowDown","ArrowUp"].includes(e.key)){e.preventDefault();const i=TABS.indexOf(tab)+(e.key==="ArrowRight"||e.key==="ArrowDown"?1:-1);setTab(TABS[(i+TABS.length)%TABS.length],true);document.querySelector(`[data-tab=${tab}]`).focus()}});
@@ -525,16 +570,33 @@ $("ptb").addEventListener("click",e=>{const tr=e.target.closest("tr[data-id]");i
 $("ptb").addEventListener("keydown",e=>{const tr=e.target.closest("tr[data-id]");if(tr&&(e.key==="Enter"||e.key===" ")){e.preventDefault();openPRow(tr)}});
 $("pPick").addEventListener("click",e=>{const b=e.target.closest("[data-k]");if(!b)return;pickF=b.dataset.k;$("p_prob").value=PROB[pickF];drawPickF()});
 $("pfm").addEventListener("submit",async e=>{e.preventDefault();if(await savePr()){closeAll();await load()}});
+// Conversione: il prospect vinto diventa un contratto, in un cliente nuovo o in uno esistente (proposto se il nome corrisponde).
+function convGuess(name){
+  const n=" "+hsNorm(name)+" ";let best=null,bl=0;
+  for(const a of A){const k=hsNorm(a.name);if(k.length<3)continue;
+    if((n.includes(" "+k+" ")||(" "+k+" ").includes(n))&&k.length>bl){best=a;bl=k.length}}
+  return best;
+}
+async function convAsk(name){
+  const g=convGuess(name);
+  const r=await askBox({title:"Convertire in contratto?",
+    html:`<b>${esc(name)}</b> diventa un contratto firmato. Scegli se aggiungerlo a un cliente che c'è già o creare un nuovo cliente (quadrante iniziale Adopt, da rivedere); il prospect passa a Vinto.`,
+    select:{label:"Cliente",value:g?g.id:"",options:[["",`Nuovo cliente “${name}”`],...[...A].sort((x,y)=>x.name.localeCompare(y.name,"it")).map(a=>[a.id,`Aggiungi a: ${a.name}`])]},
+    actions:[["no","Annulla"],["ok","Converti","pri"]]});
+  return r.v==="ok"?{accountId:r.sel}:null;
+}
+async function convDo(pid,choice){
+  const {accountId}=await api(`/api/prospects?id=${encodeURIComponent(pid)}&action=convert`,{method:"POST",body:choice.accountId?{accountId:choice.accountId}:{}});
+  await load();setTab("clienti",true);const a=A.find(x=>x.id===accountId);
+  if(a){const c=contractsOf(a).find(x=>x.from===pid);openDr(a,c?.id)}
+  $("fmMsg").textContent=choice.accountId?"Contratto aggiunto dal prospect: controlla ricavi per anno e data, poi salva.":"Cliente creato dal prospect: controlla quadrante, owner, ricavi per anno e data del contratto, poi salva.";
+}
 $("pConvert").addEventListener("click",async()=>{
-  const name=$("p_name").value.trim()||"questo prospect";
-  if(!await confirmBox({title:"Convertire in cliente?",ok:"Converti in cliente",
-    html:`Viene creato un nuovo account <b>${esc(name)}</b> nella vista Clienti (quadrante iniziale Adopt, da rivedere) e il prospect passa a Vinto.`}))return;
+  const ch=await convAsk($("p_name").value.trim()||"questo prospect");if(!ch)return;
   const id=await savePr();if(!id)return;
-  try{const {accountId}=await api(`/api/prospects?id=${encodeURIComponent(id)}&action=convert`,{method:"POST",body:{}});
-    await load();setTab("clienti",true);const a=A.find(x=>x.id===accountId);if(a)openDr(a);$("fmMsg").textContent="Account creato dal prospect: controlla quadrante, owner e ricavi per quarter, poi salva.";}
-  catch(e){$("pfmMsg").textContent=e.message}
+  try{await convDo(id,ch)}catch(e){$("pfmMsg").textContent=e.message}
 });
-$("pConv").addEventListener("click",e=>{if(e.target.id==="pGoAcc"){const a=A.find(x=>x.id===pEditing?.convertedTo);if(a){setTab("clienti",true);openDr(a)}}});
+$("pConv").addEventListener("click",e=>{if(e.target.id==="pGoAcc"){const a=A.find(x=>x.id===pEditing?.convertedTo);if(a){setTab("clienti",true);openDr(a,contractsOf(a).find(c=>c.from===pEditing.id)?.id)}}});
 $("pCsv").addEventListener("click",async()=>{try{await navigator.clipboard.writeText(pCsv());$("pCsvMsg").textContent="Copiato: incollalo in Excel (separatore ;)."}catch{$("pCsvMsg").textContent="Copia non consentita dal browser."}});
 
 // ---------- notifiche ----------
@@ -639,14 +701,15 @@ function renderKanban(){
   return V.length;
 }
 // finestra con più scelte; restituisce {v, text}
-function askBox({title,html,input,actions}){
+function askBox({title,html,input,select,actions}){
   return new Promise(res=>{
     const d=$("ask");$("askT").textContent=title;$("askX").innerHTML=html;
-    $("askIn").innerHTML=input?`<label class="f"><span>Motivo</span><input id="askI" maxlength="300" placeholder="${esc(input)}"></label>`:"";
+    $("askIn").innerHTML=input?`<label class="f"><span>Motivo</span><input id="askI" maxlength="300" placeholder="${esc(input)}"></label>`:
+      select?`<label class="f"><span>${esc(select.label)}</span><select id="askS">${select.options.map(([v,l])=>`<option value="${esc(v)}" ${v===select.value?"selected":""}>${esc(l)}</option>`).join("")}</select></label>`:"";
     $("askA").innerHTML=actions.map(([v,l,c])=>`<button class="btn ${c||""}" value="${v}">${l}</button>`).join("");
     $("askI")?.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();d.close(actions[actions.length-1][0])}});
-    d.returnValue="";d.addEventListener("close",()=>res({v:d.returnValue,text:$("askI")?.value||""}),{once:true});
-    d.showModal();(input?$("askI"):$("askA").querySelector("button")).focus();
+    d.returnValue="";d.addEventListener("close",()=>res({v:d.returnValue,text:$("askI")?.value||"",sel:$("askS")?.value??""}),{once:true});
+    d.showModal();(input?$("askI"):select?$("askS"):$("askA").querySelector("button")).focus();
   });
 }
 function toast(msg,undo){
@@ -667,7 +730,7 @@ async function kMove(id,to){
     if(r.v!=="ok")return;lost=r.text.trim();
   }
   if(to==="Vinto"&&!p.convertedTo){
-    const r=await askBox({title:"Vinto! 🎉",html:`<b>${esc(p.name)}</b> passa a Vinto. Vuoi crearlo subito come cliente nel tab Clienti?`,actions:[["no","Annulla"],["later","Solo Vinto, converto dopo"],["conv","Vinto e converti in cliente","pri"]]});
+    const r=await askBox({title:"Vinto! 🎉",html:`<b>${esc(p.name)}</b> passa a Vinto. Vuoi convertirlo subito in contratto (di un cliente nuovo o già esistente)?`,actions:[["no","Annulla"],["later","Solo Vinto, converto dopo"],["conv","Vinto e converti in contratto","pri"]]});
     if(r.v==="conv")return kConvert(p);
     if(r.v!=="later")return;
   }
@@ -678,15 +741,14 @@ async function kMove(id,to){
   kLast={id,prev};toast(`${p.name} → ${to} · salvato`,true);
 }
 async function kConvert(p){
-  try{const {accountId}=await api(`/api/prospects?id=${encodeURIComponent(p.id)}&action=convert`,{method:"POST",body:{}});
-    await load();setTab("clienti",true);const a=A.find(x=>x.id===accountId);if(a)openDr(a);$("fmMsg").textContent="Account creato dal prospect: controlla quadrante, owner e ricavi per quarter, poi salva."}
-  catch(e){toast(e.message,false)}
+  const ch=await convAsk(p.name);if(!ch)return;
+  try{await convDo(p.id,ch)}catch(e){toast(e.message,false)}
 }
 $("tUndo").addEventListener("click",async()=>{
   const u=kLast;kLast=null;$("toast").classList.remove("on");if(!u)return;
   const p=P.find(x=>x.id===u.id);if(p&&await kSave(p,u.prev))toast(`Spostamento annullato: ${p.name} è di nuovo in ${u.prev.fase}`,false);
 });
-document.querySelector(".k-seg").addEventListener("click",e=>{const b=e.target.closest("[data-view]");if(b)setView(b.dataset.view)});
+document.querySelector("[data-view]").parentElement.addEventListener("click",e=>{const b=e.target.closest("[data-view]");if(b)setView(b.dataset.view)});
 // trascinamento con il puntatore: mouse subito, touch dopo una pressione di 300 ms (così lo scorrimento della pagina resta libero)
 const kColAt=(x,y)=>document.elementFromPoint(x,y)?.closest("#board [data-col]");
 const kClear=()=>document.querySelectorAll("#board .over").forEach(x=>x.classList.remove("over"));
@@ -755,7 +817,12 @@ async function removeItem(kind,item,msgEl){
 $("del").addEventListener("click",()=>{if(editing)removeItem("accounts",editing,$("fmMsg"))});
 $("pDel").addEventListener("click",()=>{if(pEditing)removeItem("prospects",pEditing,$("pfmMsg"))});
 
-$("e_q").addEventListener("input",revTotal);
+$("e_cs").addEventListener("input",cTotal);
+$("e_cs").addEventListener("click",e=>{const b=e.target.closest("[data-cdel]");if(!b)return;try{readC()}catch{}
+  const c=cWork[+b.dataset.cdel];if((c.name||Object.keys(c.rev||{}).length)&&!confirm(`Rimuovere il contratto “${c.name||"senza nome"}”? Viene tolto quando salvi.`))return;
+  cWork.splice(+b.dataset.cdel,1);drawC()});
+$("e_cAdd").addEventListener("click",()=>{try{readC()}catch{}cWork.push({name:"",closeDate:"",rev:{},from:"",note:""});drawC();
+  const n=$("e_cs").querySelectorAll(".ec-n");n[n.length-1]?.focus()});
 
 // ---------- dashboard ----------
 const QN=["Q1","Q2","Q3","Q4"];
@@ -764,17 +831,18 @@ const sumA=a=>r1(a.reduce((s,x)=>s+x,0));
 const pct=(a,b)=>b>0?Math.round(a/b*100)+"%":"—";
 const MN=["Gen","Feb","Mar","Apr","Mag","Giu","Lug","Ago","Set","Ott","Nov","Dic"],MNL=["gennaio","febbraio","marzo","aprile","maggio","giugno","luglio","agosto","settembre","ottobre","novembre","dicembre"];
 // Burn down (per mese) e pipeline pesata (per quarter) di un anno.
-// Ogni cliente scala i suoi ricavi dell'anno nel mese della data di chiusura contratto; chiusure degli anni
+// Ogni contratto scala i suoi ricavi dell'anno nel mese della sua data di chiusura; chiusure degli anni
 // precedenti e clienti senza data contano a gennaio; chiusure di anni successivi restano fuori (con avviso).
 // La pipeline pesata dei prospect aperti va nel mese/quarter della chiusura prevista.
 function dashData(y){
   const sig=Array(12).fill(0),sIt=[...Array(12)].map(()=>[]),pm=Array(12).fill(0),pmIt=[...Array(12)].map(()=>[]);
   const pipe=[0,0,0,0],tot=[0,0,0,0],pIt=[[],[],[],[]],later=[];let noDate=0;
-  for(const a of A){const v=revY(a,y);if(!(v>0))continue;
-    const cy=a.closeDate?a.closeDate.slice(0,4):"";
-    if(cy>y){later.push(a);continue}
-    const m=cy===y?+a.closeDate.slice(5,7)-1:0;if(!cy)noDate++;
-    sig[m]+=v;sIt[m].push({kind:"a",id:a.id,name:a.name,v,when:a.closeDate?fmtDay(a.closeDate):"senza data"})}
+  // ogni contratto entra nel mese della sua data di chiusura (chiuso prima dell'anno o senza data → gennaio)
+  for(const a of A){const cs=contractsOf(a);for(const c of cs){const v=cRev(c,y);if(!(v>0))continue;
+    const cy=c.closeDate?c.closeDate.slice(0,4):"",name=cs.length>1?`${a.name} · ${c.name}`:a.name;
+    if(cy>y){later.push({a,c,name});continue}
+    const m=cy===y?+c.closeDate.slice(5,7)-1:0;if(!cy)noDate++;
+    sig[m]+=v;sIt[m].push({kind:"a",id:a.id,cid:c.id,name,v,when:c.closeDate?fmtDay(c.closeDate):"senza data"})}}
   for(const p of P){
     if(!isOpen(p)||!p.closeDate||p.closeDate.slice(0,4)!==y)continue;
     const i=qOf(p.closeDate),m=+p.closeDate.slice(5,7)-1,w=weighted(p),it={kind:"p",id:p.id,name:p.name,v:w,valore:Number(p.valore)||0,prob:probOf(p),fase:p.fase};
@@ -821,18 +889,23 @@ function detailHTML(key,i,D){
   const per=isRev?`${MN[i]} ${dYear}`:`${QN[i]} ${dYear}`,nA=isRev?D.sIt[i].length:0;
   const head=`<div class="d-lh"><b>${per} · ${isRev?`Contratti firmati (${nA}) · ${fmtD(D.sig[i],1)}${D.pmIt[i].length?` · prospect aperti (${D.pmIt[i].length}) · pesato ${fmtD(D.pm[i],1)}`:""}`:`Prospect aperti (${its.length}) · ${fmtD(sumA(its.map(x=>x.v)),1)}`}</b><button type="button" class="d-lnk" data-dclose>Chiudi elenco</button></div>`;
   if(!its.length)return head+`<p class="sm">${isRev?"Nessun contratto e nessun prospect in questo mese.":"Nessun prospect aperto con chiusura in questo quarter."}</p>`;
-  return head+`<ul>${its.map(x=>`<li><button type="button" data-${x.kind}="${esc(x.id)}"><span>${esc(x.name)}${x.kind==="p"?`<small>prospect · ${esc(x.fase)} · ${fmtD(x.valore,1)} × ${x.prob}%</small>`:`<small>chiusura contratto: ${esc(x.when)}</small>`}</span><span class="n">${fmtD(x.v,1)}</span></button></li>`).join("")}</ul>`;
+  return head+`<ul>${its.map(x=>`<li><button type="button" data-${x.kind}="${esc(x.id)}"${x.cid?` data-c="${esc(x.cid)}"`:""}><span>${esc(x.name)}${x.kind==="p"?`<small>prospect · ${esc(x.fase)} · ${fmtD(x.valore,1)} × ${x.prob}%</small>`:`<small>chiusura contratto: ${esc(x.when)}</small>`}</span><span class="n">${fmtD(x.v,1)}</span></button></li>`).join("")}</ul>`;
 }
 // Burn down: budget residuo mese per mese (contratti firmati), ritmo ideale, proiezione con pipeline pesata, oggi.
 function burn(svg,D,y){
-  const W=760,H=300,L=64,R=14,T=16,B=30,pw=W-L-R,ph=H-T-B,b=D.bud;
+  // stessa scala dell'altro grafico (viewBox 520 di larghezza): così testi, linee e punti hanno la stessa grandezza a schermo
+  const k=($("c1").getBoundingClientRect().width||520)/520,sw=svg.getBoundingClientRect().width;
+  const W=sw>0?Math.max(420,Math.round(sw/k)):760,H=W<640?420:330;svg.setAttribute("viewBox",`0 0 ${W} ${H}`);
+  const L=64,R=14,T=16,B=30,pw=W-L-R,ph=H-T-B,b=D.bud;
   const res=[b],pr=[b];D.sig.forEach((v,m)=>{res.push(r1(res[m]-v));pr.push(r1(pr[m]-v-D.pm[m]))});
   const lo=Math.min(0,...res,...pr),{max:hiN,step}=niceMax(Math.max(b,1)-lo),hi=lo+hiN,x=i=>L+pw*i/12,yy=v=>T+ph*(1-(v-lo)/(hi-lo));
   const pts=a=>a.map((v,i)=>`${x(i).toFixed(1)},${yy(v).toFixed(1)}`).join(" ");let s="";
   for(let t=Math.ceil(lo/step)*step;t<=hi+1e-9;t+=step)s+=`<line class="g" x1="${L}" x2="${W-R}" y1="${yy(t)}" y2="${yy(t)}"/><text x="${L-8}" y="${yy(t)+4}" text-anchor="end">${fmtK(t)}</text>`;
   if(lo<0)s+=`<line class="zero" x1="${L}" x2="${W-R}" y1="${yy(0)}" y2="${yy(0)}"/>`;
   MN.forEach((m,i)=>s+=`<text x="${(x(i)+x(i+1))/2}" y="${H-10}" text-anchor="middle">${m}</text>`);
-  s+=`<line class="ideal" x1="${x(0)}" y1="${yy(b)}" x2="${x(12)}" y2="${yy(0)}"/>`;
+  // ritmo ideale anticipato: residuo = budget × (1 − mese/12)², cioè 44% firmato a marzo, 75% a giugno, 94% a settembre
+  const idl=[...Array(13)].map((_,m)=>r1(b*(1-m/12)**2));
+  s+=`<polyline class="ideal" points="${pts(idl)}"/>`;
   if(D.pm.some(v=>v>0))s+=`<polyline class="pipe" points="${pts(pr)}"/>`;
   s+=`<polyline class="act" points="${pts(res)}"/>`+res.map((v,i)=>`<circle class="dot" cx="${x(i)}" cy="${yy(v)}" r="3.5"/>`).join("");
   const t0=today(),ty=t0.slice(0,4);
@@ -842,7 +915,7 @@ function burn(svg,D,y){
   for(let i=0;i<12;i++){const on=!!(dSel&&dSel.key==="rev"&&dSel.i===i);
     s+=`<rect class="hit${on?" on":""}" x="${x(i)+1}" y="${T}" width="${pw/12-2}" height="${ph}" rx="4" data-key="rev" data-i="${i}" tabindex="0" role="button" aria-pressed="${on}" aria-label="${esc(`${MNL[i]} ${y}: firmati ${fmtD(D.sig[i],1)}, budget residuo a fine mese ${fmtD(res[i+1],1)}. Premi Invio per l'elenco.`)}"/>`}
   svg.innerHTML=s;
-  svg._label=i=>`<b>${MN[i]} ${y}</b><br>Firmati nel mese: ${fmtD(D.sig[i],1)}<br>Budget residuo a fine mese: ${fmtD(res[i+1],1)}`
+  svg._label=i=>`<b>${MN[i]} ${y}</b><br>Firmati nel mese: ${fmtD(D.sig[i],1)}<br>Budget residuo a fine mese: ${fmtD(res[i+1],1)}<br>Ritmo ideale: residuo ${fmtD(idl[i+1],1)} (${Math.round(100-idl[i+1]/Math.max(b,1e-9)*100)}% firmato)`
     +(D.pm[i]?`<br>Pipeline pesata nel mese: ${fmtD(D.pm[i],1)}<br>Residuo con pipeline: ${fmtD(pr[i+1],1)}`:"")
     +(D.sIt[i].length?`<div class="hd">Contratti</div>`+topList(D.sIt[i],tipRow):"")+(D.pmIt[i].length?`<div class="hd">Prospect (pesato)</div>`+topList(D.pmIt[i],tipRow,3):"")+`<div class="more">Clic per l'elenco completo</div>`;
   return {res,pr};
@@ -865,11 +938,11 @@ function renderDash(){
   if(nd.length)w+=`<div class="d-warn"><span aria-hidden="true">⚠️</span><span>${nd.length===1?"1 prospect aperto":`${nd.length} prospect aperti`} senza data di chiusura (valore pesato ${fmtD(sumA(nd.map(weighted)),1)}) non ${nd.length===1?"è":"sono"} nei grafici · <button type="button" class="d-lnk" data-go="nodate">vedi nel tab Prospect</button></span></div>`;
   if(late.length)w+=`<div class="d-warn d-late"><span aria-hidden="true">⏰</span><span><b>${late.length===1?"1 prospect aperto ha":`${late.length} prospect aperti hanno`} la data di chiusura scaduta</b> (valore pesato ${fmtD(sumA(late.map(weighted)),1)}) · <button type="button" class="d-lnk" data-go="late">vedi nel tab Prospect</button>
     <span class="d-det">${late.slice(0,5).map(p=>`<button type="button" class="d-lnk" data-p="${esc(p.id)}">${esc(p.name)}</button> · ${esc(p.fase)} · doveva chiudersi il ${fmtDay(p.closeDate)} (${ago(p.closeDate)})`).join(" &nbsp;·&nbsp; ")}${late.length>5?` &nbsp;·&nbsp; + altri ${late.length-5}`:""}</span></span></div>`;
-  if(D.later.length)w+=`<div class="d-warn"><span aria-hidden="true">⚠️</span><span>${D.later.length===1?"1 cliente ha":`${D.later.length} clienti hanno`} ricavi ${y} ma la data di chiusura contratto dopo il ${y}: non ${D.later.length===1?"è":"sono"} nel burn down · ${D.later.slice(0,5).map(a=>`<button type="button" class="d-lnk" data-a="${esc(a.id)}">${esc(a.name)}</button>`).join(", ")}</span></div>`;
+  if(D.later.length)w+=`<div class="d-warn"><span aria-hidden="true">⚠️</span><span>${D.later.length===1?"1 contratto ha":`${D.later.length} contratti hanno`} ricavi ${y} ma la data di chiusura dopo il ${y}: non ${D.later.length===1?"è":"sono"} nel burn down · ${D.later.slice(0,5).map(x=>`<button type="button" class="d-lnk" data-a="${esc(x.a.id)}" data-c="${esc(x.c.id)}">${esc(x.name)}</button>`).join(", ")}</span></div>`;
   $("dWarn").innerHTML=w;
   // burn down
   $("c2T").textContent=`Burn down budget ${y}`;
-  $("c2S").textContent=`Ogni cliente scala i suoi ricavi ${y} nel mese della data di chiusura contratto; chiusure prima del ${y} e clienti senza data contano a gennaio`+(D.noDate?` (oggi ${D.noDate} senza data)`:"")+" · k€";
+  $("c2S").textContent=`Ogni contratto scala i suoi ricavi ${y} nel mese della sua data di chiusura; contratti chiusi prima del ${y} o senza data contano a gennaio`+(D.noDate?` (oggi ${D.noDate} senza data)`:"")+" · k€";
   let R=null;
   if(b==null){$("c2").innerHTML=`<text x="380" y="150" text-anchor="middle" class="val">Imposta il budget ${esc(y)} per vedere il burn down</text>`;$("c2")._label=()=>""}
   else R=burn($("c2"),D,y);
@@ -910,7 +983,7 @@ $("dYear").addEventListener("change",e=>{dYear=e.target.value;dSel=null;$("bud")
 $("vDash").addEventListener("click",e=>{
   const go=e.target.closest("[data-go]"),a=e.target.closest("[data-a]"),p=e.target.closest("[data-p]");
   if(go){Object.assign(pst,{special:go.dataset.go,fase:[...APERTE],due:false});setTab("prospect",true);render();return}
-  if(a){const x=A.find(v=>v.id===a.dataset.a);if(x)openDr(x);return}
+  if(a){const x=A.find(v=>v.id===a.dataset.a);if(x)openDr(x,a.dataset.c);return}
   if(p){const x=P.find(v=>v.id===p.dataset.p);if(x)openPr(x);return}
   if(e.target.closest("[data-dclose]")){dSel=null;renderDash()}
 });
@@ -1280,3 +1353,5 @@ $("imp").addEventListener("drop",e=>{e.preventDefault();const f=e.dataTransfer.f
 // avvio: se la sessione è valida si entra direttamente
 fetch("/api/me",{credentials:"same-origin"}).then(r=>r.ok?r.json():null).then(d=>d?showApp():showLogin()).catch(showLogin);
 }
+// il burn down si adatta alla larghezza: ridisegnato quando cambia la finestra
+let rzT;addEventListener("resize",()=>{clearTimeout(rzT);rzT=setTimeout(()=>{if(tab==="dashboard")renderDash()},150)});
