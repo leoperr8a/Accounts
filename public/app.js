@@ -25,7 +25,7 @@ let A=[],P=[],L=[],lEditing=null,pickL="",editing=null,pEditing=null,pickQ="",pi
 // Filtri: ogni filtro è l'elenco dei valori scelti (vuoto = nessun filtro). Solo la fase dei prospect ha
 // un valore di partenza: le 4 fasi aperte. sort = colonna scelta ("" = ordine predefinito), dir = 1 crescente / -1 decrescente.
 // Filtri e ordinamento non vengono salvati: ricaricando la pagina si riparte da zero.
-const st={q:"",quad:[],owner:[],stato:[],target:[],n:[],name:[],curr:[],rev:[],sort:"",dir:1};
+const st={q:"",quad:[],owner:[],stato:[],target:[],n:[],name:[],sub:[],act:[],curr:[],rev:[],sort:"",dir:1};
 const pst={q:"",fase:[...APERTE],owner:[],fonte:[],name:[],valore:[],prob:[],w:[],next:[],close:[],due:false,special:"",sort:"",dir:1};
 const lst={q:"",name:[],contact:[],role:[],email:[],prodotti:[],owner:[],fonte:[],stato:[...LAPERTI],sort:"",dir:1};
 let BUD={},dYear=null,dSel=null,revWork={},revYear="",revAuto=false;
@@ -116,6 +116,7 @@ function uVals(all,fn,num){const s=new Set(all.map(fn).map(v=>v==null||v===""?VU
 const inOrder=(list,all,fn)=>{const s=new Set(all.map(fn));return list.filter(x=>s.has(x))};
 const KB=["fino a 50 k€","50–100 k€","100–250 k€","250–500 k€","oltre 500 k€"];
 const kBand=v=>v==null||v===""||isNaN(+v)?VUOTO:+v<=50?KB[0]:+v<=100?KB[1]:+v<=250?KB[2]:+v<=500?KB[3]:KB[4];
+const subV=a=>a.sub&&a.sub!=="-"&&a.sub!=="NA"?a.sub:VUOTO;
 const pProbV=p=>p.valore!=null||p.prob!=null?probOf(p)+"%":VUOTO;
 const pWV=p=>p.valore!=null?kBand(weighted(p)):VUOTO;
 const NEXTB=["Scaduta","Oggi","Entro 7 giorni","Oltre 7 giorni","Senza data","Chiuso (vinto o perso)"];
@@ -143,6 +144,8 @@ const MS={
   pClose:{o:pst,k:"close",l:"Chiusura prevista",opts:()=>{const s=new Set(P.map(pCloseV));return["Scaduta",...[...s].filter(x=>/^Q/.test(x)).sort((a,b)=>a.slice(3)-b.slice(3)||a[1]-b[1]),VUOTO].filter(x=>s.has(x))},v:pCloseV,all:()=>P},
   fN:{o:st,k:"n",l:"#",opts:()=>uVals(A,a=>a.n?String(a.n):VUOTO,true),v:a=>a.n?String(a.n):VUOTO,all:()=>A},
   fName:{o:st,k:"name",l:"Cliente",opts:()=>uVals(A,a=>a.name),v:a=>a.name,all:()=>A},
+  fSub:{o:st,k:"sub",l:"Sub contractor",opts:()=>uVals(A,subV),v:subV,all:()=>A},
+  fAct:{o:st,k:"act",l:"Azione",opts:()=>inOrder([...Q.map(q=>q.a),VUOTO],A,a=>act(quad(a))||VUOTO),v:a=>act(quad(a))||VUOTO,all:()=>A},
   fCurr:{o:st,k:"curr",l:"Owner attuale",opts:()=>uVals(A,a=>a.curr||VUOTO),v:a=>a.curr||VUOTO,all:()=>A},
   fRev:{o:st,k:"rev",l:"Ricavi",opts:()=>inOrder([...KB,VUOTO],A,a=>kBand(revTot(a,dYear))),v:a=>kBand(revTot(a,dYear)),all:()=>A},
   // pipeline non qualificata: un filtro per colonna; i valori vuoti si filtrano come "(vuoto)"
@@ -168,7 +171,7 @@ function msLabel(m){const s=m.o[m.k];
   else if(!s.length)return"Tutti";
   return s.length<=2?s.join(", "):`${s.length} selezionati`}
 function msDraw(id){
-  const m=MS[id],s=m.o[m.k],on=m.def?!same(s,m.def):s.length>0,open=msOpen===id,box=$(id);
+  const m=MS[id],s=m.o[m.k],on=m.def?!same(s,m.def):s.length>0,open=msOpen===id,box=$(id);if(!box)return;
   box.innerHTML=`<button type="button" class="${on?"on":""}" data-ms aria-haspopup="true" aria-expanded="${open}" title="${esc(m.l)}: ${esc(msLabel(m))}"><span>${esc(m.l)}: <b>${esc(msLabel(m))}</b></span></button>`
     +(open?`<div class="pop" role="group" aria-label="Filtra per ${esc(m.l.toLowerCase())}">${msBody(id)}</div>`:"");
   if(open)popFit(box.querySelector(".pop"),box);
@@ -207,7 +210,7 @@ document.addEventListener("change",e=>{
 });
 document.addEventListener("keydown",e=>{if(e.key!=="Escape")return;if(hm){e.stopPropagation();hmClose(true)}else if(msOpen){e.stopPropagation();msClose(true)}},true);
 // ricerca dentro un menu lungo: nasconde le voci che non corrispondono (le scelte restano)
-function msSearch(inp){const q=inp.value.trim().toLowerCase();for(const l of inp.closest(".pop").querySelectorAll("label"))l.hidden=!!q&&!l.textContent.toLowerCase().includes(q)}
+function msSearch(inp){const q=inp.value.trim().toLowerCase();for(const l of inp.closest(".msx,.pop").querySelectorAll("label"))l.hidden=!!q&&!l.textContent.toLowerCase().includes(q)}
 document.addEventListener("input",e=>{if(e.target.matches(".pop .ps"))msSearch(e.target)});
 
 // Colonne ordinabili: etichetta e valore da confrontare (null = vuoto, sempre in fondo).
@@ -217,7 +220,7 @@ const who=v=>v&&v!=="TBD"?v:null;
 const SORT={
   clienti:{o:st,def:"Predefinito (#)",th:"#vClienti thead",cols:{
     n:["#",a=>a.n||null],name:["Cliente",a=>a.name],quad:["Quadrante",a=>idx(QUADS,quad(a))],target:["Quadrante target",a=>idx(QUADS,a.target)],
-    curr:["Owner attuale",a=>who(a.curr)],future:["Future owner",a=>who(a.future)],stato:["Stato",a=>idx(STATI,a.stato||"Attivo")],rev:[()=>`Ricavi ${dYear}`,a=>revTot(a,dYear)]}},
+    act:["Azione",a=>act(quad(a))||null],curr:["Owner attuale",a=>who(a.curr)],future:["Future owner",a=>who(a.future)],stato:["Stato",a=>idx(STATI,a.stato||"Attivo")],rev:[()=>`Ricavi ${dYear}`,a=>revTot(a,dYear)]}},
   lead:{o:lst,def:"Predefinito (Azienda A→Z)",th:"#lTable thead",bar:"lSort",unit:"lead",cols:{
     name:["Azienda",x=>x.name],contact:["Referente",x=>x.contact],role:["Ruolo",x=>x.role],email:["Mail referente",x=>x.email],
     prodotti:["Prodotto di interesse",x=>(x.prodotti||[]).join(", ")],owner:["Owner",x=>who(x.owner)],fonte:["Fonte",x=>x.fonte||null],stato:["Stato",x=>idx(LEAD_STATI,x.stato)]}},
@@ -235,32 +238,71 @@ function sortRows(rows,view){
     return (typeof x==="number"&&typeof y==="number"?x-y:String(x).localeCompare(String(y),"it",{sensitivity:"base",numeric:true}))*S.o.dir});
 }
 // Filtri nelle intestazioni (stile Excel): colonna → filtro; colonne di testo ordinate "dalla A alla Z"
-const FIDS={clienti:["fN","fName","fQuad","fTarget","fCurr","fOwner","fStato","fRev"],lead:LMS,prospect:["pName","pFase","pOwner","pFonte","pVal","pProb","pW","pNext","pClose"]};
-const COLF={clienti:{n:"fN",name:"fName",quad:"fQuad",target:"fTarget",curr:"fCurr",future:"fOwner",stato:"fStato",rev:"fRev"},lead:{name:"lName",contact:"lContact",role:"lRole",email:"lEmail",prodotti:"lProd",owner:"lOwner",fonte:"lFonte",stato:"lStato"},
+const FIDS={clienti:["fN","fName","fSub","fQuad","fAct","fTarget","fCurr","fOwner","fStato","fRev"],lead:LMS,prospect:["pName","pFase","pOwner","pFonte","pVal","pProb","pW","pNext","pClose"]};
+const COLF={clienti:{n:"fN",name:["fName","fSub"],quad:"fQuad",act:"fAct",target:"fTarget",curr:"fCurr",future:"fOwner",stato:"fStato",rev:"fRev"},lead:{name:"lName",contact:"lContact",role:"lRole",email:"lEmail",prodotti:"lProd",owner:"lOwner",fonte:"lFonte",stato:"lStato"},
   prospect:{name:"pName",fase:"pFase",owner:"pOwner",fonte:"pFonte",valore:"pVal",prob:"pProb",w:"pW",next:"pNext",close:"pClose"}};
-const TXT={clienti:["name","curr","future"],lead:["name","contact","role","email","prodotti","owner","fonte"],prospect:["name","owner","fonte"]};
+const TXT={clienti:["name","act","curr","future"],lead:["name","contact","role","email","prodotti","owner","fonte"],prospect:["name","owner","fonte"]};
 // un filtro restringe davvero se non mostra tutto (lo stato dei lead parte già da "Aperti")
 const msActive=id=>{const m=MS[id],s=m.o[m.k];return m.def?!same(s,m.opts()):s.length>0};
 let hm=null;   // menu di intestazione aperto: {view,k}
+const CNT={};   // righe mostrate per vista, per "Mostra N" del pannello
+
+// ---------- pannello Filtri (Kanban e tabelle da telefono) ----------
+let fpView="";
+const UNIT={lead:"lead",prospect:"prospect",clienti:"account"};
+// nel Kanban le fasi sono già le colonne: niente filtro Fase
+const fpIds=view=>FIDS[view].filter(id=>!(id==="pFase"&&pView==="kanban"));
+function fpDraw(){
+  const d=$("fp"),view=fpView,b=d.querySelector(".fp-b"),top=b?b.scrollTop:0,
+    qs=Object.fromEntries([...d.querySelectorAll("[data-fs]")].map(i=>[i.dataset.fs,i.value])),foc=document.activeElement,fk=d.contains(foc)?(foc.dataset.fv!=null?`[data-fid="${foc.closest("[data-fid]").dataset.fid}"] [data-fv="${CSS.escape(foc.dataset.fv)}"]`:foc.dataset.fs?`[data-fs="${foc.dataset.fs}"]`:foc.matches("[data-fq]")?`[data-fid="${foc.closest("[data-fid]").dataset.fid}"] [data-fq="${foc.dataset.fq}"]`:""):"";
+  d.innerHTML=`<div class="fp-h"><h2 id="fpT">Filtri</h2><button type="button" class="fp-x" data-fclose aria-label="Chiudi">✕</button></div>
+  <div class="fp-b">${fpIds(view).map(id=>{const m=MS[id],s=m.o[m.k],O=m.opts(),cnt=o=>m.all().filter(r=>msVals(m,r).includes(o)).length,long=O.length>12;
+    return `<section class="fp-g" data-fid="${id}"><h3>${esc(m.l)}<span class="qa">${(m.quick||[["Tutti",[]]]).map(([l],i)=>`<button type="button" data-fq="${i}">${l}</button>`).join("")}</span></h3>
+    ${long?`<input type="search" data-fs="${id}" placeholder="Cerca in ${esc(m.l.toLowerCase())}…" aria-label="Cerca in ${esc(m.l.toLowerCase())}">`:""}
+    <div class="fp-v${long?" long":""}">${O.map(o=>`<button type="button" data-fv="${esc(o)}" aria-pressed="${s.includes(o)}">${esc(o)}<em>${cnt(o)}</em></button>`).join("")}</div></section>`}).join("")}</div>
+  <div class="fp-f"><button type="button" class="lnk" data-fclr>Azzera tutto</button><button type="button" class="btn pri" data-fclose>Mostra ${CNT[view]??0} ${UNIT[view]}</button></div>`;
+  for(const [k,v] of Object.entries(qs)){const i=d.querySelector(`[data-fs="${k}"]`);if(i&&v){i.value=v;fpSearch(i)}}
+  d.querySelector(".fp-b").scrollTop=top;if(fk)d.querySelector(fk)?.focus();
+}
+function fpSearch(i){const q=i.value.trim().toLowerCase();for(const b of i.closest(".fp-g").querySelectorAll("[data-fv]"))b.hidden=!!q&&!b.dataset.fv.toLowerCase().includes(q)}
+function fpOpen(view){fpView=view;msClose();hm=null;fpDraw();$("fp").showModal();$("fp").querySelector(".fp-x").focus()}
+document.addEventListener("click",e=>{const b=e.target.closest("[data-fp]");if(b)fpOpen(b.dataset.fp)});
+$("fp").addEventListener("click",e=>{
+  const d=$("fp");if(e.target===d){d.close();return}   // clic sullo sfondo
+  if(e.target.closest("[data-fclose]")){d.close();return}
+  if(e.target.closest("[data-fclr]")){resetF(fpView);sortRefresh(fpView);return}
+  const g=e.target.closest("[data-fid]");if(!g)return;const id=g.dataset.fid,m=MS[id];
+  const q=e.target.closest("[data-fq]");if(q){m.o[m.k]=[...(m.quick||[[0,[]]])[+q.dataset.fq][1]];msRefresh(id);return}
+  const v=e.target.closest("[data-fv]");if(!v)return;const val=v.dataset.fv,s=m.o[m.k];
+  let nx=s.includes(val)?s.filter(x=>x!==val):[...s,val];
+  if(!m.def&&nx.length===m.opts().length)nx=[];   // tutti scelti = nessun filtro
+  m.o[m.k]=nx;msRefresh(id);
+});
+$("fp").addEventListener("input",e=>{if(e.target.matches("[data-fs]"))fpSearch(e.target)});
+$("fp").addEventListener("close",()=>{const v=fpView;fpView="";document.querySelector(`[data-fp="${v}"]`)?.focus()});
 function hmClose(focus){if(!hm)return;const {view,k}=hm;hm=null;sortRefresh(view);if(focus)document.querySelector(`${SORT[view].th} [data-sort="${k}"]`)?.focus()}
 function drawSort(view,n,tot){
   const S=SORT[view],o=S.o,bar=$(S.bar||(view==="clienti"?"cSort":"pSort"));
-  for(const th of document.querySelectorAll(`${S.th} th[data-s]`)){const k=th.dataset.s,on=o.sort===k,fid=COLF[view][k],b=th.querySelector("[data-sort]");
+  for(const th of document.querySelectorAll(`${S.th} th[data-s]`)){const k=th.dataset.s,on=o.sort===k,fids=[].concat(COLF[view][k]||[]),b=th.querySelector("[data-sort]");
     th.setAttribute("aria-sort",on?(o.dir>0?"ascending":"descending"):"none");th.querySelector(".ar").textContent=on?(o.dir>0?"▲":"▼"):"";
     if(!b.querySelector(".fi"))b.insertAdjacentHTML("beforeend",`<span class="fi" aria-hidden="true">▾</span>`);
-    th.classList.toggle("flt",!!fid&&msActive(fid));
+    th.classList.toggle("flt",fids.some(msActive));
     const open=!!hm&&hm.view===view&&hm.k===k;b.setAttribute("aria-haspopup","true");b.setAttribute("aria-expanded",String(open));
     th.querySelector(".hpop")?.remove();
     if(open){const t=TXT[view].includes(k),lab=colLabel(S.cols[k]);
-      th.insertAdjacentHTML("beforeend",`<div class="pop hpop${fid?" msx":""}" ${fid?`data-mid="${fid}"`:""} role="group" aria-label="Ordina e filtra ${esc(lab)}">
+      th.insertAdjacentHTML("beforeend",`<div class="pop hpop" role="group" aria-label="Ordina e filtra ${esc(lab)}">
         <div class="tt">Ordina</div>
         <button type="button" class="hs${on&&o.dir>0?" on":""}" data-hs="1">↑ ${t?"Dalla A alla Z":"Crescente"}</button>
         <button type="button" class="hs${on&&o.dir<0?" on":""}" data-hs="-1">↓ ${t?"Dalla Z alla A":"Decrescente"}</button>
         ${on?`<button type="button" class="hs" data-hs="0">Ordine predefinito</button>`:""}
-        ${fid?`<div class="tt sep">Filtra ${esc(lab.toLowerCase())}</div>${msBody(fid)}`:""}</div>`);
+        ${fids.map(id=>`<div class="msx" data-mid="${id}"><div class="tt sep">Filtra ${esc(MS[id].l.toLowerCase())}</div>${msBody(id)}</div>`).join("")}</div>`);
       popFit(th.querySelector(".hpop"),th)}
   }
-  const chips=FIDS[view].filter(msActive).map(id=>{const m=MS[id];return `<span class="fchip">${esc(m.l)}: <b>${esc(msLabel(m))}</b><button type="button" data-chip="${id}" aria-label="Togli il filtro ${esc(m.l)}">×</button></span>`}).join("");
+  CNT[view]=n;
+  const fb=document.querySelector(`[data-fp="${view}"]`),nAct=fpIds(view).filter(msActive).length;
+  fb.innerHTML=`⚲ Filtri${nAct?` <b>${nAct}</b>`:""}`;fb.classList.toggle("on",nAct>0);
+  if(fpView===view&&$("fp").open)fpDraw();
+  const chips=fpIds(view).filter(msActive).map(id=>{const m=MS[id];return `<span class="fchip">${esc(m.l)}: <b>${esc(msLabel(m))}</b><button type="button" data-chip="${id}" aria-label="Togli il filtro ${esc(m.l)}">×</button></span>`}).join("");
   bar.innerHTML=`<span class="fchips">${chips?`<span class="sm">Filtri:</span>${chips}`:`<span class="sm">Clicca un'intestazione per ordinare o filtrare</span>`}</span><label>Ordina per <select data-sk aria-label="Ordina per"><option value="">${S.def}</option>${Object.entries(S.cols).map(([k,c])=>`<option value="${k}" ${o.sort===k?"selected":""}>${esc(colLabel(c))}</option>`).join("")}</select></label>
     <button type="button" class="dir" data-sd ${o.sort?"":"disabled"} aria-label="Direzione: ${o.sort&&o.dir<0?"decrescente":"crescente"}">${o.sort&&o.dir<0?"▼ Decrescente":"▲ Crescente"}</button>
     <span class="cnt">${n} di ${tot} ${S.unit||(view==="clienti"?"account":"prospect")}</span>`;
@@ -562,7 +604,7 @@ function kCard(p,t0){
 }
 function renderKanban(){
   const kb=pView==="kanban";
-  $("board").hidden=$("kInfo").hidden=!kb;$("vProspect").classList.toggle("xl",!kb);$("pTable").hidden=$("pNote").hidden=$("pPhases").hidden=$("pFase").hidden=kb;
+  $("board").hidden=$("kInfo").hidden=!kb;$("vProspect").classList.toggle("xl",!kb);$("pTable").hidden=$("pNote").hidden=$("pPhases").hidden=kb;
   document.querySelectorAll("[data-view]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.view===pView)));
   if(!kb)return null;
   const t0=today(),V=P.filter(p=>kVisible(p,t0));

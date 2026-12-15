@@ -391,8 +391,43 @@ th.flt>button,th.flt>button:hover{color:var(--teal);font-weight:600}th.flt .fi{o
 .fchip b{font-weight:600}
 .fchip button{all:unset;cursor:pointer;width:22px;height:22px;display:inline-grid;place-items:center;border-radius:50%;font-size:15px}
 .fchip button:hover{background:var(--bg)}.fchip button:focus-visible{outline:2px solid var(--teal)}
+.fchips{display:flex;flex-basis:100%}
 @media(min-width:601px){
-.xl .tools .ms{display:none}
 .xl .sortbar>label,.xl .sortbar>.dir{display:none}
-.xl .fchips{display:flex}
+.xl .fchips{flex-basis:auto}
+.xl .fbtn{display:none}
+}
+/* pulsante e pannello Filtri: Kanban e tabelle da telefono */
+.fbtn{min-height:44px;padding:0 14px;border:1px solid var(--rule);border-radius:8px;background:var(--bg);font-size:15px;cursor:pointer;display:inline-flex;gap:6px;align-items:center;white-space:nowrap}
+.fbtn.on{border-color:var(--teal);background:var(--retb);color:var(--teal);font-weight:600}
+.fbtn b{background:var(--teal);color:var(--bg);border-radius:99px;font-size:12px;padding:0 7px;line-height:20px}
+.fbtn:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+.fp{border:0;padding:0;margin:0 0 0 auto;width:min(420px,100vw);max-width:100vw;height:100dvh;max-height:100dvh;background:var(--bg);color:var(--ink);box-shadow:-10px 0 30px rgb(0 0 0/.15)}
+.fp[open]{display:flex;flex-direction:column}
+.fp::backdrop{background:rgb(0 0 0/.3)}
+.fp-h{display:flex;justify-content:space-between;align-items:center;padding:14px 20px;border-bottom:1px solid var(--rule)}
+.fp-h h2{margin:0;font-size:19px}
+.fp-x{all:unset;cursor:pointer;width:40px;height:40px;display:grid;place-items:center;border-radius:8px;font-size:18px}
+.fp-x:hover{background:var(--soft)}.fp-x:focus-visible{outline:3px solid var(--teal)}
+.fp-b{flex:1;overflow:auto;padding:0 20px}
+.fp-g{border-bottom:1px solid var(--rule);padding:14px 0}
+.fp-g h3{font-size:14px;margin:0 0 8px;display:flex;gap:10px;align-items:baseline}
+.fp-g .qa{margin-left:auto;display:flex;gap:10px}
+.fp-g .qa button{all:unset;cursor:pointer;color:var(--teal);font-size:13px;font-weight:600}
+.fp-g .qa button:focus-visible{outline:2px solid var(--teal)}
+.fp-g input{width:100%;min-height:38px;border:1px solid var(--rule);border-radius:8px;padding:0 10px;margin:0 0 8px;background:var(--bg)}
+.fp-v{display:flex;flex-wrap:wrap;gap:6px}
+.fp-v.long{max-height:230px;overflow:auto;padding:2px}
+.fp-v button{all:unset;box-sizing:border-box;cursor:pointer;border:1px solid var(--rule);border-radius:99px;padding:6px 12px;font-size:14px;line-height:1.3;max-width:100%;overflow-wrap:anywhere}
+.fp-v button[aria-pressed=true]{background:var(--teal);border-color:var(--teal);color:var(--bg)}
+.fp-v button:focus-visible{outline:3px solid var(--teal);outline-offset:1px}
+.fp-v button[hidden]{display:none}
+.fp-v em{font-style:normal;opacity:.7;font-size:12px;margin-left:6px}
+.fp-f{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 20px calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--rule)}
+.fp-f .lnk{all:unset;cursor:pointer;color:var(--teal);font-weight:600;font-size:15px}
+.fp-f .lnk:focus-visible{outline:2px solid var(--teal)}
+@media(max-width:600px){
+.fp{margin:auto 0 0;width:100vw;height:auto;max-height:85dvh;border-radius:16px 16px 0 0;box-shadow:0 -10px 30px rgb(0 0 0/.2)}
+.fp-b,.fp-h,.fp-f{padding-left:16px;padding-right:16px}
+.tools input[type=search]{flex:1 1 150px}
 }

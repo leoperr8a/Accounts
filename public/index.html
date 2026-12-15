@@ -53,19 +53,12 @@
     </section>
     <div class="tools">
       <input id="q" type="search" placeholder="Cerca cliente, sub contractor, owner, note…" aria-label="Cerca">
-      <div class="ms" id="fN"></div>
-      <div class="ms" id="fName"></div>
-      <div class="ms" id="fQuad"></div>
-      <div class="ms" id="fTarget"></div>
-      <div class="ms" id="fCurr"></div>
-      <div class="ms" id="fOwner"></div>
-      <div class="ms" id="fStato"></div>
-      <div class="ms" id="fRev"></div>
+      <button class="fbtn" type="button" data-fp="clienti">Filtri</button>
       <button class="chipf" id="clr" type="button" hidden>Azzera filtri</button>
     </div>
     <div class="sortbar" id="cSort"></div>
     <table class="stack">
-      <thead><tr><th data-s="n"><button type="button" data-sort="n">#<span class="ar" aria-hidden="true"></span></button></th><th data-s="name"><button type="button" data-sort="name">Cliente<span class="ar" aria-hidden="true"></span></button></th><th data-s="quad"><button type="button" data-sort="quad">Quadrante<span class="ar" aria-hidden="true"></span></button></th><th>Azione</th><th data-s="target"><button type="button" data-sort="target">Quadrante target<span class="ar" aria-hidden="true"></span></button></th><th data-s="curr"><button type="button" data-sort="curr">Owner attuale<span class="ar" aria-hidden="true"></span></button></th><th data-s="future"><button type="button" data-sort="future">Future owner (3 mesi)<span class="ar" aria-hidden="true"></span></button></th><th data-s="stato"><button type="button" data-sort="stato">Stato<span class="ar" aria-hidden="true"></span></button></th><th class="num" data-s="rev"><button type="button" data-sort="rev"><span id="thFc">Ricavi 2027 (k€)</span><span class="ar" aria-hidden="true"></span></button></th></tr></thead>
+      <thead><tr><th data-s="n"><button type="button" data-sort="n">#<span class="ar" aria-hidden="true"></span></button></th><th data-s="name"><button type="button" data-sort="name">Cliente<span class="ar" aria-hidden="true"></span></button></th><th data-s="quad"><button type="button" data-sort="quad">Quadrante<span class="ar" aria-hidden="true"></span></button></th><th data-s="act"><button type="button" data-sort="act">Azione<span class="ar" aria-hidden="true"></span></button></th><th data-s="target"><button type="button" data-sort="target">Quadrante target<span class="ar" aria-hidden="true"></span></button></th><th data-s="curr"><button type="button" data-sort="curr">Owner attuale<span class="ar" aria-hidden="true"></span></button></th><th data-s="future"><button type="button" data-sort="future">Future owner (3 mesi)<span class="ar" aria-hidden="true"></span></button></th><th data-s="stato"><button type="button" data-sort="stato">Stato<span class="ar" aria-hidden="true"></span></button></th><th class="num" data-s="rev"><button type="button" data-sort="rev"><span id="thFc">Ricavi 2027 (k€)</span><span class="ar" aria-hidden="true"></span></button></th></tr></thead>
       <tbody id="tb"></tbody>
     </table>
     <p class="note">Tocca una riga per rinominare, cambiare quadrante attuale e target, owner o stato. Ogni modifica viene salvata subito e la vedono tutti. Gli account "Chiuso" restano in elenco ma escono dai conteggi.</p>
@@ -76,14 +69,7 @@
       <div class="figs figs4" id="lFigs"></div>
       <div class="tools">
         <input id="lq" type="search" placeholder="Cerca azienda, referente, mail, prodotto, note…" aria-label="Cerca lead">
-        <div class="ms" id="lName"></div>
-        <div class="ms" id="lContact"></div>
-        <div class="ms" id="lRole"></div>
-        <div class="ms" id="lEmail"></div>
-        <div class="ms" id="lProd"></div>
-        <div class="ms" id="lOwner"></div>
-        <div class="ms" id="lFonte"></div>
-        <div class="ms" id="lStato"></div>
+        <button class="fbtn" type="button" data-fp="lead">Filtri</button>
         <button class="chipf" id="lClr" type="button" hidden>Azzera filtri</button>
         <button class="btn push" id="impBtn" type="button">⇪ Importa CSV / Excel</button>
       </div>
@@ -102,15 +88,7 @@
       <div class="tools">
         <div class="k-seg" role="group" aria-label="Vista dei prospect"><button type="button" data-view="table" aria-pressed="true">Tabella</button><button type="button" data-view="kanban" aria-pressed="false">Kanban<span class="k-beta">BETA</span></button></div>
         <input id="pq" type="search" placeholder="Cerca azienda, referente, owner, prossima azione, note…" aria-label="Cerca prospect">
-        <div class="ms" id="pName"></div>
-        <div class="ms" id="pFase"></div>
-        <div class="ms" id="pOwner"></div>
-        <div class="ms" id="pFonte"></div>
-        <div class="ms" id="pVal"></div>
-        <div class="ms" id="pProb"></div>
-        <div class="ms" id="pW"></div>
-        <div class="ms" id="pNext"></div>
-        <div class="ms" id="pClose"></div>
+        <button class="fbtn" type="button" data-fp="prospect">Filtri</button>
         <button class="chipf" id="pSpec" type="button" hidden></button>
         <button class="chipf" id="pClr" type="button" hidden>Azzera filtri</button>
         <button class="btn push" id="nBtn" type="button">🔔 Notifiche</button>
@@ -274,6 +252,8 @@
 </aside>
 
 <!-- Import lead da CSV / Excel -->
+<!-- pannello Filtri: Kanban e tabelle da telefono (su PC le tabelle usano i menu delle intestazioni) -->
+<dialog class="fp" id="fp" aria-labelledby="fpT"></dialog>
 <dialog class="imp" id="imp" aria-labelledby="impT"></dialog>
 <input type="file" id="impFile" accept=".csv,.txt,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
 
