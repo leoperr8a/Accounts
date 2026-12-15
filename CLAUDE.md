@@ -25,6 +25,7 @@ Sito "Account Portfolio Review" di Techstar, pubblicato su Vercel.
 - Pipeline (Prospect) e Ricavi (Clienti: solo contratti firmati) restano separati: non sommarli in un unico totale. Unica eccezione voluta: la "copertura budget" della Dashboard, (ricavi + pipeline pesata) / budget, sempre etichettata come tale.
 - Ricavi per quarter: `rev` dell'account (`{ "2027": [q1,q2,q3,q4] }`); `forecast` resta come somma del 2027 per compatibilità.
 - Filtri delle tabelle: stato in `st` (Clienti) e `pst` (Prospect) come elenchi di valori (vuoto = nessun filtro; `pst.fase` parte dalle fasi aperte), descritti in `MS`; colonne ordinabili in `SORT`. Non vengono salvati.
+- Navigazione: su desktop tab in alto; sotto i 600px la stessa `nav.tabs` diventa una barra fissa in basso (icona `.ti` + nome breve `.ts`, il nome lungo `.tl` è nascosto). I conteggi `.tn` sono solo numeri: le parentesi le aggiunge il CSS.
 - Lead e prospect usano gli stessi nomi di campo (`name`, `contact`, `role`, `email`, `prodotti`, `owner`, `fonte`, `note`) e le stesse etichette: un campo nuovo comune va aggiunto a entrambi (`cleanLead` / `cleanProspect`) e passato nella conversione.
 - L'import dei lead non cancella mai: aggiunge, oppure sovrascrive un lead solo se l'utente lo sceglie per quel duplicato.
 - Interfaccia e messaggi sono in italiano.
