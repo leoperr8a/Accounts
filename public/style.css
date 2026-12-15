@@ -507,3 +507,19 @@ th.flt>button,th.flt>button:hover{color:var(--teal);font-weight:600}th.flt .fi{o
 .imp-t tr.hs-ask td{background:var(--adpb)}
 .hs-why{font-size:12px;color:var(--mut);margin-top:3px;max-width:240px}
 .imp-t td.num{text-align:right;white-space:nowrap}
+/* burn down */
+.d-wide{grid-column:1/-1}
+.d-card svg .act{fill:none;stroke:var(--teal);stroke-width:3;stroke-linejoin:round}
+.d-card svg .dot{fill:var(--teal)}
+.d-card svg .ideal{stroke:var(--mut);stroke-width:1.5;stroke-dasharray:6 5;opacity:.7}
+.d-card svg .pipe{fill:none;stroke:light-dark(#b7791f,#e0a84a);stroke-width:2;stroke-dasharray:2 4;stroke-linecap:round}
+.d-card svg .today{stroke:var(--risk);stroke-width:1.5}
+.d-card svg text.tl{fill:var(--risk);font-weight:600}
+.d-card svg text.end{fill:var(--teal);font-weight:700}
+.d-card svg .zero{stroke:var(--ink);stroke-width:1}
+.d-lg i.ln.act{border-top:3px solid var(--teal)}.d-lg i.ln.ideal{border-top:2px dashed var(--mut)}
+.d-lg i.ln.pipe{border-top:2px dotted light-dark(#b7791f,#e0a84a)}.d-lg i.ln.today{border-top:0;border-left:2px solid var(--risk);width:0;height:12px;vertical-align:-2px}
+.d-b1{display:grid;gap:4px;font-size:13px;color:var(--mut);max-width:260px}
+.d-b1 input{min-height:40px;padding:0 10px;border-radius:8px;border:1px solid var(--rule);background:var(--bg)}
+.e-close input{max-width:220px}
+@media(max-width:600px){.stack .c-cl{order:6;font-size:13px;color:var(--mut)}.stack .c-cl::before{content:"· chiusura "}.stack .c-cl:has(.sm){display:none}}
