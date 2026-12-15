@@ -511,7 +511,7 @@ th.flt>button,th.flt>button:hover{color:var(--teal);font-weight:600}th.flt .fi{o
 .d-wide{grid-column:1/-1}
 .d-card svg .act{fill:none;stroke:var(--teal);stroke-width:3;stroke-linejoin:round}
 .d-card svg .dot{fill:var(--teal)}
-.d-card svg .ideal{stroke:var(--mut);stroke-width:1.5;stroke-dasharray:6 5;opacity:.7}
+.d-card svg .ideal{fill:none;stroke:var(--mut);stroke-width:1.5;stroke-dasharray:6 5;opacity:.7}
 .d-card svg .pipe{fill:none;stroke:light-dark(#b7791f,#e0a84a);stroke-width:2;stroke-dasharray:2 4;stroke-linecap:round}
 .d-card svg .today{stroke:var(--risk);stroke-width:1.5}
 .d-card svg text.tl{fill:var(--risk);font-weight:600}

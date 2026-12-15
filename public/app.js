@@ -903,7 +903,9 @@ function burn(svg,D,y){
   for(let t=Math.ceil(lo/step)*step;t<=hi+1e-9;t+=step)s+=`<line class="g" x1="${L}" x2="${W-R}" y1="${yy(t)}" y2="${yy(t)}"/><text x="${L-8}" y="${yy(t)+4}" text-anchor="end">${fmtK(t)}</text>`;
   if(lo<0)s+=`<line class="zero" x1="${L}" x2="${W-R}" y1="${yy(0)}" y2="${yy(0)}"/>`;
   MN.forEach((m,i)=>s+=`<text x="${(x(i)+x(i+1))/2}" y="${H-10}" text-anchor="middle">${m}</text>`);
-  s+=`<line class="ideal" x1="${x(0)}" y1="${yy(b)}" x2="${x(12)}" y2="${yy(0)}"/>`;
+  // ritmo ideale anticipato: residuo = budget × (1 − mese/12)², cioè 44% firmato a marzo, 75% a giugno, 94% a settembre
+  const idl=[...Array(13)].map((_,m)=>r1(b*(1-m/12)**2));
+  s+=`<polyline class="ideal" points="${pts(idl)}"/>`;
   if(D.pm.some(v=>v>0))s+=`<polyline class="pipe" points="${pts(pr)}"/>`;
   s+=`<polyline class="act" points="${pts(res)}"/>`+res.map((v,i)=>`<circle class="dot" cx="${x(i)}" cy="${yy(v)}" r="3.5"/>`).join("");
   const t0=today(),ty=t0.slice(0,4);
@@ -913,7 +915,7 @@ function burn(svg,D,y){
   for(let i=0;i<12;i++){const on=!!(dSel&&dSel.key==="rev"&&dSel.i===i);
     s+=`<rect class="hit${on?" on":""}" x="${x(i)+1}" y="${T}" width="${pw/12-2}" height="${ph}" rx="4" data-key="rev" data-i="${i}" tabindex="0" role="button" aria-pressed="${on}" aria-label="${esc(`${MNL[i]} ${y}: firmati ${fmtD(D.sig[i],1)}, budget residuo a fine mese ${fmtD(res[i+1],1)}. Premi Invio per l'elenco.`)}"/>`}
   svg.innerHTML=s;
-  svg._label=i=>`<b>${MN[i]} ${y}</b><br>Firmati nel mese: ${fmtD(D.sig[i],1)}<br>Budget residuo a fine mese: ${fmtD(res[i+1],1)}`
+  svg._label=i=>`<b>${MN[i]} ${y}</b><br>Firmati nel mese: ${fmtD(D.sig[i],1)}<br>Budget residuo a fine mese: ${fmtD(res[i+1],1)}<br>Ritmo ideale: residuo ${fmtD(idl[i+1],1)} (${Math.round(100-idl[i+1]/Math.max(b,1e-9)*100)}% firmato)`
     +(D.pm[i]?`<br>Pipeline pesata nel mese: ${fmtD(D.pm[i],1)}<br>Residuo con pipeline: ${fmtD(pr[i+1],1)}`:"")
     +(D.sIt[i].length?`<div class="hd">Contratti</div>`+topList(D.sIt[i],tipRow):"")+(D.pmIt[i].length?`<div class="hd">Prospect (pesato)</div>`+topList(D.pmIt[i],tipRow,3):"")+`<div class="more">Clic per l'elenco completo</div>`;
   return {res,pr};
