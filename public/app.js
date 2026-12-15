@@ -303,7 +303,7 @@ function drawSort(view,n,tot){
   fb.innerHTML=`⚲ Filtri${nAct?` <b>${nAct}</b>`:""}`;fb.classList.toggle("on",nAct>0);
   if(fpView===view&&$("fp").open)fpDraw();
   const chips=fpIds(view).filter(msActive).map(id=>{const m=MS[id];return `<span class="fchip">${esc(m.l)}: <b>${esc(msLabel(m))}</b><button type="button" data-chip="${id}" aria-label="Togli il filtro ${esc(m.l)}">×</button></span>`}).join("");
-  bar.innerHTML=`<span class="fchips">${chips?`<span class="sm">Filtri:</span>${chips}`:`<span class="sm">Clicca un'intestazione per ordinare o filtrare</span>`}</span><label>Ordina per <select data-sk aria-label="Ordina per"><option value="">${S.def}</option>${Object.entries(S.cols).map(([k,c])=>`<option value="${k}" ${o.sort===k?"selected":""}>${esc(colLabel(c))}</option>`).join("")}</select></label>
+  bar.innerHTML=`<span class="fchips">${chips?`<span class="sm">Filtri:</span>${chips}`:`<span class="sm fhint">Clicca un'intestazione per ordinare o filtrare</span>`}</span><label>Ordina per <select data-sk aria-label="Ordina per"><option value="">${S.def}</option>${Object.entries(S.cols).map(([k,c])=>`<option value="${k}" ${o.sort===k?"selected":""}>${esc(colLabel(c))}</option>`).join("")}</select></label>
     <button type="button" class="dir" data-sd ${o.sort?"":"disabled"} aria-label="Direzione: ${o.sort&&o.dir<0?"decrescente":"crescente"}">${o.sort&&o.dir<0?"▼ Decrescente":"▲ Crescente"}</button>
     <span class="cnt">${n} di ${tot} ${S.unit||(view==="clienti"?"account":"prospect")}</span>`;
 }

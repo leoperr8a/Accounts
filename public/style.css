@@ -361,8 +361,8 @@ th[aria-sort=ascending] .ar,th[aria-sort=descending] .ar{opacity:1;color:var(--t
 #ltb .c-lo{white-space:nowrap}
 
 /* tab: icona e nome breve servono solo alla barra in basso del telefono; le parentesi dei conteggi le mette il CSS */
-.tabs .ti,.tabs .ts{display:none}
-.tabs .tn:not(:empty)::before{content:"("}.tabs .tn:not(:empty)::after{content:")"}
+.tabs .tic,.tabs .ts{display:none}
+
 @media(max-width:600px){
 body:has(#appView:not([hidden])){padding-bottom:calc(64px + env(safe-area-inset-bottom))}
 .tabs{position:fixed;left:0;right:0;bottom:0;top:auto;margin:0;z-index:2;gap:0;overflow:visible;border-bottom:0;border-top:1px solid var(--rule);padding:6px 0 calc(6px + env(safe-area-inset-bottom));box-shadow:0 -2px 10px rgb(0 0 0/.05)}
@@ -431,3 +431,31 @@ th.flt>button,th.flt>button:hover{color:var(--teal);font-weight:600}th.flt .fi{o
 .fp-b,.fp-h,.fp-f{padding-left:16px;padding-right:16px}
 .tools input[type=search]{flex:1 1 150px}
 }
+
+/* tab attivo ben visibile e percorso Lead › Prospect › Clienti (Dashboard separata: è un riepilogo) */
+.tabs .tar{color:var(--mut);user-select:none;flex:none}
+.tabs .tsep{width:1px;align-self:stretch;background:var(--rule);flex:none}
+@media(min-width:601px){
+.tabs{align-items:center;gap:2px;padding:6px 0 8px}
+.tabs button{display:inline-flex;gap:6px;align-items:center;padding:8px 14px;border-radius:10px;border-bottom:0;margin:0}
+.tabs button:hover{background:var(--soft);color:var(--ink)}
+.tabs button[aria-selected=true]{background:var(--teal);color:var(--bg);box-shadow:0 2px 8px light-dark(#0b5d6340,#0008)}
+.tabs button[aria-selected=true] .tn{color:inherit;opacity:.85}
+.tabs button:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+.tabs .tar{font-size:18px;padding:0 2px}
+.tabs .tsep{margin:6px 10px}
+}
+@media(max-width:600px){
+.tabs{align-items:flex-start}
+.tabs button,.tabs button:hover{background:none;box-shadow:none;color:var(--mut);padding:0}
+.tabs button[aria-selected=true]{color:var(--ink)}
+.tabs .tic{display:grid;place-items:center;width:52px;height:30px;border-radius:15px;transition:background .15s}
+.tabs button[aria-selected=true] .tic{background:var(--teal);color:var(--bg)}
+.tabs button[aria-selected=true] .ts{font-weight:800}
+.tabs button[aria-selected=true]::before{content:"";position:absolute;top:-6px;left:22%;right:22%;height:3px;border-radius:0 0 3px 3px;background:var(--teal)}
+.tabs .tar{align-self:center;margin-top:-14px;font-size:13px;width:6px;text-align:center}
+.tabs .tsep{margin:4px 2px 16px}
+.tabs #nLead:not(:empty){left:calc(50% + 12px);top:-3px;z-index:1;box-shadow:0 0 0 2px var(--bg)}
+}
+.fhint{display:none}
+@media(min-width:601px){.xl .fhint{display:inline}}
