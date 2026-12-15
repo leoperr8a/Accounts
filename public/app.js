@@ -1352,6 +1352,6 @@ $("imp").addEventListener("drop",e=>{e.preventDefault();const f=e.dataTransfer.f
 
 // avvio: se la sessione è valida si entra direttamente
 fetch("/api/me",{credentials:"same-origin"}).then(r=>r.ok?r.json():null).then(d=>d?showApp():showLogin()).catch(showLogin);
-}
 // il burn down si adatta alla larghezza: ridisegnato quando cambia la finestra
 let rzT;addEventListener("resize",()=>{clearTimeout(rzT);rzT=setTimeout(()=>{if(tab==="dashboard")renderDash()},150)});
+}
