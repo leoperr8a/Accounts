@@ -75,13 +75,20 @@
       <div class="figs" id="figs"></div>
     </section>
     <div class="tools">
+      <div class="k-seg" role="group" aria-label="Vista dei clienti"><button type="button" data-cview="clienti" aria-pressed="true">Clienti</button><button type="button" data-cview="contratti" aria-pressed="false">Contratti</button></div>
       <input id="q" type="search" placeholder="Cerca cliente, sub contractor, owner, note…" aria-label="Cerca">
       <button class="fbtn" type="button" data-fp="clienti">Filtri</button>
       <button class="chipf" id="clr" type="button" hidden>Azzera filtri</button>
     </div>
     <div class="sortbar" id="cSort"></div>
-    <table class="stack">
-      <thead><tr><th data-s="n"><button type="button" data-sort="n">#<span class="ar" aria-hidden="true"></span></button></th><th data-s="name"><button type="button" data-sort="name">Cliente<span class="ar" aria-hidden="true"></span></button></th><th data-s="quad"><button type="button" data-sort="quad">Quadrante<span class="ar" aria-hidden="true"></span></button></th><th data-s="act"><button type="button" data-sort="act">Azione<span class="ar" aria-hidden="true"></span></button></th><th data-s="target"><button type="button" data-sort="target">Quadrante target<span class="ar" aria-hidden="true"></span></button></th><th data-s="curr"><button type="button" data-sort="curr">Owner attuale<span class="ar" aria-hidden="true"></span></button></th><th data-s="future"><button type="button" data-sort="future">Future owner (3 mesi)<span class="ar" aria-hidden="true"></span></button></th><th data-s="stato"><button type="button" data-sort="stato">Stato<span class="ar" aria-hidden="true"></span></button></th><th class="num" data-s="rev"><button type="button" data-sort="rev"><span id="thFc">Ricavi 2027 (k€)</span><span class="ar" aria-hidden="true"></span></button></th></tr></thead>
+    <!-- Vista Contratti: una riga per contratto di tutti i clienti (i contratti stanno nella scheda del cliente) -->
+    <div id="cBox" hidden>
+      <div class="sortbar"><label class="sm">Firmati nel <select id="cYear" aria-label="Anno di firma"><option value="">tutti gli anni</option></select></label><span class="sm" id="cCount"></span></div>
+      <div class="imp-tw"><table class="ctab" id="cTable"><thead></thead><tbody id="ctb"></tbody></table></div>
+      <p class="note">Ogni contratto sta nella scheda del suo cliente: clic su una riga per aprirla. Clic sull'intestazione di una colonna per ordinare.</p>
+    </div>
+    <table class="stack" id="aTable">
+      <thead><tr><th data-s="n"><button type="button" data-sort="n">#<span class="ar" aria-hidden="true"></span></button></th><th data-s="name"><button type="button" data-sort="name">Cliente<span class="ar" aria-hidden="true"></span></button></th><th data-s="quad"><button type="button" data-sort="quad">Quadrante<span class="ar" aria-hidden="true"></span></button></th><th data-s="act"><button type="button" data-sort="act">Azione<span class="ar" aria-hidden="true"></span></button></th><th data-s="target"><button type="button" data-sort="target">Quadrante target<span class="ar" aria-hidden="true"></span></button></th><th data-s="curr"><button type="button" data-sort="curr">Owner attuale<span class="ar" aria-hidden="true"></span></button></th><th data-s="future"><button type="button" data-sort="future">Future owner (3 mesi)<span class="ar" aria-hidden="true"></span></button></th><th data-s="stato"><button type="button" data-sort="stato">Stato<span class="ar" aria-hidden="true"></span></button></th><th data-s="close"><button type="button" data-sort="close">Firma contratto<span class="ar" aria-hidden="true"></span></button></th><th class="num" data-s="rev"><button type="button" data-sort="rev"><span id="thFc">Ricavi 2027 (k€)</span><span class="ar" aria-hidden="true"></span></button></th></tr></thead>
       <tbody id="tb"></tbody>
     </table>
     <p class="note">Tocca una riga per rinominare, cambiare quadrante attuale e target, owner o stato. Ogni modifica viene salvata subito e la vedono tutti. Gli account "Chiuso" restano in elenco ma escono dai conteggi.</p>
@@ -123,7 +130,7 @@
         <thead><tr><th data-s="name"><button type="button" data-sort="name">Azienda<span class="ar" aria-hidden="true"></span></button></th><th data-s="fase"><button type="button" data-sort="fase">Fase<span class="ar" aria-hidden="true"></span></button></th><th data-s="owner"><button type="button" data-sort="owner">Owner<span class="ar" aria-hidden="true"></span></button></th><th data-s="fonte"><button type="button" data-sort="fonte">Fonte<span class="ar" aria-hidden="true"></span></button></th><th class="num" data-s="valore"><button type="button" data-sort="valore">Valore stimato (k€)<span class="ar" aria-hidden="true"></span></button></th><th class="num" data-s="prob"><button type="button" data-sort="prob">Prob.<span class="ar" aria-hidden="true"></span></button></th><th class="num" data-s="w"><button type="button" data-sort="w">Pesato (k€)<span class="ar" aria-hidden="true"></span></button></th><th data-s="next"><button type="button" data-sort="next">Prossima azione<span class="ar" aria-hidden="true"></span></button></th><th data-s="close"><button type="button" data-sort="close">Chiusura prevista<span class="ar" aria-hidden="true"></span></button></th></tr></thead>
         <tbody id="ptb"></tbody>
       </table>
-      <p class="note" id="pNote">Senza un ordinamento scelto, i prospect aperti sono in ordine di prossima azione: in rosso quelle scadute. Su PC, clic sull'intestazione di una colonna per ordinarla o filtrarla. La pipeline conta solo i prospect aperti (non Vinti né Persi). Quando un prospect è vinto, aprilo e usa "Converti in cliente".</p>
+      <p class="note" id="pNote">Senza un ordinamento scelto, i prospect aperti sono in ordine di prossima azione: in rosso quelle scadute. Su PC, clic sull'intestazione di una colonna per ordinarla o filtrarla. La pipeline conta solo i prospect aperti (non Vinti né Persi). Quando un prospect è vinto, aprilo e usa "Converti in contratto": diventa un contratto di un cliente nuovo o già esistente.</p>
       <div style="margin-top:14px;display:flex;gap:10px;flex-wrap:wrap"><button class="btn" id="pCsv" type="button">Copia come CSV (per Excel)</button><span class="sm" id="pCsvMsg" style="align-self:center"></span></div>
     </section>
 
@@ -133,20 +140,19 @@
         <button class="btn push" id="budBtn" type="button">Modifica budget</button>
       </div>
       <form class="d-bud" id="bud" hidden autocomplete="off">
-        <h3>Budget ricavi <span id="budY"></span> (k€)</h3>
-        <div class="d-q" id="budQ"></div>
+        <h3>Budget ricavi <span id="budY"></span></h3>
+        <label class="d-b1">Budget dell'anno (k€) <input type="number" inputmode="decimal" min="0" step="10" id="budV" required></label>
         <p class="msg" id="budMsg"></p>
         <div class="d-acts"><button class="btn pri" type="submit" id="budSave">Salva budget</button><button class="btn" type="button" id="budNo">Annulla</button></div>
       </form>
       <div class="d-kpis" id="dKpi"></div>
       <div id="dWarn"></div>
       <div class="d-charts">
-        <section class="d-card" aria-labelledby="c2T">
-          <h2 id="c2T">Ricavi per quarter vs budget</h2>
-          <p class="d-s">Contratti firmati dei clienti (tab Clienti), per quarter · k€</p>
-          <div class="d-lg" id="lg2"></div>
-          <label class="d-opt"><input type="checkbox" id="dStack"> Aggiungi la pipeline pesata sopra i ricavi (copertura del budget)</label>
-          <svg id="c2" viewBox="0 0 520 280" role="group" aria-label="Ricavi per quarter rispetto al budget"></svg>
+        <section class="d-card d-wide" aria-labelledby="c2T">
+          <h2 id="c2T">Burn down budget</h2>
+          <p class="d-s" id="c2S"></p>
+          <div class="d-lg"><span><i class="ln act"></i>Budget residuo (contratti firmati)</span><span><i class="ln ideal"></i>Ritmo ideale (prima si firma, meglio è: 75% entro giugno)</span><span><i class="ln pipe"></i>Con pipeline pesata (alla chiusura prevista)</span><span><i class="ln today"></i>Oggi</span></div>
+          <svg id="c2" viewBox="0 0 760 300" role="group" aria-label="Burn down del budget per mese"></svg>
           <div class="d-list" id="d2"></div>
           <details><summary>Vedi tabella</summary><table class="d-tab" id="t2"></table></details>
         </section>
@@ -160,7 +166,7 @@
           <details><summary>Vedi tabella</summary><table class="d-tab" id="t1"></table></details>
         </section>
       </div>
-      <p class="note">Passa il mouse su una barra per il dettaglio; cliccala per l'elenco completo. I ricavi sono quelli dei contratti firmati, inseriti per quarter nella scheda di ogni cliente: se un cliente ha solo il valore annuale 2027, viene diviso in 4 parti uguali. La pipeline conta solo i prospect aperti (non Vinti né Persi).</p>
+      <p class="note">Passa il mouse su un mese o su una barra per il dettaglio; cliccali per l'elenco completo. I ricavi sono quelli dei contratti firmati, inseriti per anno nella scheda di ogni cliente insieme alla data di chiusura del contratto. La pipeline conta solo i prospect aperti (non Vinti né Persi).</p>
     </section>
   </main>
 </div>
@@ -184,12 +190,10 @@
       <label class="f"><span>Future owner (3 mesi)</span><select id="e_future"></select></label>
       <label class="f"><span>Stato</span><select id="e_stato"></select></label>
     </div>
-    <div class="f"><span>Ricavi per quarter (k€) · da contratti firmati</span>
-      <div class="e-rev">
-        <label class="sm">Anno <select id="e_year" aria-label="Anno dei ricavi"></select></label>
-        <div class="d-q" id="e_q"></div>
-        <p class="sm" id="e_qTot"></p>
-      </div>
+    <div class="f" role="group" aria-labelledby="e_cL"><span id="e_cL">Contratti firmati · ricavi per anno (k€) e data di firma</span>
+      <div id="e_cs"></div>
+      <button class="btn" type="button" id="e_cAdd">+ Aggiungi contratto</button>
+      <p class="sm" id="e_qTot"></p>
     </div>
     <label class="f"><span>Nuovo owner (se non è in elenco)</span><input id="e_newOwner" maxlength="40" placeholder="es. Giulia R. — diventa il Future owner"></label>
     <label class="f"><span>Note</span><textarea id="e_note" maxlength="1000"></textarea></label>
@@ -235,7 +239,7 @@
     <p class="msg" id="pConv" hidden></p>
     <div class="acts">
       <button class="btn pri" type="submit" id="pSave">Salva</button>
-      <button class="btn" type="button" id="pConvert" hidden>Converti in cliente</button>
+      <button class="btn" type="button" id="pConvert" hidden>Converti in contratto</button>
       <button class="btn" type="button" data-close>Annulla</button>
       <button class="btn danger push" type="button" id="pDel" hidden>Elimina</button>
     </div>

@@ -9,9 +9,9 @@ const APERTE=FASI.slice(0,4);
 const PROB={"Qualificato":10,"Primo incontro":25,"Proposta inviata":50,"Negoziazione":75,"Vinto":100,"Perso":0};
 const LEAD_STATI=["Nuovo","In qualificazione","Scartato"],LAPERTI=LEAD_STATI.slice(0,2);
 const PRODOTTI=["Training AR/VR","Field Intelligence","Digital Twin","Laboratori Virtuali"];
-const FONTI=["Evento","Referral","Inbound","Outbound","Sub contractor","Altro"];
+const FONTI=["Evento","Referral","Inbound","Outbound","Sub contractor","HubSpot","Altro"];
 const TITLE={lead:"Pipeline non qualificata",prospect:"Prospect",clienti:"Clienti",dashboard:"Dashboard"};
-const SUB={lead:"Lead da qualificare: opportunità che possono diventare prospect",clienti:"Strategia e ricavi anno firmati / in the pocket",prospect:"Pipeline dei lead qualificati con forecast ricavi (non firmati)",dashboard:"Ricavi e pipeline per quarter, rispetto al budget"};
+const SUB={lead:"Lead da qualificare: opportunità che possono diventare prospect",clienti:"Strategia e ricavi anno firmati / in the pocket",prospect:"Pipeline dei lead qualificati con forecast ricavi (non firmati)",dashboard:"Burn down del budget ricavi e pipeline pesata"};
 const TABS=["lead","prospect","clienti","dashboard"];
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -26,10 +26,10 @@ let A=[],P=[],L=[],lEditing=null,pickL="",editing=null,pEditing=null,pickQ="",pi
 // Filtri: ogni filtro è l'elenco dei valori scelti (vuoto = nessun filtro). Solo la fase dei prospect ha
 // un valore di partenza: le 4 fasi aperte. sort = colonna scelta ("" = ordine predefinito), dir = 1 crescente / -1 decrescente.
 // Filtri e ordinamento non vengono salvati: ricaricando la pagina si riparte da zero.
-const st={q:"",quad:[],owner:[],stato:[],target:[],n:[],name:[],sub:[],act:[],curr:[],rev:[],sort:"",dir:1};
+const st={q:"",quad:[],owner:[],stato:[],target:[],n:[],name:[],sub:[],act:[],curr:[],close:[],rev:[],sort:"",dir:1};
 const pst={q:"",fase:[...APERTE],owner:[],fonte:[],name:[],valore:[],prob:[],w:[],next:[],close:[],due:false,special:"",sort:"",dir:1};
 const lst={q:"",name:[],contact:[],role:[],email:[],prodotti:[],owner:[],fonte:[],stato:[...LAPERTI],sort:"",dir:1};
-let BUD={},dYear=null,dSel=null,revWork={},revYear="",revAuto=false;
+let BUD={},dYear=null,dSel=null,cWork=[],cView="clienti",cOpen=new Set(),cSortK="close",cSortDir=-1;
 const fcls=f=>"f-"+f.replace(/\s/g,"");
 const isOpen=p=>APERTE.includes(p.fase);
 const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`};
@@ -39,13 +39,22 @@ const weighted=p=>(Number(p.valore)||0)*probOf(p)/100;
 const r1=v=>Math.round(v*10)/10;
 const fmtD=(v,d=0)=>Number(v).toLocaleString("it-IT",{maximumFractionDigits:d,useGrouping:"always"})+" k€";
 const curYear=()=>String(new Date().getFullYear());
-// Ricavi (contratti firmati) per quarter di un cliente in un anno. Un cliente con solo il vecchio valore annuale "forecast" 2027
-// viene diviso in 4 parti uguali finché qualcuno non inserisce i quarter.
-function autoSplit(t){const q=r1(t/4);return [q,q,q,r1(t-3*q)]}
-const isAuto=(a,y)=>y==="2027"&&!(a.rev&&a.rev[y])&&a.forecast!=null;
-function revQ(a,y){if(a.rev&&a.rev[y])return a.rev[y].map(x=>Number(x)||0);if(isAuto(a,y))return autoSplit(Number(a.forecast));return null}
-const revTot=(a,y)=>{const q=revQ(a,y);return q?r1(q.reduce((s,x)=>s+x,0)):null};
-function years(){const s=new Set([curYear(),String(+curYear()+1),String(+curYear()+2),"2027",...Object.keys(BUD)]);for(const a of A)for(const y of Object.keys(a.rev||{}))s.add(y);for(const p of P)if(isOpen(p)&&p.closeDate)s.add(p.closeDate.slice(0,4));return [...s].filter(y=>/^20\d\d$/.test(y)).sort()}
+// Ricavi (contratti firmati) di un cliente in un anno, in k€. Si inseriscono per anno (REV_YEARS);
+// i vecchi dati per quarter valgono la somma dell'anno, il vecchio valore "forecast" vale come ricavi 2027.
+const REV_YEARS=["2026","2027","2028","2029"];
+function revY(a,y){const v=a.rev&&a.rev[y];
+  if(Array.isArray(v))return v.some(x=>x!=null&&x!=="")?r1(v.reduce((s,x)=>s+(Number(x)||0),0)):null;
+  if(v!=null&&v!=="")return Number(v);
+  return y==="2027"&&a.forecast!=null&&!(a.rev&&Object.keys(a.rev).length)?Number(a.forecast):null}
+const revTot=revY;
+// Contratti di un cliente: ognuno con nome, data di chiusura e ricavi per anno (il cliente ne porta la somma in rev).
+// Clienti salvati prima dei contratti: un unico contratto con i loro ricavi e la loro data.
+function contractsOf(a){if(Array.isArray(a.contracts))return a.contracts;
+  const rev={};for(const y of new Set([...Object.keys(a.rev||{}),...(a.forecast!=null?["2027"]:[])])){const v=revY(a,y);if(v!=null)rev[y]=v}
+  return Object.keys(rev).length||a.closeDate?[{id:"c0",name:a.name,closeDate:a.closeDate||"",rev,from:"",note:""}]:[]}
+const cRev=(c,y)=>{const v=c.rev&&c.rev[y];if(Array.isArray(v))return v.some(x=>x!=null&&x!=="")?r1(v.reduce((s,x)=>s+(Number(x)||0),0)):null;return v!=null&&v!==""?Number(v):null};
+const cYears=c=>[...new Set([...REV_YEARS,...Object.keys(c.rev||{})])].sort();
+function years(){const s=new Set([curYear(),String(+curYear()+1),String(+curYear()+2),"2027",...REV_YEARS,...Object.keys(BUD)]);for(const a of A)for(const y of Object.keys(a.rev||{}))s.add(y);for(const p of P)if(isOpen(p)&&p.closeDate)s.add(p.closeDate.slice(0,4));return [...s].filter(y=>/^20\d\d$/.test(y)).sort()}
 function defaultYear(){const c=curYear(),n=String(+c+1);return BUD[c]?c:BUD[n]?n:c}
 
 // ---------- API ----------
@@ -105,6 +114,25 @@ function renderTabs(){
   // sopra il titolo: il percorso con la tappa attuale evidenziata (la Dashboard è un riepilogo)
   $("crumb").innerHTML=tab==="dashboard"?"Analisi":[["lead","Lead"],["prospect","Prospect"],["clienti","Clienti"]].map(([k,l])=>k===tab?`<b>${l}</b>`:`<span>${l}</span>`).join(`<i aria-hidden="true">›</i>`);$("addBtn").textContent=tab==="lead"?"+ Nuovo lead":tab==="prospect"?"+ Nuovo prospect":"+ Nuovo account";
 }
+const CS=a=>contractsOf(a);
+// Vista Contratti: tutti i contratti di tutti i clienti, con ricerca, anno di chiusura e ordinamento per colonna.
+const CCOLS=[["name","Contratto",x=>x.c.name.toLowerCase()],["client","Cliente",x=>x.a.name.toLowerCase()],["close","Firma contratto",x=>x.c.closeDate||null],
+  ...REV_YEARS.map(y=>[y,`Ricavi ${y} (k€)`,x=>cRev(x.c,y)]),["from","Origine",x=>x.c.from?1:null]];
+function renderContratti(){
+  const all=A.flatMap(a=>CS(a).map(c=>({a,c}))),t=st.q.toLowerCase(),yf=$("cYear").value;
+  const ys=[...new Set(all.map(x=>x.c.closeDate.slice(0,4)).filter(Boolean))].sort();
+  $("cYear").innerHTML=`<option value="">tutti gli anni</option>`+ys.map(y=>`<option ${y===yf?"selected":""}>${y}</option>`).join("")+(all.some(x=>!x.c.closeDate)?`<option value="none" ${yf==="none"?"selected":""}>senza data</option>`:"");
+  const rows=all.filter(({a,c})=>(!yf||(yf==="none"?!c.closeDate:c.closeDate.slice(0,4)===yf))&&(!t||[a.name,c.name,a.sub,a.curr,a.future,c.note].join(" ").toLowerCase().includes(t)));
+  const col=CCOLS.find(x=>x[0]===cSortK)||CCOLS[2];
+  rows.sort((x,y)=>{const u=col[2](x),v=col[2](y);if(u==null&&v==null)return 0;if(u==null)return 1;if(v==null)return -1;return(u<v?-1:u>v?1:0)*cSortDir});
+  $("cCount").textContent=`${rows.length} di ${all.length} contratti`;
+  $("cTable").tHead.innerHTML=`<tr>${CCOLS.map(([k,l])=>`<th class="${/^20/.test(k)?"num":""}" aria-sort="${k===cSortK?(cSortDir>0?"ascending":"descending"):"none"}"><button type="button" data-csort="${k}">${l}<span class="ar" aria-hidden="true">${k===cSortK?(cSortDir>0?" ▲":" ▼"):""}</span></button></th>`).join("")}</tr>`;
+  const tot=REV_YEARS.map(y=>r1(rows.reduce((s,x)=>s+(cRev(x.c,y)||0),0)));
+  $("ctb").innerHTML=rows.length?rows.map(({a,c})=>`<tr tabindex="0" data-id="${esc(a.id)}" data-c="${esc(c.id)}"><td><b>${esc(c.name)}</b></td><td>${esc(a.name)}</td><td>${c.closeDate?esc(fmtDay(c.closeDate)):`<span class="sm">—</span>`}</td>
+    ${REV_YEARS.map(y=>`<td class="num">${cRev(c,y)!=null?fmtK(cRev(c,y)):`<span class="sm">—</span>`}</td>`).join("")}<td class="sm">${c.from?"Prospect":"—"}</td></tr>`).join("")
+    +`<tr class="tot"><td colspan="3">Totale</td>${tot.map(v=>`<td class="num">${fmtK(v)}</td>`).join("")}<td></td></tr>`
+    :`<tr><td colspan="${CCOLS.length}" class="empty">${all.length?"Nessun contratto corrisponde alla ricerca.":"Ancora nessun contratto: si aggiungono dalla scheda del cliente o convertendo un prospect vinto."}</td></tr>`;
+}
 function renderClienti(){
   const L=live(),cnt=k=>L.filter(a=>quad(a)===k).length;
   const c=k=>{const q=Q.find(x=>x.k===k);return `<button type="button" class="cell ${cls(k)} ${st.quad.includes(k)?"on":""}" data-q="${k}" aria-pressed="${st.quad.includes(k)}"><span>${k}</span><b>${cnt(k)}</b><small>${q.a}</small></button>`};
@@ -115,6 +143,11 @@ function renderClienti(){
   <div class="fg"><b>${fmtK(fcTot)} k€</b><span>ricavi ${dYear} (totale, contratti firmati)</span></div>
   <div class="fg"><button type="button" data-f="tnd"><b>${L.filter(a=>!a.target).length}</b><span>con quadrante target da definire</span></button></div>`;
   $("thFc").textContent=`Ricavi ${dYear} (k€)`;
+  // vista Clienti (una riga per cliente, contratti apribili) o Contratti (una riga per contratto)
+  for(const b of document.querySelectorAll("[data-cview]"))b.setAttribute("aria-pressed",b.dataset.cview===cView);
+  const cv=cView==="contratti";$("aTable").hidden=cv;$("cSort").hidden=cv;$("cBox").hidden=!cv;
+  document.querySelector('[data-fp="clienti"]').classList.toggle("cv-off",cv);
+  if(cv){renderContratti();$("clr").hidden=!st.q;return}
   for(const id of FIDS.clienti)msDraw(id);
   const t=st.q.toLowerCase();
   const rows=A.filter(a=>msPass(FIDS.clienti,a)&&(!t||[a.name,a.sub,a.prev,a.curr,a.future,a.note].join(" ").toLowerCase().includes(t)))
@@ -122,11 +155,12 @@ function renderClienti(){
   sortRows(rows,"clienti");drawSort("clienti",rows.length,A.length);
   $("clr").hidden=!(anyF("clienti")||st.q);
   $("tb").innerHTML=rows.length?rows.map(a=>{const k=quad(a);return `<tr tabindex="0" data-id="${esc(a.id)}" class="${a.stato==="Chiuso"?"closed":""}">
-    <td class="sm c-n">${esc(a.n||"")}</td><td class="c-name"><span class="nm">${esc(a.name)}</span>${a.sub&&a.sub!=="-"&&a.sub!=="NA"?`<br><span class="sm">via ${esc(a.sub)}</span>`:""}</td>
+    <td class="sm c-n">${esc(a.n||"")}</td><td class="c-name">${CS(a).length>1?`<button type="button" class="cexp" data-exp="${esc(a.id)}" aria-expanded="${cOpen.has(a.id)}" aria-label="${cOpen.has(a.id)?"Chiudi":"Apri"} i ${CS(a).length} contratti di ${esc(a.name)}">${cOpen.has(a.id)?"▾":"▸"}</button>`:""}<span class="nm">${esc(a.name)}</span>${CS(a).length>1?` <span class="ccount">${CS(a).length} contratti</span>`:""}${a.sub&&a.sub!=="-"&&a.sub!=="NA"?`<br><span class="sm">via ${esc(a.sub)}</span>`:""}</td>
     <td class="c-q">${k?`<span class="chip ${cls(k)}">${k}</span>`:""}</td><td class="sm c-act">${esc(act(k))}</td>
     <td class="c-t">${a.target&&Q.some(q=>q.k===a.target)?`<span class="chip ${cls(a.target)}">→ ${esc(a.target)}</span>`:`<span class="tgt">${ND}</span>`}</td>
-    <td class="c-cur">${esc(a.curr)}</td><td class="c-fut">${a.future==="TBD"?`<span class="tbd">TBD</span>`:esc(a.future)}</td><td class="st c-st">${esc(a.stato||"Attivo")}</td><td class="num c-fc">${revTot(a,dYear)!=null?fmtK(revTot(a,dYear)):`<span class="sm">—</span>`}</td></tr>`}).join("")
-    :`<tr><td colspan="9" class="empty">${A.length?"Nessun account corrisponde ai filtri.":"Ancora nessun account."}</td></tr>`;
+    <td class="c-cur">${esc(a.curr)}</td><td class="c-fut">${a.future==="TBD"?`<span class="tbd">TBD</span>`:esc(a.future)}</td><td class="st c-st">${esc(a.stato||"Attivo")}</td><td class="c-cl">${a.closeDate?esc(fmtDay(a.closeDate)):`<span class="sm">—</span>`}</td><td class="num c-fc">${revTot(a,dYear)!=null?fmtK(revTot(a,dYear)):`<span class="sm">—</span>`}</td></tr>`
+    +(cOpen.has(a.id)&&CS(a).length>1?[...CS(a)].sort((x,y)=>(y.closeDate||"").localeCompare(x.closeDate||"")).map(c=>`<tr class="csub" tabindex="0" data-id="${esc(a.id)}" data-c="${esc(c.id)}"><td class="c-n"></td><td class="c-sname" colspan="7"><span aria-hidden="true">↳ </span>${esc(c.name)}${c.from?` <span class="sm">· da prospect</span>`:""}</td><td class="c-cl">${c.closeDate?esc(fmtDay(c.closeDate)):`<span class="sm">—</span>`}</td><td class="num c-fc">${cRev(c,dYear)!=null?fmtK(cRev(c,dYear)):`<span class="sm">—</span>`}</td></tr>`).join(""):"")}).join("")
+    :`<tr><td colspan="10" class="empty">${A.length?"Nessun account corrisponde ai filtri.":"Ancora nessun account."}</td></tr>`;
 }
 
 // ---------- filtri multi valore e ordinamento ----------
@@ -146,6 +180,7 @@ const pWV=p=>p.valore!=null?kBand(weighted(p)):VUOTO;
 const NEXTB=["Scaduta","Oggi","Entro 7 giorni","Oltre 7 giorni","Senza data","Chiuso (vinto o perso)"];
 const plus7=()=>{const d=new Date();d.setDate(d.getDate()+7);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`};
 const pNextV=p=>{if(!isOpen(p))return NEXTB[5];if(!p.nextDate)return NEXTB[4];const t=today();return p.nextDate<t?NEXTB[0]:p.nextDate===t?NEXTB[1]:p.nextDate<=plus7()?NEXTB[2]:NEXTB[3]};
+const aCloseV=a=>!a.closeDate?VUOTO:`Q${Math.floor((+a.closeDate.slice(5,7)-1)/3)+1} ${a.closeDate.slice(0,4)}`;
 const pCloseV=p=>!p.closeDate?VUOTO:isOpen(p)&&p.closeDate<today()?"Scaduta":`Q${Math.floor((+p.closeDate.slice(5,7)-1)/3)+1} ${p.closeDate.slice(0,4)}`;
 // riporta i filtri di una vista ai valori di partenza
 function resetF(view){for(const id of FIDS[view]){const m=MS[id];m.o[m.k]=m.def?[...m.def]:[]}}
@@ -171,6 +206,7 @@ const MS={
   fSub:{o:st,k:"sub",l:"Sub contractor",opts:()=>uVals(A,subV),v:subV,all:()=>A},
   fAct:{o:st,k:"act",l:"Azione",opts:()=>inOrder([...Q.map(q=>q.a),VUOTO],A,a=>act(quad(a))||VUOTO),v:a=>act(quad(a))||VUOTO,all:()=>A},
   fCurr:{o:st,k:"curr",l:"Owner attuale",opts:()=>uVals(A,a=>a.curr||VUOTO),v:a=>a.curr||VUOTO,all:()=>A},
+  fClose:{o:st,k:"close",l:"Firma contratto",opts:()=>{const s=new Set(A.map(aCloseV));return[...[...s].filter(x=>/^Q/.test(x)).sort((a,b)=>a.slice(3)-b.slice(3)||a[1]-b[1]),VUOTO].filter(x=>s.has(x))},v:aCloseV,all:()=>A},
   fRev:{o:st,k:"rev",l:"Ricavi",opts:()=>inOrder([...KB,VUOTO],A,a=>kBand(revTot(a,dYear))),v:a=>kBand(revTot(a,dYear)),all:()=>A},
   // pipeline non qualificata: un filtro per colonna; i valori vuoti si filtrano come "(vuoto)"
   lName:{o:lst,k:"name",l:"Azienda",opts:()=>lOpts("name"),v:x=>x.name,all:()=>L},
@@ -244,7 +280,7 @@ const who=v=>v&&v!=="TBD"?v:null;
 const SORT={
   clienti:{o:st,def:"Predefinito (#)",th:"#vClienti thead",cols:{
     n:["#",a=>a.n||null],name:["Cliente",a=>a.name],quad:["Quadrante",a=>idx(QUADS,quad(a))],target:["Quadrante target",a=>idx(QUADS,a.target)],
-    act:["Azione",a=>act(quad(a))||null],curr:["Owner attuale",a=>who(a.curr)],future:["Future owner",a=>who(a.future)],stato:["Stato",a=>idx(STATI,a.stato||"Attivo")],rev:[()=>`Ricavi ${dYear}`,a=>revTot(a,dYear)]}},
+    act:["Azione",a=>act(quad(a))||null],curr:["Owner attuale",a=>who(a.curr)],future:["Future owner",a=>who(a.future)],stato:["Stato",a=>idx(STATI,a.stato||"Attivo")],close:["Firma contratto",a=>a.closeDate||null],rev:[()=>`Ricavi ${dYear}`,a=>revTot(a,dYear)]}},
   lead:{o:lst,def:"Predefinito (Azienda A→Z)",th:"#lTable thead",bar:"lSort",unit:"lead",cols:{
     name:["Azienda",x=>x.name],contact:["Referente",x=>x.contact],role:["Ruolo",x=>x.role],email:["Mail referente",x=>x.email],
     prodotti:["Prodotto di interesse",x=>(x.prodotti||[]).join(", ")],owner:["Owner",x=>who(x.owner)],fonte:["Fonte",x=>x.fonte||null],stato:["Stato",x=>idx(LEAD_STATI,x.stato)]}},
@@ -262,8 +298,8 @@ function sortRows(rows,view){
     return (typeof x==="number"&&typeof y==="number"?x-y:String(x).localeCompare(String(y),"it",{sensitivity:"base",numeric:true}))*S.o.dir});
 }
 // Filtri nelle intestazioni (stile Excel): colonna → filtro; colonne di testo ordinate "dalla A alla Z"
-const FIDS={clienti:["fN","fName","fSub","fQuad","fAct","fTarget","fCurr","fOwner","fStato","fRev"],lead:LMS,prospect:["pName","pFase","pOwner","pFonte","pVal","pProb","pW","pNext","pClose"]};
-const COLF={clienti:{n:"fN",name:["fName","fSub"],quad:"fQuad",act:"fAct",target:"fTarget",curr:"fCurr",future:"fOwner",stato:"fStato",rev:"fRev"},lead:{name:"lName",contact:"lContact",role:"lRole",email:"lEmail",prodotti:"lProd",owner:"lOwner",fonte:"lFonte",stato:"lStato"},
+const FIDS={clienti:["fN","fName","fSub","fQuad","fAct","fTarget","fCurr","fOwner","fStato","fClose","fRev"],lead:LMS,prospect:["pName","pFase","pOwner","pFonte","pVal","pProb","pW","pNext","pClose"]};
+const COLF={clienti:{n:"fN",name:["fName","fSub"],quad:"fQuad",act:"fAct",target:"fTarget",curr:"fCurr",future:"fOwner",stato:"fStato",close:"fClose",rev:"fRev"},lead:{name:"lName",contact:"lContact",role:"lRole",email:"lEmail",prodotti:"lProd",owner:"lOwner",fonte:"lFonte",stato:"lStato"},
   prospect:{name:"pName",fase:"pFase",owner:"pOwner",fonte:"pFonte",valore:"pVal",prob:"pProb",w:"pW",next:"pNext",close:"pClose"}};
 const TXT={clienti:["name","act","curr","future"],lead:["name","contact","role","email","prodotti","owner","fonte"],prospect:["name","owner","fonte"]};
 // un filtro restringe davvero se non mostra tutto (lo stato dei lead parte già da "Aperti")
@@ -365,43 +401,48 @@ function closeAll(keepScrim){for(const d of document.querySelectorAll(".dr")){d.
 function opt(sel,list,val){sel.innerHTML=list.map(o=>`<option ${o===val?"selected":""}>${esc(o)}</option>`).join("")}
 function drawPickT(){$("pickT").innerHTML=["Adopt","Grow","At Risk","Retain"].map(k=>`<button type="button" class="${cls(k)} ${pickT===k?"on":""}" data-k="${k}" aria-pressed="${pickT===k}">${k}</button>`).join("")+`<button type="button" class="nd ${pickT===""?"on":""}" data-k="" aria-pressed="${pickT===""}">${ND}</button>`}
 function drawPick(){$("pick").innerHTML=["Adopt","Grow","At Risk","Retain"].map(k=>{const q=Q.find(x=>x.k===k);return `<button type="button" class="${cls(k)} ${pickQ===k?"on":""}" data-k="${k}" aria-pressed="${pickQ===k}">${k}<small>Value ${q.v} · Exp. ${q.e}</small></button>`}).join("")}
-function openDr(a){
+function openDr(a,cid){
   const x=a||{name:"",sub:"-",value:"High",exp:"High",prev:"TBD",curr:"TBD",future:"TBD",stato:"Attivo",note:""};
   openPanel("dr");editing=a||null;
   $("drT").textContent=a?"Modifica account":"Nuovo account";
   $("e_name").value=x.name||"";$("e_sub").value=x.sub||"";$("e_note").value=x.note||"";$("e_newOwner").value="";
   const os=owners();opt($("e_prev"),os,x.prev);opt($("e_curr"),os,x.curr);opt($("e_future"),os,x.future);opt($("e_stato"),STATI,x.stato||"Attivo");
-  revWork=JSON.parse(JSON.stringify(x.rev||{}));revAuto=false;
-  if(x.forecast!=null&&!revWork["2027"]){revWork["2027"]=autoSplit(Number(x.forecast));revAuto=true}
-  revYear=dYear||defaultYear();drawRev();
+  cWork=JSON.parse(JSON.stringify(a?contractsOf(a):[]));drawC();
   pickQ=quad(x);drawPick();pickT=Q.some(q=>q.k===x.target)?x.target:"";drawPickT();$("fmMsg").textContent="";
   $("lastMod").textContent=a&&a.updatedAt?"Ultima modifica: "+fmtDate(a.updatedAt):"";
   $("del").hidden=!a;
-  setTimeout(()=>$("e_name").focus(),60);
+  setTimeout(()=>{const card=cid&&$("e_cs").querySelector(`[data-cid="${CSS.escape(cid)}"]`);
+    if(card){card.scrollIntoView({block:"center"});card.classList.add("hl");card.querySelector("input").focus()}else $("e_name").focus()},60);
 }
-// Ricavi per quarter nella scheda cliente: si lavora su una copia (revWork), un anno alla volta.
-function drawRev(){
-  const ys=years();if(!ys.includes(revYear))ys.push(revYear);ys.sort();
-  $("e_year").innerHTML=ys.map(y=>`<option ${y===revYear?"selected":""}>${y}</option>`).join("");
-  const q=revWork[revYear]||[null,null,null,null];
-  $("e_q").innerHTML=q.map((v,i)=>`<label>Q${i+1}<input type="number" inputmode="decimal" min="0" step="0.1" data-q="${i}" value="${v??""}" placeholder="0"></label>`).join("");
-  revTotal();
+// Contratti nella scheda cliente: si lavora su una copia (cWork), una scheda per contratto.
+function drawC(){
+  $("e_cs").innerHTML=cWork.map((c,i)=>{const src=c.from&&P.find(p=>p.id===c.from);
+    return `<div class="ec" data-i="${i}" data-cid="${esc(c.id||"")}">
+    <div class="ec-h"><input class="ec-n" data-f="name" value="${esc(c.name||"")}" maxlength="100" aria-label="Nome del contratto ${i+1}" placeholder="Nome del contratto (es. Rinnovo canoni 2027)"><button type="button" class="lnkb" data-cdel="${i}">Rimuovi</button></div>
+    <div class="d-q">${cYears(c).map(y=>`<label>${y}<input type="number" inputmode="decimal" min="0" step="0.1" data-y="${y}" value="${cRev(c,y)??""}" placeholder="—"></label>`).join("")}</div>
+    <label class="ec-d"><span>Firma contratto</span><input type="date" data-f="closeDate" value="${esc(c.closeDate||"")}"></label>
+    ${c.from?`<p class="sm">Da prospect${src?` “${esc(src.name)}”`:""}</p>`:""}</div>`}).join("")||`<p class="sm">Nessun contratto: aggiungine uno con il pulsante qui sotto.</p>`;
+  cTotal();
 }
-function readRev(){
-  const q=[...$("e_q").querySelectorAll("input")].map(i=>{const v=i.value.trim();if(v==="")return null;const n=Number(v);if(!(n>=0))throw new Error("I ricavi per quarter devono essere numeri in k€ (es. 30).");return n});
-  revWork[revYear]=q;return q;
+function readC(){
+  $("e_cs").querySelectorAll(".ec").forEach(el=>{const c=cWork[+el.dataset.i];
+    c.name=el.querySelector('[data-f="name"]').value.trim();c.closeDate=el.querySelector('[data-f="closeDate"]').value;c.rev={};
+    for(const i of el.querySelectorAll("input[data-y]")){const v=i.value.trim();if(v==="")continue;const n=Number(v);
+      if(!(n>=0))throw new Error(`Contratto “${c.name||+el.dataset.i+1}”: i ricavi ${i.dataset.y} devono essere un numero in k€ (es. 30).`);c.rev[i.dataset.y]=n}});
+  return cWork;
 }
-function revTotal(){
-  let q=[];try{q=readRev()}catch{}
-  $("e_qTot").textContent=`Totale ${revYear}: ${fmtD(r1(q.reduce((s,x)=>s+(x||0),0)),1)}`+(revAuto&&revYear==="2027"?" · diviso in 4 dal valore annuale 2027: correggi i quarter se serve":"");
+function cTotal(){
+  try{readC()}catch{}
+  const t=r1(cWork.reduce((s,c)=>s+Object.values(c.rev||{}).reduce((u,v)=>u+(Number(v)||0),0),0)),t27=r1(cWork.reduce((s,c)=>s+(cRev(c,"2027")||0),0));
+  $("e_qTot").textContent=cWork.length?`${cWork.length} ${cWork.length===1?"contratto":"contratti"} · totale ${fmtD(t,1)} · ricavi 2027 ${fmtD(t27,1)}`:"";
 }
 async function save(ev){
   ev.preventDefault();
   const name=$("e_name").value.trim();if(!name){$("fmMsg").textContent="Il nome del cliente è obbligatorio.";return}
   if(!pickQ){$("fmMsg").textContent="Scegli un quadrante.";return}
   const q=Q.find(x=>x.k===pickQ),no=$("e_newOwner").value.trim();
-  try{readRev()}catch(e){$("fmMsg").textContent=e.message;return}
-  const d={name,sub:$("e_sub").value.trim()||"-",value:q.v,exp:q.e,prev:$("e_prev").value,curr:$("e_curr").value,future:no||$("e_future").value,stato:$("e_stato").value,target:pickT,note:$("e_note").value.trim(),rev:revWork};
+  try{readC()}catch(e){$("fmMsg").textContent=e.message;return}
+  const d={name,sub:$("e_sub").value.trim()||"-",value:q.v,exp:q.e,prev:$("e_prev").value,curr:$("e_curr").value,future:no||$("e_future").value,stato:$("e_stato").value,target:pickT,note:$("e_note").value.trim(),contracts:cWork.map(({id,...c})=>id?{id,...c}:c)};
   $("save").disabled=true;$("fmMsg").textContent="Salvataggio…";
   try{
     if(editing)await api(`/api/accounts?id=${encodeURIComponent(editing.id)}`,{method:"PUT",body:{...d,baseUpdatedAt:editing.updatedAt}});
@@ -412,9 +453,9 @@ async function save(ev){
 }
 
 function csv(){
-  const h=["#","Cliente","Sub contractor","Value Realization","Expansion Potential","Account","Azione","Previous Account Owner","Current Account Owner","Future Account Owner (3 months)","Stato","Quadrante target",`Ricavi ${dYear} (k€)`,...[1,2,3,4].map(i=>`Q${i} ${dYear} (k€)`),"Note"];
+  const h=["#","Cliente","Sub contractor","Value Realization","Expansion Potential","Account","Azione","Previous Account Owner","Current Account Owner","Future Account Owner (3 months)","Stato","Quadrante target","Firma contratto",...REV_YEARS.map(y=>`Ricavi ${y} (k€)`),"Note"];
   const c=v=>{v=typeof v==="number"?v.toLocaleString("it-IT",{useGrouping:false}):String(v??"");return /[";\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
-  const body=[...A].sort((x,y)=>(x.n||999)-(y.n||999)).map(a=>[a.n,a.name,a.sub,a.value,a.exp,quad(a),act(quad(a)),a.prev,a.curr,a.future,a.stato,tgt(a),revTot(a,dYear),...(revQ(a,dYear)||["","","",""]),a.note].map(c).join(";"));
+  const body=[...A].sort((x,y)=>(x.n||999)-(y.n||999)).map(a=>[a.n,a.name,a.sub,a.value,a.exp,quad(a),act(quad(a)),a.prev,a.curr,a.future,a.stato,tgt(a),a.closeDate?fmtDay(a.closeDate):"",...REV_YEARS.map(y=>revY(a,y)??""),a.note].map(c).join(";"));
   return [h.join(";"),...body].join("\n");
 }
 
@@ -440,9 +481,16 @@ $("q").addEventListener("input",e=>{st.q=e.target.value;render()});
 $("clr").addEventListener("click",()=>{resetF("clienti");st.q="";$("q").value="";render()});
 $("pickT").addEventListener("click",e=>{const b=e.target.closest("[data-k]");if(b){pickT=b.dataset.k;drawPickT()}});
 $("pick").addEventListener("click",e=>{const b=e.target.closest("[data-k]");if(b){pickQ=b.dataset.k;drawPick()}});
-const openRow=tr=>{const a=A.find(x=>x.id===tr.dataset.id);if(a)openDr(a)};
-$("tb").addEventListener("click",e=>{const tr=e.target.closest("tr[data-id]");if(tr)openRow(tr)});
-$("tb").addEventListener("keydown",e=>{const tr=e.target.closest("tr[data-id]");if(tr&&(e.key==="Enter"||e.key===" ")){e.preventDefault();openRow(tr)}});
+const openRow=tr=>{const a=A.find(x=>x.id===tr.dataset.id);if(a)openDr(a,tr.dataset.c)};
+$("tb").addEventListener("click",e=>{const x=e.target.closest("[data-exp]");if(x){const id=x.dataset.exp;cOpen.has(id)?cOpen.delete(id):cOpen.add(id);renderClienti();$("tb").querySelector(`[data-exp="${CSS.escape(id)}"]`)?.focus();return}
+  const tr=e.target.closest("tr[data-id]");if(tr)openRow(tr)});
+$("ctb").addEventListener("click",e=>{const tr=e.target.closest("tr[data-id]");if(tr)openRow(tr)});
+$("ctb").addEventListener("keydown",e=>{const tr=e.target.closest("tr[data-id]");if(tr&&(e.key==="Enter"||e.key===" ")){e.preventDefault();openRow(tr)}});
+$("cTable").addEventListener("click",e=>{const b=e.target.closest("[data-csort]");if(!b)return;const k=b.dataset.csort;
+  if(cSortK===k)cSortDir=-cSortDir;else{cSortK=k;cSortDir=/^20|close/.test(k)?-1:1}renderContratti();$("cTable").querySelector(`[data-csort="${k}"]`)?.focus()});
+$("cYear").addEventListener("change",renderContratti);
+document.querySelector('[data-cview]').parentElement.addEventListener("click",e=>{const b=e.target.closest("[data-cview]");if(!b)return;cView=b.dataset.cview;hm=null;renderClienti()});
+$("tb").addEventListener("keydown",e=>{if(e.target.closest("[data-exp]"))return;const tr=e.target.closest("tr[data-id]");if(tr&&(e.key==="Enter"||e.key===" ")){e.preventDefault();openRow(tr)}});
 $("addBtn").addEventListener("click",()=>tab==="lead"?openLe(null):tab==="prospect"?openPr(null):openDr(null));
 $("fm").addEventListener("submit",save);
 document.addEventListener("click",e=>{if(e.target.closest("[data-close]"))closeAll()});
@@ -526,7 +574,7 @@ function pCsv(){
   return [h.join(";"),...P.map(p=>[p.name,p.contact,p.role,p.email,(p.prodotti||[]).join(", "),p.fase,p.owner,p.fonte,p.valore,probOf(p),p.valore!=null?Math.round(weighted(p)*10)/10:"",p.nextAction,fmtDay(p.nextDate),fmtDay(p.closeDate),p.lostReason,p.note].map(c).join(";"))].join("\n");
 }
 
-function setTab(t,push){const prev=tab;tab=TABS.includes(t)?t:"prospect";closeAll();hideTip();if(push&&location.hash!=="#"+tab)history.replaceState(null,"","#"+tab);renderTabs();
+function setTab(t,push){const prev=tab;tab=TABS.includes(t)?t:"prospect";closeAll();hideTip();if(push&&location.hash!=="#"+tab)history.replaceState(null,"","#"+tab);renderTabs();if(tab==="dashboard"&&prev!=="dashboard")renderDash();
   if(tab==="prospect"&&prev!=="prospect"&&pView!=="kanban"){pView="kanban";renderProspect()}}
 $("appView").querySelector(".tabs").addEventListener("click",e=>{const b=e.target.closest("[data-tab]");if(b)setTab(b.dataset.tab,true)});
 $("appView").querySelector(".tabs").addEventListener("keydown",e=>{if(["ArrowRight","ArrowLeft","ArrowDown","ArrowUp"].includes(e.key)){e.preventDefault();const i=TABS.indexOf(tab)+(e.key==="ArrowRight"||e.key==="ArrowDown"?1:-1);setTab(TABS[(i+TABS.length)%TABS.length],true);document.querySelector(`[data-tab=${tab}]`).focus()}});
@@ -543,16 +591,33 @@ $("ptb").addEventListener("click",e=>{const tr=e.target.closest("tr[data-id]");i
 $("ptb").addEventListener("keydown",e=>{const tr=e.target.closest("tr[data-id]");if(tr&&(e.key==="Enter"||e.key===" ")){e.preventDefault();openPRow(tr)}});
 $("pPick").addEventListener("click",e=>{const b=e.target.closest("[data-k]");if(!b)return;pickF=b.dataset.k;$("p_prob").value=PROB[pickF];drawPickF()});
 $("pfm").addEventListener("submit",async e=>{e.preventDefault();if(await savePr()){closeAll();await load()}});
+// Conversione: il prospect vinto diventa un contratto, in un cliente nuovo o in uno esistente (proposto se il nome corrisponde).
+function convGuess(name){
+  const n=" "+hsNorm(name)+" ";let best=null,bl=0;
+  for(const a of A){const k=hsNorm(a.name);if(k.length<3)continue;
+    if((n.includes(" "+k+" ")||(" "+k+" ").includes(n))&&k.length>bl){best=a;bl=k.length}}
+  return best;
+}
+async function convAsk(name){
+  const g=convGuess(name);
+  const r=await askBox({title:"Convertire in contratto?",
+    html:`<b>${esc(name)}</b> diventa un contratto firmato. Scegli se aggiungerlo a un cliente che c'è già o creare un nuovo cliente (quadrante iniziale Adopt, da rivedere); il prospect passa a Vinto.`,
+    select:{label:"Cliente",value:g?g.id:"",options:[["",`Nuovo cliente “${name}”`],...[...A].sort((x,y)=>x.name.localeCompare(y.name,"it")).map(a=>[a.id,`Aggiungi a: ${a.name}`])]},
+    actions:[["no","Annulla"],["ok","Converti","pri"]]});
+  return r.v==="ok"?{accountId:r.sel}:null;
+}
+async function convDo(pid,choice){
+  const {accountId}=await api(`/api/prospects?id=${encodeURIComponent(pid)}&action=convert`,{method:"POST",body:choice.accountId?{accountId:choice.accountId}:{}});
+  await load();setTab("clienti",true);const a=A.find(x=>x.id===accountId);
+  if(a){const c=contractsOf(a).find(x=>x.from===pid);openDr(a,c?.id)}
+  $("fmMsg").textContent=choice.accountId?"Contratto aggiunto dal prospect: controlla ricavi per anno e data, poi salva.":"Cliente creato dal prospect: controlla quadrante, owner, ricavi per anno e data del contratto, poi salva.";
+}
 $("pConvert").addEventListener("click",async()=>{
-  const name=$("p_name").value.trim()||"questo prospect";
-  if(!await confirmBox({title:"Convertire in cliente?",ok:"Converti in cliente",
-    html:`Viene creato un nuovo account <b>${esc(name)}</b> nella vista Clienti (quadrante iniziale Adopt, da rivedere) e il prospect passa a Vinto.`}))return;
+  const ch=await convAsk($("p_name").value.trim()||"questo prospect");if(!ch)return;
   const id=await savePr();if(!id)return;
-  try{const {accountId}=await api(`/api/prospects?id=${encodeURIComponent(id)}&action=convert`,{method:"POST",body:{}});
-    await load();setTab("clienti",true);const a=A.find(x=>x.id===accountId);if(a)openDr(a);$("fmMsg").textContent="Account creato dal prospect: controlla quadrante, owner e ricavi per quarter, poi salva.";}
-  catch(e){$("pfmMsg").textContent=e.message}
+  try{await convDo(id,ch)}catch(e){$("pfmMsg").textContent=e.message}
 });
-$("pConv").addEventListener("click",e=>{if(e.target.id==="pGoAcc"){const a=A.find(x=>x.id===pEditing?.convertedTo);if(a){setTab("clienti",true);openDr(a)}}});
+$("pConv").addEventListener("click",e=>{if(e.target.id==="pGoAcc"){const a=A.find(x=>x.id===pEditing?.convertedTo);if(a){setTab("clienti",true);openDr(a,contractsOf(a).find(c=>c.from===pEditing.id)?.id)}}});
 $("pCsv").addEventListener("click",async()=>{try{await navigator.clipboard.writeText(pCsv());$("pCsvMsg").textContent="Copiato: incollalo in Excel (separatore ;)."}catch{$("pCsvMsg").textContent="Copia non consentita dal browser."}});
 
 // ---------- notifiche ----------
@@ -657,14 +722,15 @@ function renderKanban(){
   return V.length;
 }
 // finestra con più scelte; restituisce {v, text}
-function askBox({title,html,input,actions}){
+function askBox({title,html,input,select,actions}){
   return new Promise(res=>{
     const d=$("ask");$("askT").textContent=title;$("askX").innerHTML=html;
-    $("askIn").innerHTML=input?`<label class="f"><span>Motivo</span><input id="askI" maxlength="300" placeholder="${esc(input)}"></label>`:"";
+    $("askIn").innerHTML=input?`<label class="f"><span>Motivo</span><input id="askI" maxlength="300" placeholder="${esc(input)}"></label>`:
+      select?`<label class="f"><span>${esc(select.label)}</span><select id="askS">${select.options.map(([v,l])=>`<option value="${esc(v)}" ${v===select.value?"selected":""}>${esc(l)}</option>`).join("")}</select></label>`:"";
     $("askA").innerHTML=actions.map(([v,l,c])=>`<button class="btn ${c||""}" value="${v}">${l}</button>`).join("");
     $("askI")?.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();d.close(actions[actions.length-1][0])}});
-    d.returnValue="";d.addEventListener("close",()=>res({v:d.returnValue,text:$("askI")?.value||""}),{once:true});
-    d.showModal();(input?$("askI"):$("askA").querySelector("button")).focus();
+    d.returnValue="";d.addEventListener("close",()=>res({v:d.returnValue,text:$("askI")?.value||"",sel:$("askS")?.value??""}),{once:true});
+    d.showModal();(input?$("askI"):select?$("askS"):$("askA").querySelector("button")).focus();
   });
 }
 function toast(msg,undo){
@@ -685,7 +751,7 @@ async function kMove(id,to){
     if(r.v!=="ok")return;lost=r.text.trim();
   }
   if(to==="Vinto"&&!p.convertedTo){
-    const r=await askBox({title:"Vinto! 🎉",html:`<b>${esc(p.name)}</b> passa a Vinto. Vuoi crearlo subito come cliente nel tab Clienti?`,actions:[["no","Annulla"],["later","Solo Vinto, converto dopo"],["conv","Vinto e converti in cliente","pri"]]});
+    const r=await askBox({title:"Vinto! 🎉",html:`<b>${esc(p.name)}</b> passa a Vinto. Vuoi convertirlo subito in contratto (di un cliente nuovo o già esistente)?`,actions:[["no","Annulla"],["later","Solo Vinto, converto dopo"],["conv","Vinto e converti in contratto","pri"]]});
     if(r.v==="conv")return kConvert(p);
     if(r.v!=="later")return;
   }
@@ -696,15 +762,14 @@ async function kMove(id,to){
   kLast={id,prev};toast(`${p.name} → ${to} · salvato`,true);
 }
 async function kConvert(p){
-  try{const {accountId}=await api(`/api/prospects?id=${encodeURIComponent(p.id)}&action=convert`,{method:"POST",body:{}});
-    await load();setTab("clienti",true);const a=A.find(x=>x.id===accountId);if(a)openDr(a);$("fmMsg").textContent="Account creato dal prospect: controlla quadrante, owner e ricavi per quarter, poi salva."}
-  catch(e){toast(e.message,false)}
+  const ch=await convAsk(p.name);if(!ch)return;
+  try{await convDo(p.id,ch)}catch(e){toast(e.message,false)}
 }
 $("tUndo").addEventListener("click",async()=>{
   const u=kLast;kLast=null;$("toast").classList.remove("on");if(!u)return;
   const p=P.find(x=>x.id===u.id);if(p&&await kSave(p,u.prev))toast(`Spostamento annullato: ${p.name} è di nuovo in ${u.prev.fase}`,false);
 });
-document.querySelector(".k-seg").addEventListener("click",e=>{const b=e.target.closest("[data-view]");if(b)setView(b.dataset.view)});
+document.querySelector("[data-view]").parentElement.addEventListener("click",e=>{const b=e.target.closest("[data-view]");if(b)setView(b.dataset.view)});
 // trascinamento con il puntatore: mouse subito, touch dopo una pressione di 300 ms (così lo scorrimento della pagina resta libero)
 const kColAt=(x,y)=>document.elementFromPoint(x,y)?.closest("#board [data-col]");
 const kClear=()=>document.querySelectorAll("#board .over").forEach(x=>x.classList.remove("over"));
@@ -773,31 +838,45 @@ async function removeItem(kind,item,msgEl){
 $("del").addEventListener("click",()=>{if(editing)removeItem("accounts",editing,$("fmMsg"))});
 $("pDel").addEventListener("click",()=>{if(pEditing)removeItem("prospects",pEditing,$("pfmMsg"))});
 
-$("e_year").addEventListener("change",e=>{try{readRev()}catch(err){$("fmMsg").textContent=err.message;e.target.value=revYear;return}revYear=e.target.value;drawRev()});
-$("e_q").addEventListener("input",()=>{if(revYear==="2027")revAuto=false;revTotal()});
+$("e_cs").addEventListener("input",cTotal);
+$("e_cs").addEventListener("click",e=>{const b=e.target.closest("[data-cdel]");if(!b)return;try{readC()}catch{}
+  const c=cWork[+b.dataset.cdel];if((c.name||Object.keys(c.rev||{}).length)&&!confirm(`Rimuovere il contratto “${c.name||"senza nome"}”? Viene tolto quando salvi.`))return;
+  cWork.splice(+b.dataset.cdel,1);drawC()});
+$("e_cAdd").addEventListener("click",()=>{try{readC()}catch{}cWork.push({name:"",closeDate:"",rev:{},from:"",note:""});drawC();
+  const n=$("e_cs").querySelectorAll(".ec-n");n[n.length-1]?.focus()});
 
 // ---------- dashboard ----------
 const QN=["Q1","Q2","Q3","Q4"];
 const qOf=d=>Math.floor((Number(d.slice(5,7))-1)/3);
 const sumA=a=>r1(a.reduce((s,x)=>s+x,0));
 const pct=(a,b)=>b>0?Math.round(a/b*100)+"%":"—";
-// Ricavi (dai quarter dei clienti) e pipeline pesata (prospect aperti, per data di chiusura) di un anno.
+const MN=["Gen","Feb","Mar","Apr","Mag","Giu","Lug","Ago","Set","Ott","Nov","Dic"],MNL=["gennaio","febbraio","marzo","aprile","maggio","giugno","luglio","agosto","settembre","ottobre","novembre","dicembre"];
+// Burn down (per mese) e pipeline pesata (per quarter) di un anno.
+// Ogni contratto scala i suoi ricavi dell'anno nel mese della sua data di chiusura; chiusure degli anni
+// precedenti e clienti senza data contano a gennaio; chiusure di anni successivi restano fuori (con avviso).
+// La pipeline pesata dei prospect aperti va nel mese/quarter della chiusura prevista.
 function dashData(y){
-  const rev=[0,0,0,0],revIt=[[],[],[],[]],pipe=[0,0,0,0],tot=[0,0,0,0],pIt=[[],[],[],[]];
-  for(const a of A){const q=revQ(a,y);if(!q)continue;const auto=isAuto(a,y);q.forEach((v,i)=>{if(v>0){rev[i]+=v;revIt[i].push({kind:"a",id:a.id,name:a.name,v,auto})}})}
+  const sig=Array(12).fill(0),sIt=[...Array(12)].map(()=>[]),pm=Array(12).fill(0),pmIt=[...Array(12)].map(()=>[]);
+  const pipe=[0,0,0,0],tot=[0,0,0,0],pIt=[[],[],[],[]],later=[];let noDate=0;
+  // ogni contratto entra nel mese della sua data di chiusura (chiuso prima dell'anno o senza data → gennaio)
+  for(const a of A){const cs=contractsOf(a);for(const c of cs){const v=cRev(c,y);if(!(v>0))continue;
+    const cy=c.closeDate?c.closeDate.slice(0,4):"",name=cs.length>1?`${a.name} · ${c.name}`:a.name;
+    if(cy>y){later.push({a,c,name});continue}
+    const m=cy===y?+c.closeDate.slice(5,7)-1:0;if(!cy)noDate++;
+    sig[m]+=v;sIt[m].push({kind:"a",id:a.id,cid:c.id,name,v,when:c.closeDate?fmtDay(c.closeDate):"senza data"})}}
   for(const p of P){
     if(!isOpen(p)||!p.closeDate||p.closeDate.slice(0,4)!==y)continue;
-    const i=qOf(p.closeDate),w=weighted(p);pipe[i]+=w;tot[i]+=Number(p.valore)||0;
-    pIt[i].push({kind:"p",id:p.id,name:p.name,v:w,valore:Number(p.valore)||0,prob:probOf(p),fase:p.fase});
+    const i=qOf(p.closeDate),m=+p.closeDate.slice(5,7)-1,w=weighted(p),it={kind:"p",id:p.id,name:p.name,v:w,valore:Number(p.valore)||0,prob:probOf(p),fase:p.fase};
+    pipe[i]+=w;tot[i]+=Number(p.valore)||0;pIt[i].push(it);pm[m]+=w;pmIt[m].push(it);
   }
-  return {rev:rev.map(r1),revIt,pipe:pipe.map(r1),tot:tot.map(r1),pIt,bud:BUD[y]||null};
+  return {sig:sig.map(r1),sIt,pm:pm.map(r1),pmIt,pipe:pipe.map(r1),tot:tot.map(r1),pIt,bud:BUD[y]??null,noDate,later};
 }
 // Primi elementi di un quarter per il tooltip, più "+ altri N".
 function topList(items,row,max=5){
   const s=[...items].sort((a,b)=>b.v-a.v),rest=s.slice(max);
   return s.slice(0,max).map(row).join("")+(rest.length?`<div class="more">+ altri ${rest.length} (${fmtD(sumA(rest.map(x=>x.v)),1)})</div>`:"");
 }
-const tipRow=x=>`<div class="it"><span>${esc(x.name)}${x.auto?" *":""}${x.kind==="p"?`<small>${esc(x.fase)} · ${fmtD(x.valore,1)} × ${x.prob}%</small>`:""}</span><span>${fmtD(x.v,1)}</span></div>`;
+const tipRow=x=>`<div class="it"><span>${esc(x.name)}${x.kind==="p"?`<small>${esc(x.fase)} · ${fmtD(x.valore,1)} × ${x.prob}%</small>`:""}</span><span>${fmtD(x.v,1)}</span></div>`;
 function niceMax(v){
   if(!(v>0))return {max:100,step:25};
   for(const s of [5,10,20,25,50,100,200,250,500,1000,2000,2500,5000,10000,20000,25000,50000,100000]){const n=Math.ceil(v*1.1/s);if(n<=5)return {max:n*s,step:s}}
@@ -827,22 +906,52 @@ function bars(svg,{key,series,target,label,aria}){
   svg.innerHTML=s;svg._label=label;
 }
 function detailHTML(key,i,D){
-  const isRev=key==="rev",its=[...(isRev?D.revIt[i]:D.pIt[i])].sort((a,b)=>b.v-a.v);
-  const head=`<div class="d-lh"><b>${QN[i]} ${dYear} · ${isRev?`Clienti (${its.length})`:`Prospect aperti (${its.length})`} · ${fmtD(sumA(its.map(x=>x.v)),1)}</b><button type="button" class="d-lnk" data-dclose>Chiudi elenco</button></div>`;
-  if(!its.length)return head+`<p class="sm">${isRev?"Nessun cliente con ricavi in questo quarter.":"Nessun prospect aperto con chiusura in questo quarter."}</p>`;
-  return head+`<ul>${its.map(x=>`<li><button type="button" data-${x.kind}="${esc(x.id)}"><span>${esc(x.name)}${x.kind==="p"?`<small>${esc(x.fase)} · ${fmtD(x.valore,1)} × ${x.prob}%</small>`:x.auto?`<small>diviso in 4 dal valore annuale 2027</small>`:""}</span><span class="n">${fmtD(x.v,1)}</span></button></li>`).join("")}</ul>`;
+  const isRev=key==="rev",its=[...(isRev?[...D.sIt[i],...D.pmIt[i]]:D.pIt[i])].sort((a,b)=>(a.kind>b.kind)-(a.kind<b.kind)||b.v-a.v);
+  const per=isRev?`${MN[i]} ${dYear}`:`${QN[i]} ${dYear}`,nA=isRev?D.sIt[i].length:0;
+  const head=`<div class="d-lh"><b>${per} · ${isRev?`Contratti firmati (${nA}) · ${fmtD(D.sig[i],1)}${D.pmIt[i].length?` · prospect aperti (${D.pmIt[i].length}) · pesato ${fmtD(D.pm[i],1)}`:""}`:`Prospect aperti (${its.length}) · ${fmtD(sumA(its.map(x=>x.v)),1)}`}</b><button type="button" class="d-lnk" data-dclose>Chiudi elenco</button></div>`;
+  if(!its.length)return head+`<p class="sm">${isRev?"Nessun contratto e nessun prospect in questo mese.":"Nessun prospect aperto con chiusura in questo quarter."}</p>`;
+  return head+`<ul>${its.map(x=>`<li><button type="button" data-${x.kind}="${esc(x.id)}"${x.cid?` data-c="${esc(x.cid)}"`:""}><span>${esc(x.name)}${x.kind==="p"?`<small>prospect · ${esc(x.fase)} · ${fmtD(x.valore,1)} × ${x.prob}%</small>`:`<small>chiusura contratto: ${esc(x.when)}</small>`}</span><span class="n">${fmtD(x.v,1)}</span></button></li>`).join("")}</ul>`;
+}
+// Burn down: budget residuo mese per mese (contratti firmati), ritmo ideale, proiezione con pipeline pesata, oggi.
+function burn(svg,D,y){
+  // stessa scala dell'altro grafico (viewBox 520 di larghezza): così testi, linee e punti hanno la stessa grandezza a schermo
+  const k=($("c1").getBoundingClientRect().width||520)/520,sw=svg.getBoundingClientRect().width;
+  const W=sw>0?Math.max(420,Math.round(sw/k)):760,H=W<640?420:330;svg.setAttribute("viewBox",`0 0 ${W} ${H}`);
+  const L=64,R=14,T=16,B=30,pw=W-L-R,ph=H-T-B,b=D.bud;
+  const res=[b],pr=[b];D.sig.forEach((v,m)=>{res.push(r1(res[m]-v));pr.push(r1(pr[m]-v-D.pm[m]))});
+  const lo=Math.min(0,...res,...pr),{max:hiN,step}=niceMax(Math.max(b,1)-lo),hi=lo+hiN,x=i=>L+pw*i/12,yy=v=>T+ph*(1-(v-lo)/(hi-lo));
+  const pts=a=>a.map((v,i)=>`${x(i).toFixed(1)},${yy(v).toFixed(1)}`).join(" ");let s="";
+  for(let t=Math.ceil(lo/step)*step;t<=hi+1e-9;t+=step)s+=`<line class="g" x1="${L}" x2="${W-R}" y1="${yy(t)}" y2="${yy(t)}"/><text x="${L-8}" y="${yy(t)+4}" text-anchor="end">${fmtK(t)}</text>`;
+  if(lo<0)s+=`<line class="zero" x1="${L}" x2="${W-R}" y1="${yy(0)}" y2="${yy(0)}"/>`;
+  MN.forEach((m,i)=>s+=`<text x="${(x(i)+x(i+1))/2}" y="${H-10}" text-anchor="middle">${m}</text>`);
+  // ritmo ideale anticipato: residuo = budget × (1 − mese/12)², cioè 44% firmato a marzo, 75% a giugno, 94% a settembre
+  const idl=[...Array(13)].map((_,m)=>r1(b*(1-m/12)**2));
+  s+=`<polyline class="ideal" points="${pts(idl)}"/>`;
+  if(D.pm.some(v=>v>0))s+=`<polyline class="pipe" points="${pts(pr)}"/>`;
+  s+=`<polyline class="act" points="${pts(res)}"/>`+res.map((v,i)=>`<circle class="dot" cx="${x(i)}" cy="${yy(v)}" r="3.5"/>`).join("");
+  const t0=today(),ty=t0.slice(0,4);
+  if(ty<=y){const f=ty<y?0:(+t0.slice(5,7)-1+(+t0.slice(8,10)-1)/31)/12,tx=x(12*f);
+    s+=`<line class="today" x1="${tx}" x2="${tx}" y1="${T}" y2="${T+ph}"/><text class="tl" x="${tx+5}" y="${T+11}">oggi${ty<y?` (${MNL[+t0.slice(5,7)-1].slice(0,3)} ${ty})`:""}</text>`}
+  const last=res[12];s+=`<text class="end" x="${x(12)-4}" y="${yy(last)+(yy(last)>T+30?-9:18)}" text-anchor="end">${last>=0?`${fmtK(last)} k€ da firmare`:`budget superato di ${fmtK(-last)} k€`}</text>`;
+  for(let i=0;i<12;i++){const on=!!(dSel&&dSel.key==="rev"&&dSel.i===i);
+    s+=`<rect class="hit${on?" on":""}" x="${x(i)+1}" y="${T}" width="${pw/12-2}" height="${ph}" rx="4" data-key="rev" data-i="${i}" tabindex="0" role="button" aria-pressed="${on}" aria-label="${esc(`${MNL[i]} ${y}: firmati ${fmtD(D.sig[i],1)}, budget residuo a fine mese ${fmtD(res[i+1],1)}. Premi Invio per l'elenco.`)}"/>`}
+  svg.innerHTML=s;
+  svg._label=i=>`<b>${MN[i]} ${y}</b><br>Firmati nel mese: ${fmtD(D.sig[i],1)}<br>Budget residuo a fine mese: ${fmtD(res[i+1],1)}<br>Ritmo ideale: residuo ${fmtD(idl[i+1],1)} (${Math.round(100-idl[i+1]/Math.max(b,1e-9)*100)}% firmato)`
+    +(D.pm[i]?`<br>Pipeline pesata nel mese: ${fmtD(D.pm[i],1)}<br>Residuo con pipeline: ${fmtD(pr[i+1],1)}`:"")
+    +(D.sIt[i].length?`<div class="hd">Contratti</div>`+topList(D.sIt[i],tipRow):"")+(D.pmIt[i].length?`<div class="hd">Prospect (pesato)</div>`+topList(D.pmIt[i],tipRow,3):"")+`<div class="more">Clic per l'elenco completo</div>`;
+  return {res,pr};
 }
 function renderDash(){
   if(!dYear)return;
-  const y=dYear,D=dashData(y),t0=today();
+  const y=dYear,D=dashData(y),t0=today(),b=D.bud;
   $("dYear").innerHTML=years().map(v=>`<option ${v===y?"selected":""}>${v}</option>`).join("");
-  $("budBtn").textContent=D.bud?"Modifica budget":"Imposta budget";
-  const rT=sumA(D.rev),pT=sumA(D.pipe),bT=D.bud?sumA(D.bud):null,n=D.pIt.flat().length;
+  $("budBtn").textContent=b!=null?`Modifica budget (${fmtD(b)})`:"Imposta budget";
+  const rT=sumA(D.sig),pT=sumA(D.pipe),n=D.pIt.flat().length;
   const kpi=(l,v,d,c="")=>`<div class="d-kpi"><div class="l">${l}</div><div class="v ${c}">${v}</div><div class="d">${d}</div></div>`;
-  $("dKpi").innerHTML=kpi(`Ricavi ${y}`,fmtD(rT),bT?`<b>${pct(rT,bT)}</b> del budget di ${fmtD(bT)}`:`budget ${y} non impostato`)
-    +(bT!=null?kpi("Gap da budget",(rT>=bT?"+":"−")+fmtD(Math.abs(r1(rT-bT))),rT>=bT?"ricavi sopra il budget":"budget − ricavi",rT>=bT?"d-up":"d-down"):kpi("Gap da budget","—","imposta il budget dell'anno"))
+  $("dKpi").innerHTML=kpi(`Ricavi ${y} firmati`,fmtD(rT),b?`<b>${pct(rT,b)}</b> del budget di ${fmtD(b)}`:`budget ${y} non impostato`)
+    +(b!=null?kpi("Ancora da firmare",rT>b?"+"+fmtD(r1(rT-b)):fmtD(r1(b-rT)),rT>b?"budget superato":"budget − ricavi firmati",rT>b?"d-up":"d-down"):kpi("Ancora da firmare","—","imposta il budget dell'anno"))
     +kpi(`Pipeline pesata ${y}`,fmtD(pT),`su ${fmtD(sumA(D.tot))} di pipeline totale · ${n} prospect`)
-    +kpi("Copertura budget",bT?pct(rT+pT,bT):"—","(ricavi + pipeline pesata) / budget");
+    +kpi("Copertura budget",b?pct(rT+pT,b):"—","(ricavi + pipeline pesata) / budget");
   // avvisi: valgono per tutti gli anni
   const O=P.filter(isOpen),nd=O.filter(p=>!p.closeDate),late=O.filter(p=>p.closeDate&&p.closeDate<t0).sort((a,b)=>a.closeDate<b.closeDate?-1:1);
   const ago=d=>{const g=Math.round((Date.parse(t0)-Date.parse(d))/864e5);return g===1?"ieri":`${g} giorni fa`};
@@ -850,29 +959,22 @@ function renderDash(){
   if(nd.length)w+=`<div class="d-warn"><span aria-hidden="true">⚠️</span><span>${nd.length===1?"1 prospect aperto":`${nd.length} prospect aperti`} senza data di chiusura (valore pesato ${fmtD(sumA(nd.map(weighted)),1)}) non ${nd.length===1?"è":"sono"} nei grafici · <button type="button" class="d-lnk" data-go="nodate">vedi nel tab Prospect</button></span></div>`;
   if(late.length)w+=`<div class="d-warn d-late"><span aria-hidden="true">⏰</span><span><b>${late.length===1?"1 prospect aperto ha":`${late.length} prospect aperti hanno`} la data di chiusura scaduta</b> (valore pesato ${fmtD(sumA(late.map(weighted)),1)}) · <button type="button" class="d-lnk" data-go="late">vedi nel tab Prospect</button>
     <span class="d-det">${late.slice(0,5).map(p=>`<button type="button" class="d-lnk" data-p="${esc(p.id)}">${esc(p.name)}</button> · ${esc(p.fase)} · doveva chiudersi il ${fmtDay(p.closeDate)} (${ago(p.closeDate)})`).join(" &nbsp;·&nbsp; ")}${late.length>5?` &nbsp;·&nbsp; + altri ${late.length-5}`:""}</span></span></div>`;
+  if(D.later.length)w+=`<div class="d-warn"><span aria-hidden="true">⚠️</span><span>${D.later.length===1?"1 contratto ha":`${D.later.length} contratti hanno`} ricavi ${y} ma la data di chiusura dopo il ${y}: non ${D.later.length===1?"è":"sono"} nel burn down · ${D.later.slice(0,5).map(x=>`<button type="button" class="d-lnk" data-a="${esc(x.a.id)}" data-c="${esc(x.c.id)}">${esc(x.name)}</button>`).join(", ")}</span></div>`;
   $("dWarn").innerHTML=w;
-  // grafici
-  const st=$("dStack").checked;
-  $("lg2").innerHTML=`<span><i style="background:var(--teal)"></i>Ricavi</span>`+(st?`<span><i style="background:var(--teal2)"></i>+ Pipeline pesata</span>`:"")+(D.bud?`<span><i class="ln"></i>Budget</span>`:`<span>Budget ${y} non impostato</span>`);
-  const series=[{data:D.rev,color:"var(--teal)"}];if(st)series.push({data:D.pipe,color:"var(--teal2)"});
-  bars($("c2"),{key:"rev",series,target:D.bud,
-    aria:i=>`${QN[i]} ${y}: ricavi ${fmtD(D.rev[i],1)}${D.bud?`, budget ${fmtD(D.bud[i])}`:""}. Premi Invio per l'elenco dei clienti.`,
-    label:i=>{const b=D.bud?D.bud[i]:null,dv=b!=null?r1(D.rev[i]-b):0;
-      return `<b>${QN[i]} ${y}</b><br>Ricavi: ${fmtD(D.rev[i],1)}`
-      +(b!=null?`<br>Budget: ${fmtD(b)}<br>Scostamento: ${dv>=0?"+":"−"}${fmtD(Math.abs(dv),1)} (${pct(D.rev[i],b)})`:"")
-      +(st?`<br>+ Pipeline pesata: ${fmtD(D.pipe[i],1)}`+(b?`<br>Copertura: ${pct(D.rev[i]+D.pipe[i],b)}`:""):"")
-      +`<div class="hd">Clienti principali</div>`+(D.revIt[i].length?topList(D.revIt[i],tipRow):`<div class="more">nessuno</div>`)
-      +(D.revIt[i].some(x=>x.auto)?`<div class="more">* valore annuale 2027 diviso in 4</div>`:"")
-      +(st&&D.pIt[i].length?`<div class="hd">Prospect principali (pesato)</div>`+topList(D.pIt[i],tipRow,3):"")
-      +`<div class="more">Clic per l'elenco completo</div>`}});
+  // burn down
+  $("c2T").textContent=`Burn down budget ${y}`;
+  $("c2S").textContent=`Ogni contratto scala i suoi ricavi ${y} nel mese della sua data di chiusura; contratti chiusi prima del ${y} o senza data contano a gennaio`+(D.noDate?` (oggi ${D.noDate} senza data)`:"")+" · k€";
+  let R=null;
+  if(b==null){$("c2").innerHTML=`<text x="380" y="150" text-anchor="middle" class="val">Imposta il budget ${esc(y)} per vedere il burn down</text>`;$("c2")._label=()=>""}
+  else R=burn($("c2"),D,y);
   bars($("c1"),{key:"pipe",series:[{data:D.pipe,color:"var(--teal)"}],
     aria:i=>`${QN[i]} ${y}: pipeline pesata ${fmtD(D.pipe[i],1)}, ${D.pIt[i].length} prospect. Premi Invio per l'elenco.`,
     label:i=>`<b>${QN[i]} ${y}</b><br>Pipeline pesata: ${fmtD(D.pipe[i],1)} · totale ${fmtD(D.tot[i],1)}<br>${D.pIt[i].length} prospect aperti`
       +(D.pIt[i].length?`<div class="hd">Prospect · fase · valore × prob. = pesato</div>`+topList(D.pIt[i],tipRow):"")+`<div class="more">Clic per l'elenco completo</div>`});
   $("d2").innerHTML=dSel&&dSel.key==="rev"?detailHTML("rev",dSel.i,D):"";
   $("d1").innerHTML=dSel&&dSel.key==="pipe"?detailHTML("pipe",dSel.i,D):"";
-  $("t2").innerHTML=`<tr><th>Quarter</th><th>Ricavi</th><th>Budget</th><th>Scost.</th><th>Pipeline pesata</th></tr>`+QN.map((q,i)=>`<tr><td>${q} ${y}</td><td>${fmtK(D.rev[i])}</td><td>${D.bud?fmtK(D.bud[i]):"—"}</td><td>${D.bud?fmtK(r1(D.rev[i]-D.bud[i])):"—"}</td><td>${fmtK(D.pipe[i])}</td></tr>`).join("")
-    +`<tr class="tot"><td>Totale</td><td>${fmtK(rT)}</td><td>${bT!=null?fmtK(bT):"—"}</td><td>${bT!=null?fmtK(r1(rT-bT)):"—"}</td><td>${fmtK(pT)}</td></tr>`;
+  $("t2").innerHTML=`<tr><th>Mese</th><th>Firmati</th><th>Budget residuo</th><th>Pipeline pesata</th><th>Residuo con pipeline</th></tr>`+MN.map((m,i)=>`<tr><td>${m} ${y}</td><td>${fmtK(D.sig[i])}</td><td>${R?fmtK(R.res[i+1]):"—"}</td><td>${fmtK(D.pm[i])}</td><td>${R?fmtK(R.pr[i+1]):"—"}</td></tr>`).join("")
+    +`<tr class="tot"><td>Totale</td><td>${fmtK(rT)}</td><td>${R?fmtK(R.res[12]):"—"}</td><td>${fmtK(sumA(D.pm))}</td><td>${R?fmtK(R.pr[12]):"—"}</td></tr>`;
   $("t1").innerHTML=`<tr><th>Quarter</th><th>Pesata</th><th>Totale</th><th>N. prospect</th></tr>`+QN.map((q,i)=>`<tr><td>${q} ${y}</td><td>${fmtK(D.pipe[i])}</td><td>${fmtK(D.tot[i])}</td><td>${D.pIt[i].length}</td></tr>`).join("")
     +`<tr class="tot"><td>Totale</td><td>${fmtK(pT)}</td><td>${fmtK(sumA(D.tot))}</td><td>${n}</td></tr>`;
 }
@@ -898,31 +1000,27 @@ for(const id of ["c1","c2"]){
   svg.addEventListener("keydown",e=>{const r=hit(e);if(r&&(e.key==="Enter"||e.key===" ")){e.preventDefault();selBar(r.dataset.key,+r.dataset.i,true)}});
 }
 window.addEventListener("scroll",hideTip,{passive:true});
-$("dStack").addEventListener("change",renderDash);
 $("dYear").addEventListener("change",e=>{dYear=e.target.value;dSel=null;$("bud").hidden=true;render()});
 $("vDash").addEventListener("click",e=>{
   const go=e.target.closest("[data-go]"),a=e.target.closest("[data-a]"),p=e.target.closest("[data-p]");
   if(go){Object.assign(pst,{special:go.dataset.go,fase:[...APERTE],due:false});setTab("prospect",true);render();return}
-  if(a){const x=A.find(v=>v.id===a.dataset.a);if(x)openDr(x);return}
+  if(a){const x=A.find(v=>v.id===a.dataset.a);if(x)openDr(x,a.dataset.c);return}
   if(p){const x=P.find(v=>v.id===p.dataset.p);if(x)openPr(x);return}
   if(e.target.closest("[data-dclose]")){dSel=null;renderDash()}
 });
-// budget dell'anno scelto
-function budTotal(){const v=[...$("budQ").querySelectorAll("input")].map(i=>Number(i.value)||0);$("budTot").textContent="Totale "+fmtD(sumA(v))}
+// budget dell'anno scelto: un valore annuale in k€
 $("budBtn").addEventListener("click",()=>{
   if(!$("bud").hidden){$("bud").hidden=true;return}
-  const b=BUD[dYear]||[];$("budY").textContent=dYear;$("budMsg").textContent="";
-  $("budQ").innerHTML=QN.map((q,i)=>`<label>${q}<input type="number" inputmode="decimal" min="0" step="10" data-b="${i}" value="${b[i]??""}" required></label>`).join("")+`<p class="d-tot" id="budTot"></p>`;
-  budTotal();$("bud").hidden=false;$("budQ").querySelector("input").focus();
+  $("budY").textContent=dYear;$("budMsg").textContent="";$("budV").value=BUD[dYear]??"";
+  $("bud").hidden=false;$("budV").focus();
 });
-$("budQ").addEventListener("input",budTotal);
 $("budNo").addEventListener("click",()=>{$("bud").hidden=true});
 $("bud").addEventListener("submit",async e=>{
   e.preventDefault();
-  const q=[...$("budQ").querySelectorAll("input")].map(i=>i.value.trim()===""?NaN:Number(i.value));
-  if(q.some(v=>!(v>=0))){$("budMsg").textContent="Inserisci il budget di tutti e 4 i quarter, in k€ (anche 0).";return}
+  const v=$("budV").value.trim()===""?NaN:Number($("budV").value);
+  if(!(v>=0)){$("budMsg").textContent="Inserisci il budget dell'anno in k€ (anche 0).";return}
   $("budSave").disabled=true;$("budMsg").textContent="Salvataggio…";
-  try{const r=await api(`/api/budget?year=${encodeURIComponent(dYear)}`,{method:"PUT",body:{q}});BUD[dYear]=r.q;$("bud").hidden=true;render()}
+  try{const r=await api(`/api/budget?year=${encodeURIComponent(dYear)}`,{method:"PUT",body:{v}});BUD[dYear]=r.v;$("bud").hidden=true;render()}
   catch(err){$("budMsg").textContent=err.message}
   finally{$("budSave").disabled=false}
 });
@@ -1097,13 +1195,118 @@ function impBuild(){
     if(x._st==="dup"&&!I.choice[i])I.choice[i]="keep"});
   I.items=out;
 }
+// File passati da Excel in modo sbagliato: ogni riga in una sola cella ("a,b,c") → si ridivide come CSV;
+// accenti rovinati da una doppia conversione (es. "opportunitÃ¡") → si riparano.
+const CP1252="€\x81‚ƒ„…†‡ˆ‰Š‹Œ\x8dŽ\x8f\x90‘’“”•–—˜™š›œ\x9džŸ";
+function fixMoji(v){
+  if(!/[ÃÂâ][\x80-\xbf€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ¡-¿]/.test(v))return v;
+  const b=[];for(const ch of v){const c=ch.charCodeAt(0),i=CP1252.indexOf(ch);if(c<256)b.push(c);else if(i>=0)b.push(128+i);else return v}
+  try{return new TextDecoder("utf-8",{fatal:true}).decode(new Uint8Array(b))}catch{return v}
+}
+function impFix(rows){
+  const full=rows.filter(r=>r.some(x=>String(x).trim()));
+  const one=full.filter(r=>r.filter(x=>String(x).trim()).length===1&&/[,;\t]/.test(r.find(x=>String(x).trim())));
+  if(full.length&&one.length>=full.length*.8)rows=parseCSV(rows.map(r=>r.find(x=>String(x).trim())||"").join("\n"));
+  return rows.map(r=>r.map(x=>fixMoji(String(x??""))));
+}
+// ---------- import da HubSpot (export delle trattative) ----------
+// Riconosciuto da "Record ID" + nome + fase. Ogni trattativa va dove dice la sua fase; Fonte = HubSpot,
+// il numero HubSpot ("HubSpot #…") nelle Note serve a non importare due volte la stessa trattativa.
+const HS_STAGE={"TARGETED":["lead","Nuovo"],"PROSPECTING":["lead","In qualificazione"],"LOST":["lead","Scartato"],"CLOSED LOST":["lead","Scartato"],
+  "QUALIFIED":["pro","Qualificato"],"FORECASTED":["pro","Negoziazione"],"PROJECT CONFIRMED":["pro","Vinto"],"CLOSED WON":["pro","Vinto"]};
+const HS_COLS={id:/^record id$/i,name:/^(azienda|nome (della )?trattativa|deal name)$/i,stage:/^(stato|fase( della trattativa)?|deal stage)$/i,
+  close:/^(data di chiusura|close date)$/i,owner:/^(owner|proprietario( della trattativa)?|deal owner)$/i,amount:/^(valore|importo|amount)$/i};
+function hsDetect(rows){
+  for(let hi=0;hi<Math.min(rows.length,10);hi++){const c={};
+    rows[hi].forEach((h,i)=>{for(const[k,re]of Object.entries(HS_COLS))if(c[k]==null&&re.test(String(h).trim()))c[k]=i});
+    if(c.id!=null&&c.name!=null&&c.stage!=null)return{hi,c}}
+  return null;
+}
+const hsNorm=s=>String(s||"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[^a-z0-9]+/g," ").trim();
+const hsK=v=>{const n=Number(String(v).replace(",","."));return v!==""&&Number.isFinite(n)&&n>=0?Math.round(n/100)/10:null};
+const hsDate=v=>{const m=String(v).match(/^(\d{4})-(\d{2})-(\d{2})/)||String(v).match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+  return !m?"":m[1].length===4?`${m[1]}-${m[2]}-${m[3]}`:`${m[3]}-${m[2].padStart(2,"0")}-${m[1].padStart(2,"0")}`};
+function hsOwner(v){v=String(v||"").trim();if(!v)return["TBD",""];
+  if(/\(deactivated user\)|\(disattivat/i.test(v))return["TBD",`Owner HubSpot: ${v.replace(/\s*\(.*\)\s*$/,"")} (disattivato)`];
+  return[impOwner(v)[0],""]}
+function hsBuild(){
+  const I=IMP,{hi,c}=I.hs,out=[],seen=new Set();
+  const done=new Set();for(const x of[...L,...P]){const m=String(x.note||"").match(/HubSpot #(\d+)/g);if(m)m.forEach(t=>done.add(t.slice(9)))}
+  const pool=[...L.map(o=>({o,k:"lead",t:"lead"})),...P.map(o=>({o,k:"pro",t:"prospect"})),...A.map(o=>({o,k:"cli",t:"cliente"}))].map(e=>({...e,n:hsNorm(e.o.name)})).filter(e=>e.n);
+  for(const r of I.rows.slice(hi+1)){
+    const g=k=>c[k]==null?"":String(r[c[k]]??"").trim(),name=g("name").replace(/\s+/g," "),id=g("id");
+    if(!name)continue;
+    const stage=g("stage").toUpperCase(),[dest,st]=HS_STAGE[stage]||["lead","Nuovo"];
+    const[owner,on]=hsOwner(g("owner")),k=hsK(g("amount")),close=hsDate(g("close"));
+    const notes=[id?`HubSpot #${id}`:"",on,HS_STAGE[stage]?"":`Fase HubSpot: ${g("stage")||"—"}`];
+    const x={dest,name:name.slice(0,80),contact:"",role:"",email:"",prodotti:[],owner,fonte:"HubSpot",_id:id};
+    if(dest==="lead"){Object.assign(x,{stato:st,lostReason:st==="Scartato"?"Perso su HubSpot":""});
+      if(k!=null||close)notes.push(`Valore HubSpot: ${k!=null?hsKf(k):"—"} · chiusura ${close?hsDf(close):"—"}`)}
+    else Object.assign(x,{fase:st,valore:k,prob:null,closeDate:close,nextAction:"",nextDate:"",lostReason:""});
+    x.note=notes.filter(Boolean).join(" · ");
+    const nn=hsNorm(name),same=pool.find(e=>e.n===nn&&e.k===dest),other=pool.find(e=>e.n===nn&&e.k!==dest),
+      like=dest==="pro"&&!same&&!other&&pool.find(e=>e.n.length>=3&&(` ${nn} `.includes(` ${e.n} `)||` ${e.n} `.includes(` ${nn} `)));
+    if(id&&done.has(id))x._st="done";
+    else if(id&&seen.has(id))x._st="twice";
+    else if(same){x._st="dup";x._old=same.o;x._why=`Già presente tra i ${same.t==="lead"?"lead":"prospect"}${same.k==="pro"?" · fase "+same.o.fase:" · "+same.o.stato}`}
+    else if(other||like){const e=other||like;x._st="ask";x._why=`${other?"Stesso nome di":"Simile a"} ${e.t} “${e.o.name}”${e.k==="pro"?" · fase "+e.o.fase:""}`}
+    else x._st="new";
+    if(id)seen.add(id);out.push(x)}
+  I.items=out;out.forEach((x,i)=>{if(x._st==="dup"&&!I.choice[i])I.choice[i]="keep"});
+}
+const hsKf=k=>fmtK(k)+" k€",hsDf=d=>d.split("-").reverse().join("/");
+function hsDraw(){
+  const I=IMP,d=$("imp"),C={new:0,dup:0,ask:0,done:0,twice:0};I.items.forEach(x=>C[x._st]++);
+  const open=I.items.filter((x,i)=>x._st==="ask"&&!I.choice[i]).length;
+  const go=I.items.filter((x,i)=>x._st==="new"||(x._st==="ask"&&I.choice[i]==="imp")||(x._st==="dup"&&I.choice[i]==="over"));
+  const seg=(i,a,b)=>`<span class="seg">${[a,b].map(([v,l])=>`<button type="button" data-ch="${i}" data-v="${v}" class="${I.choice[i]===v?"on":""}">${l}</button>`).join("")}</span>`;
+  const act=(x,i)=>x._st==="new"?`<span class="chip k-new">Nuovo</span>`:x._st==="done"?`<span class="chip k-skip">Già importato</span>`:x._st==="twice"?`<span class="chip k-skip">Ripetuto nel file</span>`
+    :x._st==="dup"?seg(i,["keep","Tieni esistente"],["over","Aggiorna"])+`<div class="hs-why">${esc(x._why)}</div>`
+    :seg(i,["imp","Importa"],["skip","Salta"])+`<div class="hs-why">⚠ ${esc(x._why)}</div>`;
+  const GR=[["pro","Prospect",["Qualificato","Negoziazione","Vinto"],"fase"],["lead","Pipeline non qualificata",["Nuovo","In qualificazione","Scartato"],"stato"]];
+  const sec=GR.map(([dest,title,sts,f])=>{const all=I.items.filter(x=>x.dest===dest);if(!all.length)return"";
+    return`<h3 class="hs-g">${title} <span class="hs-n">${all.length}</span> <span class="sm">${sts.map(s=>`${s} ${all.filter(x=>x[f]===s).length}`).join(" · ")}</span></h3>`+
+    sts.map(s=>{const rs=I.items.map((x,i)=>[x,i]).filter(([x])=>x.dest===dest&&x[f]===s);if(!rs.length)return"";
+      const ask=rs.some(([x,i])=>x._st==="ask"&&!I.choice[i]);
+      return`<details class="hs-d" ${s!=="Scartato"||ask?"open":""}><summary>${s} · ${rs.length}${ask?' <span class="chip k-dup">da decidere</span>':""}</summary><div class="imp-tw"><table class="imp-t"><thead><tr><th></th><th>Azienda</th><th>Owner</th>${dest==="pro"?"<th>Valore</th><th>Chiusura</th>":""}<th>Note</th></tr></thead><tbody>
+      ${rs.map(([x,i])=>`<tr class="${x._st==="done"||x._st==="twice"||(x._st==="ask"&&I.choice[i]==="skip")?"skip":x._st==="ask"&&!I.choice[i]?"hs-ask":""}"><td>${act(x,i)}</td><td><b>${esc(x.name)}</b></td><td>${esc(x.owner)}</td>
+        ${dest==="pro"?`<td class="num">${x.valore!=null?hsKf(x.valore):"—"}</td><td>${x.closeDate?hsDf(x.closeDate):"—"}</td>`:""}<td class="sm imp-note">${esc(x.note)}</td></tr>`).join("")}</tbody></table></div></details>`}).join("")}).join("");
+  const nl=go.filter(x=>x.dest==="lead").length,np=go.filter(x=>x.dest==="pro").length;
+  d.innerHTML=`<div class="imp-h"><h2 id="impT">Importa “${esc(I.name)}”</h2><p class="sm">${I.items.length} trattative HubSpot trovate.</p></div>
+  <div class="imp-b">
+    <p class="msg hs-info"><b>Export HubSpot riconosciuto.</b> Ogni trattativa va dove dice la sua fase: TARGETED → lead Nuovo · PROSPECTING → lead In qualificazione · LOST → lead Scartato · QUALIFIED → prospect Qualificato · FORECASTED → prospect Negoziazione · PROJECT CONFIRMED → prospect Vinto. Fonte: HubSpot. Il numero HubSpot va nelle Note, così un secondo import della stessa trattativa la salta.</p>
+    <div class="imp-sum"><span class="k-new">${C.new} nuove</span>${C.ask?`<span class="k-dup">${C.ask} con nome simile a dati esistenti</span>`:""}${C.dup?`<span class="k-pro">${C.dup} già presenti</span>`:""}${C.done?`<span class="k-skip">${C.done} già importate</span>`:""}${C.twice?`<span class="k-skip">${C.twice} ripetute nel file</span>`:""}</div>
+    ${C.ask?`<p class="sm">Le righe in giallo hanno un nome uguale o simile a un cliente, prospect o lead esistente: scegli <b>Importa</b> o <b>Salta</b> per ognuna (oppure <span class="seg"><button type="button" data-hall="imp">Importa tutte</button><button type="button" data-hall="skip">Salta tutte</button></span>).</p>`:""}
+    ${C.dup?`<p class="sm">Per le già presenti con lo stesso nome: "Aggiorna" riporta sul dato esistente owner, valore, chiusura e note del file (fase e stato restano).</p>`:""}
+    ${sec}
+    <p class="msg" id="impMsg"></p>
+  </div>
+  <div class="imp-f"><span class="sm">${open?`Scegli cosa fare delle ${open} righe in giallo.`:`Verranno importati ${np} prospect e ${nl} lead. Nessun dato esistente viene cancellato.`}</span><button class="btn" type="button" data-impclose>Annulla</button><button class="btn pri" type="button" id="impGo" ${go.length&&!open?"":"disabled"}>Importa ${go.length}</button></div>`;
+  if(!d.open)d.showModal();
+}
+async function hsSend(){
+  const I=IMP;if(I.busy)return;I.busy=true;$("impGo").disabled=true;
+  const pick=dest=>I.items.map((x,i)=>{if(x.dest!==dest)return null;const{_st,_old,_why,_id,dest:_d,...v}=x;
+    return _st==="new"||(_st==="ask"&&I.choice[i]==="imp")?v:_st==="dup"&&I.choice[i]==="over"?{...v,replaceId:_old.id}:null}).filter(Boolean);
+  const R={lead:[0,0],pro:[0,0]};
+  try{for(const[dest,url]of[["pro","/api/prospects?action=import"],["lead","/api/leads?action=import"]]){const items=pick(dest);
+      for(let i=0;i<items.length;i+=50){$("impMsg").textContent=`Importazione ${dest==="pro"?"prospect":"lead"}… ${i} di ${items.length}`;
+        const r=await api(url,{method:"POST",body:{items:items.slice(i,i+50)}});R[dest][0]+=r.added;R[dest][1]+=r.replaced}}
+    $("imp").close();await load();
+    $("msg").textContent=`Import HubSpot completato: ${R.pro[0]} prospect e ${R.lead[0]} lead aggiunti${R.pro[1]+R.lead[1]?`, ${R.pro[1]+R.lead[1]} aggiornati`:""}.`;
+    setTimeout(()=>{if($("msg").textContent.startsWith("Import HubSpot"))$("msg").textContent=""},10000)}
+  catch(e){const sv=R.pro[0]+R.pro[1]+R.lead[0]+R.lead[1];$("impMsg").textContent=`${e.message}${sv?` (già salvati: ${R.pro[0]} prospect e ${R.lead[0]} lead aggiunti, ${R.pro[1]+R.lead[1]} aggiornati; riaprendo il file le trattative già salvate risultano "Già importate")`:""}`;
+    I.busy=false;$("impGo").disabled=false;if(sv)load(true)}
+}
 async function impOpen(file){
   const d=$("imp");
   try{
     const buf=await file.arrayBuffer(),xlsx=/\.xlsx$/i.test(file.name)||new Uint8Array(buf.slice(0,2)).join()==="80,75";
     if(/\.xls$/i.test(file.name))throw new Error("Il formato .xls (Excel vecchio) non è supportato: salva il file come .xlsx o .csv.");
-    const rows=(xlsx?await parseXLSX(buf):parseCSV(decodeText(buf))).filter(r=>r);
+    const rows=impFix((xlsx?await parseXLSX(buf):parseCSV(decodeText(buf))).filter(r=>r));
     if(!rows.length)throw new Error("Il file è vuoto.");
+    const hs=hsDetect(rows);
+    if(hs){IMP={name:file.name,rows,hs,choice:{},busy:false};hsBuild();hsDraw();return}
     const hi=impHeader(rows),map=impGuess(rows[hi]);
     if(!map.includes("name"))throw new Error("Non trovo la colonna dell'azienda (es. \"Azienda\"): controlla l'intestazione del file.");
     IMP={name:file.name,rows,hi,map,fonte:"",extra:"",choice:{},all:"",busy:false};impBuild();impDraw();
@@ -1113,7 +1316,7 @@ function impStart(){
   IMP=null;const d=$("imp");
   d.innerHTML=`<div class="imp-h"><h2 id="impT">Importa lead da CSV o Excel</h2><p class="sm">Le righe si aggiungono ai lead esistenti: niente viene cancellato. Prima di salvare vedi tutto e scegli cosa fare dei duplicati.</p></div>
     <div class="imp-b"><div class="imp-drop" id="impDrop"><p>Trascina qui il file, oppure</p><button class="btn pri" type="button" id="impPick">Scegli file .csv / .xlsx</button>
-    <p class="sm">Va bene anche un CSV salvato da Excel (separatore ; e accenti). Colonne riconosciute da sole: Azienda, Referente, Ruolo, Mail, Prodotto/Interesse, Owner/Chi invia, Fonte, Note; le altre finiscono nelle Note.</p></div></div>
+    <p class="sm">Va bene anche un CSV salvato da Excel (separatore ; e accenti). Colonne riconosciute da sole: Azienda, Referente, Ruolo, Mail, Prodotto/Interesse, Owner/Chi invia, Fonte, Note; le altre finiscono nelle Note. Un export delle trattative di HubSpot viene riconosciuto e smistato tra lead e prospect secondo la fase.</p></div></div>
     <div class="imp-f"><button class="btn" type="button" data-impclose>Annulla</button></div>`;
   d.showModal();$("impPick").focus();
 }
@@ -1155,9 +1358,10 @@ $("impFile").addEventListener("change",e=>{const f=e.target.files[0];e.target.va
 $("imp").addEventListener("click",e=>{
   if(e.target.closest("[data-impclose]")){$("imp").close();return}
   if(e.target.id==="impPick"){$("impFile").click();return}
-  if(e.target.id==="impGo"){impSend();return}
+  if(e.target.id==="impGo"){IMP.hs?hsSend():impSend();return}
+  const ha=e.target.closest("[data-hall]");if(ha){IMP.items.forEach((x,i)=>{if(x._st==="ask")IMP.choice[i]=ha.dataset.hall});hsDraw();return}
   const a=e.target.closest("[data-all]");if(a){IMP.all=a.dataset.all;IMP.items.forEach((x,i)=>{if(x._st==="dup")IMP.choice[i]=IMP.all});impDraw();return}
-  const c=e.target.closest("[data-ch]");if(c){IMP.choice[c.dataset.ch]=c.dataset.v;IMP.all="";impDraw()}
+  const c=e.target.closest("[data-ch]");if(c){IMP.choice[c.dataset.ch]=c.dataset.v;IMP.all="";IMP.hs?hsDraw():impDraw()}
 });
 $("imp").addEventListener("change",e=>{if(!IMP)return;
   if(e.target.id==="impFonte"){IMP.fonte=e.target.value;impBuild();impDraw()}
@@ -1173,3 +1377,5 @@ $("imp").addEventListener("drop",e=>{e.preventDefault();const f=e.dataTransfer.f
 fetch("/api/me",{credentials:"same-origin"}).then(async r=>{const d=await r.json().catch(()=>({}));
   if(r.ok){setUser(d.user);showApp()}else{setSso(!!d.sso);showLogin()}}).catch(showLogin);
 }
+// il burn down si adatta alla larghezza: ridisegnato quando cambia la finestra
+let rzT;addEventListener("resize",()=>{clearTimeout(rzT);rzT=setTimeout(()=>{if(tab==="dashboard")renderDash()},150)});

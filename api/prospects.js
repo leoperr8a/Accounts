@@ -3,13 +3,26 @@
 // POST /api/prospects                         nuovo prospect
 // PUT  /api/prospects?id=p…                   aggiorna (con baseUpdatedAt)
 // DELETE /api/prospects?id=p…                 elimina definitivamente
-// POST /api/prospects?id=p…&action=convert    crea il cliente corrispondente e segna il prospect come Vinto
+// POST /api/prospects?id=p…&action=convert    { accountId? } crea il cliente (o aggiunge un contratto al cliente
+//                                             accountId) e segna il prospect come Vinto
+// POST /api/prospects?action=import           import (es. da HubSpot): { items: [{ ...prospect, replaceId? }] }
+//                                             senza replaceId si aggiunge, con replaceId si aggiornano i dati di quel
+//                                             prospect (fase e data di creazione restano); niente notifiche, niente cancellazioni
 const crypto = require("node:crypto");
-const { prospects } = require("../lib/store");
-const { cleanProspect, cleanAccount } = require("../lib/validate");
+const { prospects, accounts } = require("../lib/store");
+const { cleanProspect, cleanAccount, legacyContracts } = require("../lib/validate");
 const { createAccount } = require("./accounts");
 const { send, body, handler } = require("../lib/http");
 const { notifyProspect, prospectChanges } = require("../lib/notify");
+
+// Aggiornando da file: i campi vuoti nel file non cancellano quelli già compilati, e le note si sommano.
+const keepFilled = (prev, d) => ({
+  contact: d.contact || prev.contact || "", role: d.role || prev.role || "", email: d.email || prev.email || "",
+  prodotti: d.prodotti.length ? d.prodotti : prev.prodotti || [], fonte: prev.fonte || d.fonte,
+  valore: d.valore ?? prev.valore ?? null, closeDate: d.closeDate || prev.closeDate || "",
+  note: !prev.note ? d.note : !d.note || prev.note.includes(d.note) ? prev.note : `${prev.note} · ${d.note}`.slice(0, 2000),
+});
+const MAX_IMPORT = 100; // righe per richiesta: la pagina manda i file grandi a blocchi
 
 module.exports = handler(async (req, res) => {
   const qs = new URL(req.url, "http://x").searchParams;
@@ -17,6 +30,31 @@ module.exports = handler(async (req, res) => {
   if (id && !/^[\w-]{1,40}$/.test(id)) return send(res, 400, { error: "Id non valido." });
 
   if (req.method === "GET") return send(res, 200, { prospects: await prospects.list() });
+
+  if (req.method === "POST" && !id && qs.get("action") === "import") {
+    const b = await body(req);
+    if (!Array.isArray(b.items) || !b.items.length) return send(res, 400, { error: "Nessuna riga da importare." });
+    if (b.items.length > MAX_IMPORT) return send(res, 400, { error: `Al massimo ${MAX_IMPORT} righe per volta.` });
+    const now = Date.now(), out = [];
+    let added = 0, replaced = 0;
+    for (const [i, it] of b.items.entries()) {
+      let d;
+      try { d = cleanProspect(it); } catch (e) { e.message = `Riga ${i + 1}: ${e.message}`; throw e; }
+      const rid = it.replaceId ? String(it.replaceId) : "";
+      const old = rid && /^[\w-]{1,40}$/.test(rid) ? await prospects.get(rid) : null;
+      if (old) {
+        const { id: _, ...prev } = old;
+        out.push([rid, { ...prev, ...d, fase: prev.fase, prob: prev.prob ?? null, nextAction: prev.nextAction || "", nextDate: prev.nextDate || "",
+          lostReason: prev.lostReason || "", ...keepFilled(prev, d), updatedAt: now }]);
+        replaced++;
+      } else {
+        out.push(["p" + crypto.randomBytes(6).toString("hex"), { ...d, createdAt: now, updatedAt: now }]);
+        added++;
+      }
+    }
+    await prospects.saveMany(out);
+    return send(res, 201, { added, replaced });
+  }
 
   if (req.method === "POST" && !id) {
     const d = cleanProspect(await body(req));
@@ -50,13 +88,27 @@ module.exports = handler(async (req, res) => {
 
   if (req.method === "POST" && old && qs.get("action") === "convert") {
     if (old.convertedTo) return send(res, 409, { error: "Questo prospect è già stato convertito in cliente.", accountId: old.convertedTo });
-    // Nuovo cliente: quadrante iniziale Adopt (valore ancora basso, potenziale alto), da rivedere.
-    const accountId = await createAccount(cleanAccount({
-      name: old.name, sub: "-", value: "Low", exp: "High",
-      prev: "TBD", curr: old.owner, future: old.owner, stato: "Attivo",
-      forecast: old.valore,
-      note: [`Da prospect${old.fonte ? ` (fonte: ${old.fonte})` : ""}${old.contact ? `, referente ${old.contact}${old.role ? ` – ${old.role}` : ""}` : ""}.`, old.note].filter(Boolean).join("\n"),
-    }));
+    // Il prospect vinto diventa un contratto: data di chiusura oggi, valore sui ricavi 2027 (anno di budget),
+    // da correggere nella scheda se serve. Con accountId si aggiunge a un cliente esistente, altrimenti nuovo cliente.
+    const b = await body(req);
+    const origin = `Da prospect${old.fonte ? ` (fonte: ${old.fonte})` : ""}${old.contact ? `, referente ${old.contact}${old.role ? ` – ${old.role}` : ""}` : ""}.`;
+    const contract = { name: old.name, closeDate: new Date().toISOString().slice(0, 10), rev: old.valore != null ? { "2027": old.valore } : {}, from: id, note: origin };
+    let accountId = b.accountId ? String(b.accountId) : "";
+    if (accountId) {
+      const acc = /^[\w-]{1,40}$/.test(accountId) ? await accounts.get(accountId) : null;
+      if (!acc) return send(res, 404, { error: "Cliente non trovato: forse è stato eliminato." });
+      const { id: _a, ...rest } = acc;
+      const d = cleanAccount({ ...rest, contracts: [...legacyContracts(acc), contract] });
+      await accounts.save(accountId, { ...d, n: acc.n || null, updatedAt: Date.now() });
+    } else {
+      // Nuovo cliente: quadrante iniziale Adopt (valore ancora basso, potenziale alto), da rivedere.
+      accountId = await createAccount(cleanAccount({
+        name: old.name, sub: "-", value: "Low", exp: "High",
+        prev: "TBD", curr: old.owner, future: old.owner, stato: "Attivo",
+        contracts: [contract],
+        note: [origin, old.note].filter(Boolean).join("\n"),
+      }));
+    }
     const { id: _, ...prev } = old;
     const won = { ...prev, fase: "Vinto", prob: 100, convertedTo: accountId, convertedAt: Date.now(), updatedAt: Date.now() };
     await prospects.save(id, won);
