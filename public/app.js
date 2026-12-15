@@ -553,7 +553,7 @@ function pCsv(){
   return [h.join(";"),...P.map(p=>[p.name,p.contact,p.role,p.email,(p.prodotti||[]).join(", "),p.fase,p.owner,p.fonte,p.valore,probOf(p),p.valore!=null?Math.round(weighted(p)*10)/10:"",p.nextAction,fmtDay(p.nextDate),fmtDay(p.closeDate),p.lostReason,p.note].map(c).join(";"))].join("\n");
 }
 
-function setTab(t,push){const prev=tab;tab=TABS.includes(t)?t:"prospect";closeAll();hideTip();if(push&&location.hash!=="#"+tab)history.replaceState(null,"","#"+tab);renderTabs();
+function setTab(t,push){const prev=tab;tab=TABS.includes(t)?t:"prospect";closeAll();hideTip();if(push&&location.hash!=="#"+tab)history.replaceState(null,"","#"+tab);renderTabs();if(tab==="dashboard"&&prev!=="dashboard")renderDash();
   if(tab==="prospect"&&prev!=="prospect"&&pView!=="kanban"){pView="kanban";renderProspect()}}
 $("appView").querySelector(".tabs").addEventListener("click",e=>{const b=e.target.closest("[data-tab]");if(b)setTab(b.dataset.tab,true)});
 $("appView").querySelector(".tabs").addEventListener("keydown",e=>{if(["ArrowRight","ArrowLeft","ArrowDown","ArrowUp"].includes(e.key)){e.preventDefault();const i=TABS.indexOf(tab)+(e.key==="ArrowRight"||e.key==="ArrowDown"?1:-1);setTab(TABS[(i+TABS.length)%TABS.length],true);document.querySelector(`[data-tab=${tab}]`).focus()}});
@@ -831,7 +831,7 @@ const sumA=a=>r1(a.reduce((s,x)=>s+x,0));
 const pct=(a,b)=>b>0?Math.round(a/b*100)+"%":"—";
 const MN=["Gen","Feb","Mar","Apr","Mag","Giu","Lug","Ago","Set","Ott","Nov","Dic"],MNL=["gennaio","febbraio","marzo","aprile","maggio","giugno","luglio","agosto","settembre","ottobre","novembre","dicembre"];
 // Burn down (per mese) e pipeline pesata (per quarter) di un anno.
-// Ogni cliente scala i suoi ricavi dell'anno nel mese della data di chiusura contratto; chiusure degli anni
+// Ogni contratto scala i suoi ricavi dell'anno nel mese della sua data di chiusura; chiusure degli anni
 // precedenti e clienti senza data contano a gennaio; chiusure di anni successivi restano fuori (con avviso).
 // La pipeline pesata dei prospect aperti va nel mese/quarter della chiusura prevista.
 function dashData(y){
@@ -893,7 +893,10 @@ function detailHTML(key,i,D){
 }
 // Burn down: budget residuo mese per mese (contratti firmati), ritmo ideale, proiezione con pipeline pesata, oggi.
 function burn(svg,D,y){
-  const W=760,H=300,L=64,R=14,T=16,B=30,pw=W-L-R,ph=H-T-B,b=D.bud;
+  // stessa scala dell'altro grafico (viewBox 520 di larghezza): così testi, linee e punti hanno la stessa grandezza a schermo
+  const k=($("c1").getBoundingClientRect().width||520)/520,sw=svg.getBoundingClientRect().width;
+  const W=sw>0?Math.max(420,Math.round(sw/k)):760,H=W<640?420:330;svg.setAttribute("viewBox",`0 0 ${W} ${H}`);
+  const L=64,R=14,T=16,B=30,pw=W-L-R,ph=H-T-B,b=D.bud;
   const res=[b],pr=[b];D.sig.forEach((v,m)=>{res.push(r1(res[m]-v));pr.push(r1(pr[m]-v-D.pm[m]))});
   const lo=Math.min(0,...res,...pr),{max:hiN,step}=niceMax(Math.max(b,1)-lo),hi=lo+hiN,x=i=>L+pw*i/12,yy=v=>T+ph*(1-(v-lo)/(hi-lo));
   const pts=a=>a.map((v,i)=>`${x(i).toFixed(1)},${yy(v).toFixed(1)}`).join(" ");let s="";
@@ -937,7 +940,7 @@ function renderDash(){
   $("dWarn").innerHTML=w;
   // burn down
   $("c2T").textContent=`Burn down budget ${y}`;
-  $("c2S").textContent=`Ogni cliente scala i suoi ricavi ${y} nel mese della data di chiusura contratto; chiusure prima del ${y} e clienti senza data contano a gennaio`+(D.noDate?` (oggi ${D.noDate} senza data)`:"")+" · k€";
+  $("c2S").textContent=`Ogni contratto scala i suoi ricavi ${y} nel mese della sua data di chiusura; contratti chiusi prima del ${y} o senza data contano a gennaio`+(D.noDate?` (oggi ${D.noDate} senza data)`:"")+" · k€";
   let R=null;
   if(b==null){$("c2").innerHTML=`<text x="380" y="150" text-anchor="middle" class="val">Imposta il budget ${esc(y)} per vedere il burn down</text>`;$("c2")._label=()=>""}
   else R=burn($("c2"),D,y);
@@ -1348,3 +1351,5 @@ $("imp").addEventListener("drop",e=>{e.preventDefault();const f=e.dataTransfer.f
 // avvio: se la sessione è valida si entra direttamente
 fetch("/api/me",{credentials:"same-origin"}).then(r=>r.ok?r.json():null).then(d=>d?showApp():showLogin()).catch(showLogin);
 }
+// il burn down si adatta alla larghezza: ridisegnato quando cambia la finestra
+let rzT;addEventListener("resize",()=>{clearTimeout(rzT);rzT=setTimeout(()=>{if(tab==="dashboard")renderDash()},150)});
