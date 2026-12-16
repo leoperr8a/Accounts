@@ -411,13 +411,6 @@ function closeAll(keepScrim){for(const d of document.querySelectorAll(".dr")){d.
 const SHOWN={lead:[],prospect:[],clienti:[]},OLK_L={lead:"Lead",prospect:"Prospect",clienti:"Clienti"};
 let olkKind="",olkMe="";
 const olkCts=x=>Array.isArray(x.contacts)?x.contacts:(x.contact||x.email)?[{name:x.contact||"",role:x.role||"",email:x.email||"",primary:true}]:[];
-function olkCount(items,mode){
-  const seen=new Set(),no=[];let n=0,dup=0,people=0;
-  for(const x of items)for(const c of olkCts(x).filter(c=>mode==="tutti"||c.primary)){people++;
-    if(!c.email){no.push(`${c.name||c.phone} – ${x.name}`);continue}
-    const k=c.email.toLowerCase();if(seen.has(k)){dup++;continue}seen.add(k);n++}
-  return {n,no,dup,people};
-}
 function olkFiltri(k){
   const f=[];
   if(k==="clienti"&&cView==="contratti"){if($("cYear").value)f.push(`contratti firmati nel ${$("cYear").value==="none"?"(senza data)":$("cYear").value}`)}
@@ -426,32 +419,53 @@ function olkFiltri(k){
   if(k==="prospect"){if(pArch)f.push("convertiti in cliente");if(pst.due)f.push("prossima azione scaduta");if(pst.special)f.push(pst.special==="late"?"chiusura scaduta":"senza data di chiusura")}
   return f.join(" · ");
 }
+// Persone scelte (per mail, minuscola): la stessa mail in due aziende si spunta una volta sola.
+let olkPick=new Set();
+const olkMail=c=>(c.email||"").trim().toLowerCase();
 function olkSum(){
-  const items=SHOWN[olkKind],mode=$("olkB").querySelector("input[name=olkM]:checked")?.value||"tutti",c=olkCount(items,mode);
-  for(const o of $("olkB").querySelectorAll(".opt"))o.classList.toggle("on",o.querySelector("input").checked);
-  $("olkS").innerHTML=c.n?`<b>${c.n} ${c.n===1?"indirizzo":"indirizzi"}</b> nella lista`
-    +(c.no.length?`<br><span class="w">${c.no.length} ${c.no.length===1?"contatto senza mail non c'è":"contatti senza mail non ci sono"}</span> (${esc(c.no.slice(0,6).join(", "))}${c.no.length>6?"…":""})`:"")
-    +(c.dup?`<br>${c.dup} ${c.dup===1?"doppione tolto":"doppioni tolti"} (stessa mail)`:"")
+  const items=SHOWN[olkKind],all=new Set(),no=[];
+  for(const x of items)for(const c of olkCts(x))c.email?all.add(olkMail(c)):no.push(`${c.name||c.phone} – ${x.name}`);
+  const n=[...olkPick].filter(e=>all.has(e)).length;
+  for(const i of $("olkB").querySelectorAll("input[data-m]"))i.checked=olkPick.has(i.dataset.m);
+  for(const g of $("olkB").querySelectorAll("[data-co]")){const ms=[...g.parentNode.querySelectorAll(`input[data-m][data-g="${g.dataset.co}"]`)].map(i=>i.dataset.m),k=ms.filter(m=>olkPick.has(m)).length,cb=g.querySelector("input");
+    cb.disabled=!ms.length;cb.checked=!!ms.length&&k===ms.length;cb.indeterminate=k>0&&k<ms.length}
+  $("olkS").innerHTML=all.size?`<b>${n} ${n===1?"indirizzo":"indirizzi"}</b> ${n===1?"scelto":"scelti"} su ${all.size} con la mail`
+    +(no.length?`<br><span class="w">${no.length} ${no.length===1?"contatto senza mail":"contatti senza mail"}</span> (${esc(no.slice(0,6).join(", "))}${no.length>6?"…":""})`:"")
     :`<b>Nessun indirizzo</b>: ${items.length?"i contatti di queste aziende non hanno la mail.":"non ci sono aziende in vista."} Aggiungi le mail nella scheda Contatti o cambia i filtri.`;
-  $("olkSend").disabled=!c.n;
+  $("olkSend").disabled=!n;$("olkSend").textContent=n?`✉ Invia ${n} ${n===1?"indirizzo":"indirizzi"}`:"✉ Invia la lista";
 }
 function olkOpen(k){
-  olkKind=k;const items=SHOWN[k],f=olkFiltri(k),a=olkCount(items,"principali"),b=olkCount(items,"tutti");
+  olkKind=k;const items=[...SHOWN[k]].sort((a,b)=>String(a.name).localeCompare(b.name,"it")),f=olkFiltri(k);
+  olkPick=new Set(items.flatMap(x=>olkCts(x).filter(c=>c.email).map(olkMail)));
+  const ex=k==="prospect"?x=>x.fase:x=>x.stato;
+  const list=items.filter(x=>olkCts(x).length).map((x,gi)=>`<div class="co" data-co="${gi}"><label><input type="checkbox" aria-label="Tutte le persone di ${esc(x.name)}">${esc(x.name)}</label><small>${esc(ex(x)||"")}</small></div>`
+    +olkCts(x).map(c=>`<label class="pr ${c.email?"":"off"}" data-q="${esc([c.name,c.role,c.email,x.name].join(" ").toLowerCase())}"><input type="checkbox" ${c.email?`data-m="${esc(olkMail(c))}" data-g="${gi}"`:"disabled"}>
+      <span><b>${esc(c.name||c.email||c.phone)}</b>${c.primary?`<span class="pp">★ Principale</span>`:""}${c.role?` <i>· ${esc(c.role)}</i>`:""}</span><em>${c.email?esc(c.email):"senza mail: non si può aggiungere"}</em></label>`).join("")).join("");
   $("olkB").innerHTML=`<p class="sub">Da <b>${OLK_L[k]}</b> come li vedi ora: <b>${items.length} ${items.length===1?"azienda":"aziende"}</b> · ${f?esc(f):"senza filtri"}</p>
-    <fieldset><legend>Quali contatti</legend>
-    <label class="opt"><input type="radio" name="olkM" value="principali"><span>Solo il principale di ogni azienda<small>${a.people} ${a.people===1?"persona":"persone"}</small></span></label>
-    <label class="opt"><input type="radio" name="olkM" value="tutti" checked><span>Tutti i contatti<small>${b.people} ${b.people===1?"persona":"persone"}</small></span></label></fieldset>
+    <fieldset><legend>Scegli le persone</legend>
+    ${list?`<div class="ols"><div class="bar"><input type="search" id="olkQ" placeholder="Cerca nome, ruolo, mail…" aria-label="Cerca tra le persone">
+      <span class="qs"><button type="button" class="lnkb" data-sel="all">Tutti</button><button type="button" class="lnkb" data-sel="pri">Solo principali</button><button type="button" class="lnkb" data-sel="none">Nessuno</button></span></div>${list}</div>`:""}</fieldset>
     <div class="sum" id="olkS"></div>
     <fieldset><legend>Arriva a</legend><div class="to"><span>A:</span><b>${esc(olkMe)}</b><i>la tua mail</i></div>
     <p class="sm">Nella mail trovi gli indirizzi da incollare in <b>Ccn</b> su Outlook, la tabella dei contatti e un file CSV per Excel.</p></fieldset>`;
   $("olkMsg").textContent="";olkSum();$("olk").showModal();
 }
 document.addEventListener("click",e=>{const b=e.target.closest("[data-olk]");if(b)olkOpen(b.dataset.olk)});
-$("olkB").addEventListener("change",olkSum);
+$("olkB").addEventListener("change",e=>{
+  const i=e.target;if(i.dataset.m){i.checked?olkPick.add(i.dataset.m):olkPick.delete(i.dataset.m)}
+  else if(i.closest("[data-co]")){const g=i.closest("[data-co]").dataset.co;
+    for(const m of $("olkB").querySelectorAll(`input[data-m][data-g="${g}"]`))i.checked?olkPick.add(m.dataset.m):olkPick.delete(m.dataset.m)}
+  olkSum();
+});
+$("olkB").addEventListener("click",e=>{const b=e.target.closest("[data-sel]");if(!b)return;const a=b.dataset.sel;
+  olkPick=new Set(a==="none"?[]:SHOWN[olkKind].flatMap(x=>olkCts(x).filter(c=>c.email&&(a==="all"||c.primary)).map(olkMail)));olkSum()});
+$("olkB").addEventListener("input",e=>{if(e.target.id!=="olkQ")return;const q=e.target.value.trim().toLowerCase();
+  for(const l of $("olkB").querySelectorAll("[data-q]"))l.hidden=!!q&&!l.dataset.q.includes(q);
+  for(const g of $("olkB").querySelectorAll("[data-co]")){let n=g.nextElementSibling,any=false;while(n&&!n.dataset.co){if(n.dataset.q&&!n.hidden)any=true;n=n.nextElementSibling}g.hidden=!any}});
+$("olkB").addEventListener("keydown",e=>{if(e.target.id==="olkQ"&&e.key==="Enter")e.preventDefault()});
 $("olkSend").addEventListener("click",async()=>{
-  const mode=$("olkB").querySelector("input[name=olkM]:checked")?.value||"tutti";
   $("olkSend").disabled=true;$("olkMsg").textContent="Invio…";
-  try{const r=await api("/api/backup?action=lista",{method:"POST",body:{kind:olkKind,ids:SHOWN[olkKind].map(x=>x.id),mode,filtri:olkFiltri(olkKind)}});
+  try{const r=await api("/api/backup?action=lista",{method:"POST",body:{kind:olkKind,ids:SHOWN[olkKind].map(x=>x.id),emails:[...olkPick],filtri:olkFiltri(olkKind)}});
     $("olk").close();toast(`Lista mandata a ${r.to}: ${r.sent} ${r.sent===1?"indirizzo":"indirizzi"}.`,false)}
   catch(e){$("olkMsg").textContent=e.message;$("olkSend").disabled=false}
 });
