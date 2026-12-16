@@ -219,13 +219,11 @@ h1{font-size:30px}.sub{font-size:13px}
 .d-tip .hd{opacity:.7;font-size:12px;margin-top:6px;border-top:1px solid color-mix(in srgb,var(--bg) 25%,transparent);padding-top:5px}
 .d-tip .more{opacity:.7;font-size:12px}
 @media(max-width:600px){.d-card svg text{font-size:17px}.d-q{grid-template-columns:repeat(2,minmax(0,1fr))}.d-tot{grid-column:1/-1}}
-/* Kanban prospect (beta) */
+/* Kanban (prospect e lead) */
 .k-seg{display:inline-flex;border:1px solid var(--rule);border-radius:8px;overflow:hidden;flex:none}
 .k-seg button{all:unset;min-height:44px;box-sizing:border-box;display:inline-flex;align-items:center;padding:0 14px;cursor:pointer;font-size:14px;font-weight:600;color:var(--mut)}
 .k-seg button[aria-pressed=true]{background:var(--teal);color:light-dark(#fff,#071012)}
 .k-seg button:focus-visible{outline:3px solid var(--teal);outline-offset:-3px}
-.k-beta{font-size:10px;font-weight:700;letter-spacing:.05em;padding:1px 5px;border-radius:4px;background:var(--adpb);color:var(--adp);margin-left:6px}
-.k-seg button[aria-pressed=true] .k-beta{background:rgb(255 255 255/.2);color:inherit}
 .k-info{margin:0 0 12px}
 .k-board{display:grid;grid-template-columns:repeat(4,minmax(190px,1fr)) minmax(170px,.75fr);gap:10px;overflow-x:auto;padding-bottom:8px;align-items:start}
 .k-col{background:var(--soft);border-radius:12px;padding:8px;min-height:260px;border:2px solid transparent;transition:border-color .1s,background .1s}
@@ -254,6 +252,11 @@ h1{font-size:30px}.sub{font-size:13px}
 body.k-dragging,body.k-dragging *{cursor:grabbing!important}
 body.k-dragging .k-board{scroll-snap-type:none}
 .k-closed{display:grid;gap:10px}
+.k-board.lb{grid-template-columns:repeat(3,minmax(200px,1fr)) minmax(170px,.75fr)}
+.k-zone.ghost{background:var(--soft);color:var(--mut)}
+.k-card .ct{font-size:13px;margin-top:4px}
+.k-card .pr{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}.k-card .pr span{font-size:11px;background:var(--soft);border-radius:99px;padding:1px 7px}
+.k-card .age{font-size:12px;color:var(--mut);margin-top:6px}.k-card .age.late,.k-sum .late{color:var(--risk);font-weight:600}
 .k-zone{border-radius:12px;padding:10px 12px;border:2px dashed transparent;min-height:120px}
 .k-zone.win{background:var(--growb);color:var(--grow)}.k-zone.lost{background:var(--riskb);color:var(--risk)}
 .k-zone.over{border-color:currentColor}
@@ -269,7 +272,7 @@ body.k-dragging .k-board{scroll-snap-type:none}
 .k-toast button{all:unset;cursor:pointer;font-weight:700;text-decoration:underline}
 .k-toast button:focus-visible{outline:2px solid currentColor}
 #ask input{width:100%}
-@media(max-width:700px){.k-board{grid-template-columns:repeat(5,82vw);scroll-snap-type:x mandatory}.k-col,.k-closed{scroll-snap-align:start}}
+@media(max-width:700px){.k-board{grid-template-columns:repeat(5,82vw);scroll-snap-type:x mandatory}.k-board.lb{grid-template-columns:repeat(4,82vw)}.k-col,.k-closed{scroll-snap-align:start}}
 
 /* ---------- filtri multi valore e ordinamento ---------- */
 .ms{position:relative}
@@ -315,7 +318,8 @@ th[aria-sort=ascending] .ar,th[aria-sort=descending] .ar{opacity:1;color:var(--t
 #ltb tr[data-id]{cursor:pointer}#ltb tr[data-id]:hover{background:var(--soft)}
 #ltb .c-lm{font-size:14px;word-break:break-all}
 .chip.pr{background:var(--soft);color:var(--ink);font-weight:500;margin:0 4px 4px 0}
-.l-Nuovo{background:var(--adpb);color:var(--adp)}.l-Inqualificazione{background:var(--retb);color:var(--ret)}.l-Scartato{background:var(--riskb);color:var(--risk)}
+.l-Dacontattare{background:var(--adpb);color:var(--adp)}.l-Primocontatto{background:var(--retb);color:var(--ret)}.l-Secondocontatto{background:var(--growb);color:var(--grow)}
+.l-Noninteressato{background:var(--riskb);color:var(--risk)}.l-Nessunarisposta{background:var(--soft);color:var(--mut)}
 .prods{display:flex;flex-wrap:wrap;gap:2px 16px;margin-bottom:6px}
 .prods label{display:flex;gap:8px;align-items:center;min-height:34px;cursor:pointer}
 .f .prods input{width:18px;height:18px;min-height:0;padding:0;margin:0;flex:none;accent-color:var(--teal)}

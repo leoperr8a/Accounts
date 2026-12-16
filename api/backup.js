@@ -4,7 +4,7 @@
 // Solo per chi è entrato con Microsoft (non con l'utente condiviso): ogni download resta nei log con nome e mail.
 const { session } = require("../lib/auth");
 const { accounts, prospects, leads, subscribers, budget, activities } = require("../lib/store");
-const { legacyContracts, contactsOf } = require("../lib/validate");
+const { legacyContracts, contactsOf, leadStato } = require("../lib/validate");
 const { workbook } = require("../lib/xlsx");
 const { send, handler } = require("../lib/http");
 const { lista } = require("../lib/lista");
@@ -50,8 +50,8 @@ module.exports = handler(async (req, res) => {
       rows: P.map(p => [p.name, p.contact, p.role, p.email, (p.prodotti || []).join(", "), p.fase, p.owner, p.fonte, p.valore ?? null, p.prob ?? null, p.nextAction, p.nextDate || "",
         p.closeDate || "", p.lostReason || "", p.convertedTo ? (A.find(a => a.id === p.convertedTo)?.name || p.convertedTo) : "", p.note || "", day(p.updatedAt), p.id]) },
     { name: "Lead", cols: [{ h: "Azienda", w: 26 }, { h: "Referente", w: 18 }, { h: "Ruolo", w: 16 }, { h: "Mail referente", w: 24 }, { h: "Prodotti", w: 22 }, { h: "Owner", w: 12 },
-      { h: "Fonte", w: 12 }, { h: "Stato", w: 14 }, { h: "Motivo (scartato)", w: 22 }, { h: "Note", w: 40 }, { h: "Aggiornato il", w: 12 }, { h: "id", w: 14 }],
-      rows: L.map(l => [l.name, l.contact, l.role, l.email, (l.prodotti || []).join(", "), l.owner, l.fonte, l.stato, l.lostReason || "", l.note || "", day(l.updatedAt), l.id]) },
+      { h: "Fonte", w: 12 }, { h: "Stato", w: 14 }, { h: "Motivo (non interessato)", w: 22 }, { h: "Note", w: 40 }, { h: "Aggiornato il", w: 12 }, { h: "id", w: 14 }],
+      rows: L.map(l => [l.name, l.contact, l.role, l.email, (l.prodotti || []).join(", "), l.owner, l.fonte, leadStato(l.stato), l.lostReason || "", l.note || "", day(l.updatedAt), l.id]) },
     { name: "Contatti", cols: [{ h: "Tipo", w: 10 }, { h: "Azienda", w: 26 }, { h: "Nome", w: 20 }, { h: "Ruolo", w: 16 }, { h: "Mail", w: 26 }, { h: "Telefono", w: 16 },
       { h: "Principale", w: 10 }, { h: "id", w: 14 }],
       rows: [...A.map(x => ["Cliente", x]), ...P.map(x => ["Prospect", x]), ...L.map(x => ["Lead", x])]
