@@ -102,7 +102,7 @@ async function showApp(){
   clearInterval(poll);poll=setInterval(()=>{if(!document.hidden)load(true)},15000);
 }
 async function load(quiet){
-  try{const [a,p,b,l,o,mn]=await Promise.all([api("/api/accounts"),api("/api/prospects"),api("/api/budget").catch(()=>null),api("/api/leads").catch(()=>null),api("/api/online").catch(()=>null),api("/api/mentions").catch(()=>null)]);A=a.accounts;P=p.prospects;if(b)BUD=b.budget||{};if(l)L=l.leads||[];render();if(o)renderOnline(o.users||[]);if(mn){MZ=mn;renderBell()}}
+  try{const [a,p,b,l,o,mn,at]=await Promise.all([api("/api/accounts"),api("/api/prospects"),api("/api/budget").catch(()=>null),api("/api/leads").catch(()=>null),api("/api/online").catch(()=>null),api("/api/mentions").catch(()=>null),api("/api/mentions?r=att").catch(()=>null)]);A=a.accounts;P=p.prospects;if(b)BUD=b.budget||{};if(l)L=l.leads||[];if(at){ACT=at.items||[];atRefresh()}render();if(o)renderOnline(o.users||[]);if(mn){MZ=mn;renderBell()}}
   catch(e){if(!quiet&&e.status!==401)$("msg").textContent="Impossibile leggere i dati: "+e.message}
 }
 
@@ -521,9 +521,9 @@ function ctBox(pfx,legacy){
   }
   function cancel(){if(fresh)list.splice(edit,1);edit=null;fresh=false;fix();toLegacy();draw()}
   function show(p){
-    if(p==="dati"&&!commit())return;
+    if(p!=="ct"&&!commit())return;
     if(p==="ct"){fromLegacy();draw()}
-    pane=p;form.classList.toggle("ctOn",p==="ct");
+    pane=p;form.classList.toggle("ctOn",p==="ct");form.classList.toggle("atOn",p==="at");if(p==="at")atList(pfx);
     for(const b of tabs.querySelectorAll("[data-pane]")){const on=b.dataset.pane===p;b.classList.toggle("on",on);b.setAttribute("aria-selected",on)}
   }
   function openEdit(i){edit=i;draw();box.querySelector(".ced [data-f]")?.focus()}
@@ -545,9 +545,10 @@ function ctBox(pfx,legacy){
     else if(e.key==="Escape"){e.preventDefault();e.stopPropagation();cancel()}
   });
   return {
+    show,
     load(x){x=x||{};
       list=Array.isArray(x.contacts)?JSON.parse(JSON.stringify(x.contacts)):(x.contact||x.role||x.email)?[{name:x.contact||"",role:x.role||"",email:x.email||"",phone:"",primary:true}]:[];
-      edit=null;fresh=false;fix();show("dati");$(pfx+"CtN").textContent=list.length;box.innerHTML="";
+      edit=null;fresh=false;fix();show("dati");$(pfx+"CtN").textContent=list.length;box.innerHTML="";atOpen(pfx,x.id?x:null);
     },
     // Contatti da salvare; se uno è ancora in modifica e non va bene, mostra la scheda Contatti e lancia l'errore.
     read(){
@@ -559,6 +560,108 @@ function ctBox(pfx,legacy){
   };
 }
 const ctE=ctBox("e"),ctP=ctBox("p",["p_contact","p_role","p_email"]),ctL=ctBox("l",["l_contact","l_role","l_email"]);
+
+// ---------- Attività: chiamate, incontri, mail, note e cose da fare di clienti, prospect e lead ----------
+// Ogni voce si salva subito (non con Salva). Per i prospect "Prossima azione / Entro il" è il primo Da fare aperto:
+// il server li tiene allineati e restituisce il nuovo updatedAt del prospect, che qui si aggiorna per non avere conflitti.
+let ACT=[];
+const AT_KIND={e:"account",p:"prospect",l:"lead"},AT_PFX={account:"e",prospect:"p",lead:"l"};
+const AT_TY=[["call","📞","Chiamata"],["meet","🤝","Incontro"],["mail","✉","Mail"],["note","📝","Nota"],["todo","☐","Da fare"]];
+const AT_ICO={call:"📞",meet:"🤝",mail:"✉",note:"📝",todo:"☐",sys:"⇢"},AT_LBL={call:"Chiamata",meet:"Incontro",mail:"Mail",note:"Nota",todo:"Da fare"};
+const atSt={e:{ref:null,type:"call",edit:null},p:{ref:null,type:"call",edit:null},l:{ref:null,type:"call",edit:null}};
+const atMine=a=>!!a.by&&a.type!=="sys"&&(a.by.e||"")===String(olkMe||"").toLowerCase();
+const atOf=(kind,ref)=>ACT.filter(a=>a.kind===kind&&a.ref===ref);
+const atOpenTodos=(kind,ref)=>atOf(kind,ref).filter(a=>a.type==="todo"&&!a.done).sort((x,y)=>(x.due||"9999")<(y.due||"9999")?-1:(x.due||"9999")>(y.due||"9999")?1:x.createdAt-y.createdAt);
+const atTxt=t=>esc(t).replace(/(^|[^\w.@])@([\w.-]*\w)/g,'$1<span class="mz">@$2</span>').replace(/\n/g,"<br>");
+const atWhen=ms=>{const d=new Date(ms);return d.toLocaleDateString("it-IT",{day:"2-digit",month:"2-digit",year:"2-digit"})+" "+d.toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit"})};
+const atDue=s=>{if(!s)return"";const n=dayN(s)-dayN(today());
+  return n<0?`<span class="late">scaduta da ${ggTxt(-n)}</span> · ${fmtDay(s).slice(0,5)}`:n===0?"entro oggi":n===1?"entro domani":n<7?"entro "+WD[new Date(s+"T12:00").getDay()].slice(0,3)+" "+fmtDay(s).slice(0,5):"entro il "+fmtDay(s)};
+// Il compositore è fisso nel pannello (così il campo ha le menzioni con @); le liste si ridisegnano.
+for(const pfx of "epl")$(pfx+"At").innerHTML=`<div class="cmp"><div class="ty" role="radiogroup" aria-label="Tipo di attività">${AT_TY.map(([k,i,l])=>`<button type="button" role="radio" data-ty="${k}">${i} ${l}</button>`).join("")}</div>
+  <div class="mnf"><textarea id="${pfx}Atx" maxlength="2000" aria-label="Testo dell'attività"></textarea></div><p class="mhint" id="${pfx}AtxH"></p>
+  <div class="rw"><label data-w="date">Quando <input type="date" data-f="date"></label><label data-w="due">Entro il <input type="date" data-f="due"></label>
+  <label data-w="due">Assegnata a <select data-f="assignee"></select></label>
+  <span class="sp"></span><button type="button" class="btn" data-at="cancel" hidden>Annulla</button><button type="button" class="btn pri" data-at="save">Registra</button></div>
+  <p class="msg" data-atmsg role="status"></p></div><div class="atl"></div><div class="atn"></div>`;
+const atBox=pfx=>$(pfx+"At"),atCmp=pfx=>atBox(pfx).querySelector(".cmp");
+function atOwner(pfx){const x=atSt[pfx].ref;return !x?"":pfx==="e"?x.curr||x.future||"":x.owner||""}
+function atSetType(pfx,t){const st=atSt[pfx],c=atCmp(pfx);st.type=t;
+  for(const b of c.querySelectorAll("[data-ty]")){const on=b.dataset.ty===t;b.classList.toggle("on",on);b.setAttribute("aria-checked",on);b.disabled=!!st.edit&&!on}
+  for(const w of c.querySelectorAll("[data-w]"))w.hidden=(w.dataset.w==="due")!==(t==="todo");
+  $(pfx+"Atx").placeholder=t==="todo"?"Cosa c'è da fare? (es. inviare offerta aggiornata)":"Cosa è successo? Puoi taggare un collega con @";
+  c.querySelector('[data-at="save"]').textContent=st.edit?"Salva modifica":t==="todo"?"Aggiungi":"Registra";
+  c.querySelector('[data-at="cancel"]').hidden=!st.edit}
+function atReset(pfx,keepType){const st=atSt[pfx],c=atCmp(pfx);st.edit=null;$(pfx+"Atx").value="";
+  c.querySelector('[data-f="date"]').value=today();c.querySelector('[data-f="due"]').value="";
+  const me=tMe[0]||"",os=owners().filter(o=>o!=="TBD"),own=atOwner(pfx),def=own&&own!=="TBD"?own:me;if(def&&!os.includes(def))os.unshift(def);
+  c.querySelector('[data-f="assignee"]').innerHTML=`<option value="">—</option>`+os.map(o=>`<option ${o===def?"selected":""}>${esc(o)}</option>`).join("");
+  c.querySelector("[data-atmsg]").textContent="";atSetType(pfx,keepType?st.type:"call");mnReset(pfx+"Atx")}
+// All'apertura della scheda (anche nuova: lì le attività si aggiungono dopo il primo salvataggio).
+function atOpen(pfx,x){atSt[pfx].ref=x||null;atReset(pfx);atCount(pfx);atList(pfx)}
+function atCount(pfx){const x=atSt[pfx].ref,n=x?atOpenTodos(AT_KIND[pfx],x.id).length:0,i=$(pfx+"AtN");i.textContent=n;i.hidden=!n}
+function atList(pfx){
+  const x=atSt[pfx].ref,box=atBox(pfx);atCount(pfx);
+  box.querySelector(".cmp").hidden=!x;
+  if(!x){box.querySelector(".atl").innerHTML=`<p class="sm">Salva prima la scheda: poi qui potrai registrare chiamate, incontri, mail, note e cose da fare.</p>`;box.querySelector(".atn").innerHTML="";return}
+  const all=atOf(AT_KIND[pfx],x.id),todo=atOpenTodos(AT_KIND[pfx],x.id),st=atSt[pfx];
+  const tl=all.filter(a=>a.type!=="todo"||a.done).sort((a,b)=>(b.type==="todo"?b.doneAt||b.updatedAt:b.createdAt)-(a.type==="todo"?a.doneAt||a.updatedAt:a.createdAt));
+  const act=a=>atMine(a)&&st.edit!==a.id?`<span class="x"><button type="button" class="lnkb" data-at="edit" data-id="${esc(a.id)}">Modifica</button> <button type="button" class="lnkb" data-at="del" data-id="${esc(a.id)}">Elimina</button></span>`:"";
+  const ev=a=>{
+    if(a.type==="sys")return `<div class="ev sys"><span class="dot" aria-hidden="true">⇢</span><div class="h">Automatico · ${esc(atWhen(a.createdAt))}</div><p>${esc(a.text)}${a.by&&a.by.n?` <span class="wh">(${esc(a.by.n)})</span>`:""}</p></div>`;
+    if(a.type==="todo")return `<div class="ev done"><span class="dot" aria-hidden="true">✔</span><div class="h"><b>${esc(a.doneBy||"")}</b> · Da fare completato · ${esc(atWhen(a.doneAt||a.updatedAt))}${act(a)}</div><p><label class="undo"><input type="checkbox" checked data-at="tick" data-id="${esc(a.id)}" aria-label="Riapri"> ${atTxt(a.text)}</label></p></div>`;
+    const day=a.date&&a.date!==new Date(a.createdAt).toISOString().slice(0,10)?fmtDay(a.date):atWhen(a.createdAt);
+    return `<div class="ev"><span class="dot" aria-hidden="true">${AT_ICO[a.type]||"•"}</span><div class="h"><b>${esc(a.by?a.by.n:"")}</b> · ${AT_LBL[a.type]||""} · ${esc(day)}${act(a)}</div><p>${atTxt(a.text)}</p></div>`};
+  const td=a=>`<div class="td"><input type="checkbox" data-at="tick" data-id="${esc(a.id)}" aria-label="Fatto: ${esc(a.text)}"><div class="tx">${atTxt(a.text)}<div class="m">${[atDue(a.due),a.by?"da "+esc(a.by.n):""].filter(Boolean).join(" · ")}${act(a)}</div></div>${a.assignee?`<span class="who">${esc(a.assignee)}</span>`:""}</div>`;
+  box.querySelector(".atl").innerHTML=`<div class="ah">Da fare · ${todo.length}</div>${todo.length?todo.map(td).join(""):`<p class="sm">Niente da fare in sospeso.</p>`}
+    <div class="ah">Cronologia</div>${tl.length?`<div class="tline">${tl.map(ev).join("")}</div>`:`<p class="sm">Nessuna attività registrata.</p>`}`;
+  box.querySelector(".atn").innerHTML=`<p class="sm">Ogni voce si salva subito, senza premere Salva. Si modifica o cancella solo la propria.${pfx==="p"?" Il primo Da fare aperto è la Prossima azione della scheda Dati.":""}</p>`;
+}
+// Dopo il polling: ridisegna le schede aperte (non mentre si sta modificando una voce).
+function atRefresh(){for(const pfx of "epl"){const x=atSt[pfx].ref;if(!x||!$(pfx==="e"?"dr":pfx==="p"?"prDr":"leDr").classList.contains("open"))continue;atCount(pfx);if(!atSt[pfx].edit)atList(pfx)}}
+// Il prospect è cambiato sul server (Prossima azione allineata): aggiorna campi e versione senza toccare il resto.
+function atSyncPr(updatedAt){
+  if(!updatedAt||!pEditing)return;const f=atOpenTodos("prospect",pEditing.id)[0];
+  const na=f?String(f.text).slice(0,200):"",nd=f?f.due||"":"";
+  for(const o of[pEditing,P.find(p=>p.id===pEditing.id)])if(o){o.updatedAt=updatedAt;o.nextAction=na;o.nextDate=nd;o.naTodo=f?f.id:""}
+  $("p_next").value=na;$("p_nextDate").value=nd;
+}
+async function atCall(pfx,path,opt,msgEl){
+  try{return await api("/api/mentions?r=att"+path,opt)}
+  catch(e){(msgEl||atCmp(pfx).querySelector("[data-atmsg]")).textContent=e.message;return null}
+}
+function atPut(it){const i=ACT.findIndex(a=>a.id===it.id);if(i<0)ACT.push(it);else ACT[i]=it}
+for(const pfx of "epl"){
+  const box=atBox(pfx),c=atCmp(pfx);
+  c.querySelector(".ty").addEventListener("click",e=>{const b=e.target.closest("[data-ty]");if(b&&!b.disabled){atSetType(pfx,b.dataset.ty);$(pfx+"Atx").focus()}});
+  c.querySelector('[data-at="cancel"]').addEventListener("click",()=>{atReset(pfx);atList(pfx)});
+  const save=async()=>{
+    const st=atSt[pfx],x=st.ref;if(!x)return;const t=$(pfx+"Atx").value.trim(),m=c.querySelector("[data-atmsg]");
+    if(!t){m.textContent=st.type==="todo"?"Scrivi cosa c'è da fare.":"Scrivi cosa è successo.";$(pfx+"Atx").focus();return}
+    const v={text:t,date:c.querySelector('[data-f="date"]').value,due:c.querySelector('[data-f="due"]').value,assignee:c.querySelector('[data-f="assignee"]').value};
+    const b=c.querySelector('[data-at="save"]');b.disabled=true;m.textContent="Salvataggio…";
+    const r=st.edit?await atCall(pfx,"&id="+encodeURIComponent(st.edit),{method:"PUT",body:v}):await atCall(pfx,"",{method:"POST",body:{kind:AT_KIND[pfx],ref:x.id,type:st.type,...v}});
+    b.disabled=false;if(!r)return;
+    atPut(r.item);if(pfx==="p")atSyncPr(r.updatedAt);
+    const was=st.edit;atReset(pfx,!was);atList(pfx);render();
+    toast(was?"Attività modificata.":st.type==="todo"?"Da fare aggiunto.":"Attività registrata.",false);
+  };
+  c.querySelector('[data-at="save"]').addEventListener("click",save);
+  $(pfx+"Atx").addEventListener("keydown",e=>{if(e.key==="Enter"&&(e.ctrlKey||e.metaKey)){e.preventDefault();save()}});
+  box.addEventListener("change",async e=>{const i=e.target.closest('[data-at="tick"]');if(!i)return;
+    i.disabled=true;const r=await atCall(pfx,`&id=${encodeURIComponent(i.dataset.id)}&done=${i.checked?1:0}`,{method:"PUT",body:{}},box.querySelector("[data-atmsg]"));
+    if(!r){i.checked=!i.checked;i.disabled=false;return}
+    atPut(r.item);if(pfx==="p")atSyncPr(r.updatedAt);atList(pfx);render();
+    if(r.item.done)toast("Da fare completato.",async()=>{const u=await atCall(pfx,`&id=${encodeURIComponent(r.item.id)}&done=0`,{method:"PUT",body:{}});if(u){atPut(u.item);if(pfx==="p")atSyncPr(u.updatedAt);atList(pfx);render()}})});
+  box.addEventListener("click",async e=>{const b=e.target.closest('[data-at="edit"],[data-at="del"]');if(!b)return;
+    const a=ACT.find(z=>z.id===b.dataset.id);if(!a)return;const st=atSt[pfx];
+    if(b.dataset.at==="edit"){atReset(pfx);st.edit=a.id;$(pfx+"Atx").value=a.text;mnReset(pfx+"Atx");
+      c.querySelector('[data-f="date"]').value=a.date||"";c.querySelector('[data-f="due"]').value=a.due||"";
+      const s=c.querySelector('[data-f="assignee"]');if(a.assignee&&![...s.options].some(o=>o.value===a.assignee))s.insertAdjacentHTML("beforeend",`<option>${esc(a.assignee)}</option>`);s.value=a.assignee||"";
+      atSetType(pfx,a.type);atList(pfx);c.scrollIntoView({block:"nearest",behavior:"smooth"});$(pfx+"Atx").focus();return}
+    if(!await confirmBox({title:"Eliminare l'attività?",html:`<p>“${esc(String(a.text).slice(0,120))}” verrà cancellata. Non si può annullare.</p>`,ok:"Elimina",danger:true}))return;
+    const r=await atCall(pfx,"&id="+encodeURIComponent(a.id),{method:"DELETE",body:{}});if(!r)return;
+    ACT=ACT.filter(z=>z.id!==a.id);if(st.edit===a.id)atReset(pfx);if(pfx==="p")atSyncPr(r.updatedAt);atList(pfx);render();toast("Attività eliminata.",false)});
+}
 
 function opt(sel,list,val){sel.innerHTML=list.map(o=>`<option ${o===val?"selected":""}>${esc(o)}</option>`).join("")}
 function drawPickT(){$("pickT").innerHTML=["Adopt","Grow","At Risk","Retain"].map(k=>`<button type="button" class="${cls(k)} ${pickT===k?"on":""}" data-k="${k}" aria-pressed="${pickT===k}">${k}</button>`).join("")+`<button type="button" class="nd ${pickT===""?"on":""}" data-k="" aria-pressed="${pickT===""}">${ND}</button>`}
@@ -1630,7 +1733,7 @@ function mnHint(ta){const h=$(ta.id+"H");if(!h)return;
   const who=fresh.slice(0,10).map(t=>{const p=MZ.people.find(x=>x.tag===t);return p?p.name:t+"@techstar.it"});
   h.innerHTML=`Scrivi <b>@</b> per taggare un collega: riceve una mail con il link a questa scheda.`+(who.length?`<span class="mchip">✉ Al salvataggio avviso: ${esc(who.join(", "))}</span>`:"")}
 function mnReset(id){const ta=$(id);ta.dataset.orig=ta.value;mnClose();mnHint(ta)}
-for(const id of["e_note","p_note","l_note"]){const ta=$(id);
+for(const id of["e_note","p_note","l_note","eAtx","pAtx","lAtx"]){const ta=$(id);
   for(const ev of["input","click","keyup"])ta.addEventListener(ev,e=>{if(ev==="keyup"&&["ArrowDown","ArrowUp","Enter","Tab","Escape"].includes(e.key))return;mnOpen(ta);if(ev==="input")mnHint(ta)});
   ta.addEventListener("blur",()=>setTimeout(()=>{if(mnTa===ta&&document.activeElement!==ta)mnClose()},120));
   ta.addEventListener("keydown",e=>{if(mnTa!==ta||!mnBox||!mnBox.isConnected)return;
@@ -1662,13 +1765,22 @@ function todoItems(){
   const U=[],I=[];
   for(const p of P){if(!isOpen(p)||!mine(p))continue;
     const meta=[p.fase,p.valore!=null&&p.valore!==""?fmtD(p.valore,1):"",p.owner&&!(tMine&&tMe.length===1&&p.owner===tMe[0])?p.owner:""].filter(Boolean).join(" · ");
-    const base={p,meta,name:p.name};
-    if(p.nextDate&&p.nextDate<t){const n=tn-dayN(p.nextDate);U.push({...base,why:"Azione scaduta",what:p.nextAction||"Prossima azione",pill:"scaduta da "+ggTxt(n),late:1,go:"Apri",k:-n});continue}
+    const base={p,meta,name:p.name},hasTodo=ACT.some(a=>a.kind==="prospect"&&a.ref===p.id&&a.type==="todo"&&!a.done);
+    if(p.nextDate&&p.nextDate<t&&!hasTodo){const n=tn-dayN(p.nextDate);U.push({...base,why:"Azione scaduta",what:p.nextAction||"Prossima azione",pill:"scaduta da "+ggTxt(n),late:1,go:"Apri",k:-n});continue}
     if(p.closeDate&&p.closeDate<t){const n=tn-dayN(p.closeDate);U.push({...base,why:"Chiusura superata",what:"data di chiusura passata, ancora aperto",pill:"da "+ggTxt(n),late:1,go:"Aggiorna",k:-n});continue}
     if((p.fase==="Proposta inviata"||p.fase==="Negoziazione")&&!p.nextAction&&!p.nextDate){U.push({...base,why:"Senza prossima azione",what:"nessuna azione pianificata",pill:"",go:"Pianifica",k:0});continue}
-    if(p.nextDate&&p.nextDate<=in7){const n=dayN(p.nextDate)-tn;I.push({...base,why:"Azione in arrivo",what:p.nextAction||"Prossima azione",pill:n===0?"oggi":n===1?"domani":WD[new Date(p.nextDate+"T12:00").getDay()]+" "+fmtDay(p.nextDate).slice(0,5),go:"Apri",k:n});continue}
+    if(p.nextDate&&p.nextDate<=in7&&!hasTodo){const n=dayN(p.nextDate)-tn;I.push({...base,why:"Azione in arrivo",what:p.nextAction||"Prossima azione",pill:n===0?"oggi":n===1?"domani":WD[new Date(p.nextDate+"T12:00").getDay()]+" "+fmtDay(p.nextDate).slice(0,5),go:"Apri",k:n});continue}
     if(p.closeDate&&p.closeDate<=in30){const n=dayN(p.closeDate)-tn;I.push({...base,why:"Chiude a breve",what:"chiusura prevista "+(n===0?"oggi":"tra "+ggTxt(n)),pill:fmtDay(p.closeDate),go:"Apri",k:10+n});continue}
     if(p.updatedAt&&p.updatedAt<old30){const n=Math.floor((Date.now()-p.updatedAt)/864e5);I.push({...base,why:"Fermo",what:"nessun aggiornamento da "+ggTxt(n),pill:"dal "+new Date(p.updatedAt).toLocaleDateString("it-IT",{day:"2-digit",month:"2-digit"}),go:"Apri",k:100-n})}
+  }
+  // Da fare delle attività (clienti, prospect, lead): scaduti → Urgente, entro 7 giorni → Importante. "Solo i miei" guarda a chi è assegnato.
+  const KN={prospect:"Prospect",account:"Cliente",lead:"Lead"};
+  for(const a of ACT){if(a.type!=="todo"||a.done||!a.due||a.due>in7)continue;
+    const it=a.kind==="prospect"?P.find(x=>x.id===a.ref):a.kind==="account"?A.find(x=>x.id===a.ref):L.find(x=>x.id===a.ref);
+    if(!it||(a.kind==="prospect"&&!isOpen(it))||(tMine&&tMe.length&&!isMine(a.assignee)))continue;
+    const n=dayN(a.due)-tn,row={act:a,it,src:"☐ Attività",name:it.name,what:a.text,meta:KN[a.kind]+(a.assignee?" · assegnata a "+a.assignee:""),pill:"",go:"Apri"};
+    if(n<0)U.push({...row,why:"Scaduta da "+ggTxt(-n),late:1,k:n});
+    else I.push({...row,why:n===0?"Entro oggi":n===1?"Entro domani":"Entro "+WD[new Date(a.due+"T12:00").getDay()].slice(0,3)+" "+fmtDay(a.due).slice(0,5),k:n});
   }
   const nl=L.filter(x=>x.stato==="Nuovo"&&x.createdAt&&x.createdAt<old14&&mine(x));
   if(nl.length)I.push({lead:1,why:"Lead da qualificare",name:nl.length===1?nl[0].name:nl.length+' lead "Nuovo"',what:"da più di 14 giorni",
@@ -1689,13 +1801,15 @@ function renderTodo(){
   $("nTodoU").textContent=U.length||"";$("nTodoI").textContent=I.length||"";
   $("tabTodo").setAttribute("aria-label","Da fare: "+U.length+" urgenti, "+I.length+" importanti");
   if(tab!=="todo")return;
-  const row=(x,i,g)=>`<li><button type="button" class="t-row" data-g="${g}" data-i="${i}"><span class="t-why">${esc(x.why)}</span><span class="t-w"><span><b>${esc(x.name)}</b> · ${esc(x.what)}</span><small>${esc(x.meta)}</small></span>${x.pill?`<span class="t-pill${x.late?" late":""}">${esc(x.pill)}</span>`:""}<span class="t-go">${esc(x.go)} ›</span></button></li>`;
+  const row=(x,i,g)=>`<li><button type="button" class="t-row" data-g="${g}" data-i="${i}"><span class="t-why">${esc(x.why)}</span><span class="t-w"><span>${x.src?`<span class="tsrc">${esc(x.src)}</span>`:""}<b>${esc(x.name)}</b> · ${esc(x.what)}</span><small>${esc(x.meta)}</small></span>${x.pill?`<span class="t-pill${x.late?" late":""}">${esc(x.pill)}</span>`:""}<span class="t-go">${esc(x.go)} ›</span></button></li>`;
   const box=(cls,title,sub,arr,g)=>`<section class="t-box ${cls}" aria-label="${title}"><h2>${title} · ${arr.length}<small>${sub}</small></h2>${arr.length?`<ul>${arr.map((x,i)=>row(x,i,g)).join("")}</ul>`:`<p class="t-empty">Niente qui. 👍</p>`}</section>`;
   tCache={U,I};
   $("tList").innerHTML=box("t-u","Urgente","da fare subito",U,"U")+box("t-i","Importante","prossimi 7–30 giorni",I,"I");
 }
 $("tList").addEventListener("click",e=>{const b=e.target.closest(".t-row");if(!b)return;const x=tCache[b.dataset.g][+b.dataset.i];if(!x)return;
   if(x.lead){if(x.one){openLe(x.one);return}lst.stato=["Nuovo"];lst.owner=tMine&&tMe.length?L.map(x=>x.owner).filter((o,i,a)=>o&&a.indexOf(o)===i&&tMe.some(n=>String(o).toLowerCase().includes(n.toLowerCase()))):[];setTab("lead",true);renderLead();return}
+  if(x.act){const k=x.act.kind;setTab(k==="account"?"clienti":k,true);
+    if(k==="prospect"){openPr(x.it);ctP.show("at")}else if(k==="account"){openDr(x.it);ctE.show("at")}else{openLe(x.it);ctL.show("at")}return}
   openPr(P.find(p=>p.id===x.p.id)||x.p)});
 const tMeSave=()=>{if(tMe.length)localStorage.setItem(T_KEY,JSON.stringify(tMe));else localStorage.removeItem(T_KEY);renderTodo()};
 $("tMeList").addEventListener("change",e=>{const c=e.target;if(c.type!=="checkbox")return;tMe=c.checked?[...tMe.filter(n=>n!==c.value),c.value]:tMe.filter(n=>n!==c.value);if(c.checked)tMine=true;tMeSave()});

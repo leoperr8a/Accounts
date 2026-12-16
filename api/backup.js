@@ -3,7 +3,7 @@
 // più un foglio "Dati completi" con ogni elemento in JSON, utile per ricaricare i dati altrove.
 // Solo per chi è entrato con Microsoft (non con l'utente condiviso): ogni download resta nei log con nome e mail.
 const { session } = require("../lib/auth");
-const { accounts, prospects, leads, subscribers, budget } = require("../lib/store");
+const { accounts, prospects, leads, subscribers, budget, activities } = require("../lib/store");
 const { legacyContracts, contactsOf } = require("../lib/validate");
 const { workbook } = require("../lib/xlsx");
 const { send, handler } = require("../lib/http");
@@ -21,7 +21,7 @@ module.exports = handler(async (req, res) => {
   const s = session(req);
   if (!s || !s.u) return send(res, 403, { error: "Il backup si scarica solo entrando con Microsoft." });
 
-  const [A, P, L, S, B] = await Promise.all([accounts.list(), prospects.list(), leads.list(), subscribers.list(), budget.list()]);
+  const [A, P, L, S, B, T] = await Promise.all([accounts.list(), prospects.list(), leads.list(), subscribers.list(), budget.list(), activities.list()]);
   A.sort((x, y) => (x.n || 999) - (y.n || 999) || x.name.localeCompare(y.name, "it"));
   const pName = Object.fromEntries(P.map(p => [p.id, p.name]));
   const now = new Date();
@@ -32,7 +32,7 @@ module.exports = handler(async (req, res) => {
       ["Esportato il", now.toISOString().replace("T", " ").slice(0, 16) + " UTC"],
       ["Da", `${s.u.n || ""} <${s.u.e || ""}>`],
       ["Clienti", A.length], ["Contratti", A.reduce((n, a) => n + legacyContracts(a).length, 0)],
-      ["Prospect", P.length], ["Lead", L.length], ["Contatti", [...A, ...P, ...L].reduce((n, x) => n + contactsOf(x).length, 0)], ["Iscritti alle notifiche", S.length],
+      ["Prospect", P.length], ["Lead", L.length], ["Attività", T.length], ["Contatti", [...A, ...P, ...L].reduce((n, x) => n + contactsOf(x).length, 0)], ["Iscritti alle notifiche", S.length],
       ["Nota", "Valori in k€. Il foglio \"Dati completi\" contiene ogni elemento così com'è salvato (JSON)."],
     ] },
     { name: "Clienti", cols: [{ h: "#", w: 5 }, { h: "Cliente", w: 26 }, { h: "Sub contractor", w: 18 }, { h: "Value Realization", w: 12 }, { h: "Expansion Potential", w: 12 },
@@ -56,13 +56,20 @@ module.exports = handler(async (req, res) => {
       { h: "Principale", w: 10 }, { h: "id", w: 14 }],
       rows: [...A.map(x => ["Cliente", x]), ...P.map(x => ["Prospect", x]), ...L.map(x => ["Lead", x])]
         .flatMap(([k, x]) => contactsOf(x).map(c => [k, x.name, c.name, c.role, c.email, c.phone, c.primary ? "sì" : "", x.id])) },
+    { name: "Attività", cols: [{ h: "Data", w: 11 }, { h: "Tipo", w: 12 }, { h: "Scheda", w: 10 }, { h: "Azienda", w: 26 }, { h: "Testo", w: 60 }, { h: "Scritta da", w: 18 },
+      { h: "Entro il", w: 11 }, { h: "Assegnata a", w: 14 }, { h: "Fatta", w: 8 }, { h: "id", w: 14 }],
+      rows: T.sort((x, y) => (y.date || "").localeCompare(x.date || "") || y.createdAt - x.createdAt).map(t => {
+        const K = { prospect: ["Prospect", P], account: ["Cliente", A], lead: ["Lead", L] }[t.kind] || [t.kind, []];
+        return [t.date || "", ({ call: "Chiamata", meet: "Incontro", mail: "Mail", note: "Nota", todo: "Da fare", sys: "Automatico" })[t.type] || t.type, K[0],
+          K[1].find(x => x.id === t.ref)?.name || t.ref, t.text || "", t.by ? t.by.n : "", t.due || "", t.assignee || "", t.type === "todo" ? (t.done ? "sì" : "no") : "", t.id];
+      }) },
     { name: "Budget", cols: [{ h: "Anno", w: 8 }, { h: "Budget ricavi (k€)", w: 16 }],
       rows: B.sort((x, y) => x.id.localeCompare(y.id)).map(b => [b.id, b.v ?? (Array.isArray(b.q) ? b.q.reduce((s, x) => s + (Number(x) || 0), 0) : null)]) },
     // senza il token personale degli iscritti (serve solo ai link nelle email)
     { name: "Iscritti notifiche", cols: [{ h: "Email", w: 30 }, { h: "Confermato", w: 10 }, { h: "Preferenze", w: 50 }, { h: "Iscritto il", w: 12 }],
       rows: S.map(x => [x.id, x.confirmed ? "sì" : "no", JSON.stringify(x.prefs || {}), day(x.createdAt)]) },
     { name: "Dati completi", cols: [{ h: "Raccolta", w: 14 }, { h: "id", w: 16 }, { h: "Dati (JSON)", w: 120 }],
-      rows: [...A.map(x => ["clienti", x]), ...P.map(x => ["prospect", x]), ...L.map(x => ["lead", x]), ...B.map(x => ["budget", x]),
+      rows: [...A.map(x => ["clienti", x]), ...P.map(x => ["prospect", x]), ...L.map(x => ["lead", x]), ...B.map(x => ["budget", x]), ...T.map(x => ["attività", x]),
         ...S.map(({ token, ...x }) => ["iscritti", x])].map(([k, { id, ...d }]) => [k, id, JSON.stringify(d)]) },
   ];
 

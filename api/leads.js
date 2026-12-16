@@ -14,6 +14,8 @@ const { cleanLead, cleanProspect, contactsOf, keepContacts } = require("../lib/v
 const { send, body, handler } = require("../lib/http");
 const { notifyProspect } = require("../lib/notify");
 const mentions = require("../lib/mentions");
+const acts = require("../lib/activities");
+const { session } = require("../lib/auth");
 
 // Aggiornando da file: i campi vuoti nel file non cancellano quelli già compilati, e le note si sommano.
 const keepFilled = (prev, d) => ({
@@ -69,6 +71,7 @@ module.exports = handler(async (req, res) => {
 
   if (req.method === "DELETE" && old) {
     await leads.remove(id);
+    await acts.removeAll("lead", id);
     return send(res, 200, { ok: true });
   }
 
@@ -94,6 +97,9 @@ module.exports = handler(async (req, res) => {
     const pid = newId("p");
     await prospects.save(pid, p);
     await leads.remove(id);
+    await acts.moveAll("lead", id, "prospect", pid);
+    await acts.logSys("prospect", pid, `Creato dal lead "${old.name}"${old.fonte ? ` (fonte ${old.fonte})` : ""}`, session(req));
+    await acts.syncProspect(pid);
     await notifyProspect(req, { type: "create", prospect: p });
     return send(res, 201, { prospectId: pid });
   }

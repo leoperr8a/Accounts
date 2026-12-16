@@ -215,8 +215,9 @@
 <aside class="dr" id="dr" aria-label="Modifica account" aria-hidden="true">
   <form id="fm" autocomplete="off">
     <h2 id="drT">Account</h2>
-    <div class="dtabs" role="tablist" id="eTabs"><button type="button" role="tab" class="on" aria-selected="true" data-pane="dati">Dati</button><button type="button" role="tab" aria-selected="false" data-pane="ct">Contatti <i id="eCtN">0</i></button></div>
+    <div class="dtabs" role="tablist" id="eTabs"><button type="button" role="tab" class="on" aria-selected="true" data-pane="dati">Dati</button><button type="button" role="tab" aria-selected="false" data-pane="at">Attività <i id="eAtN" hidden>0</i></button><button type="button" role="tab" aria-selected="false" data-pane="ct">Contatti <i id="eCtN">0</i></button></div>
     <div class="ctp" id="eCt" role="tabpanel"></div>
+    <div class="atp" id="eAt" role="tabpanel"></div>
     <label class="f"><span>Nome cliente</span><input id="e_name" required maxlength="80"></label>
     <label class="f"><span>Sub contractor</span><input id="e_sub" maxlength="60" placeholder="es. KPMG, oppure -"></label>
     <div class="f"><span>Quadrante attuale (Value × Expansion)</span><div class="pick" id="pick"></div></div>
@@ -250,8 +251,9 @@
 <aside class="dr" id="prDr" aria-label="Modifica prospect" aria-hidden="true">
   <form id="pfm" autocomplete="off">
     <h2 id="prT">Prospect</h2>
-    <div class="dtabs" role="tablist" id="pTabs"><button type="button" role="tab" class="on" aria-selected="true" data-pane="dati">Dati</button><button type="button" role="tab" aria-selected="false" data-pane="ct">Contatti <i id="pCtN">0</i></button></div>
+    <div class="dtabs" role="tablist" id="pTabs"><button type="button" role="tab" class="on" aria-selected="true" data-pane="dati">Dati</button><button type="button" role="tab" aria-selected="false" data-pane="at">Attività <i id="pAtN" hidden>0</i></button><button type="button" role="tab" aria-selected="false" data-pane="ct">Contatti <i id="pCtN">0</i></button></div>
     <div class="ctp" id="pCt" role="tabpanel"></div>
+    <div class="atp" id="pAt" role="tabpanel"></div>
     <label class="f"><span>Azienda</span><input id="p_name" required maxlength="80"></label>
     <div class="row2">
       <label class="f"><span>Referente</span><input id="p_contact" maxlength="60" placeholder="es. Maria Rossi"></label>
@@ -292,8 +294,9 @@
 <aside class="dr" id="leDr" aria-label="Modifica lead" aria-hidden="true">
   <form id="lfm" autocomplete="off">
     <h2 id="leT">Lead</h2>
-    <div class="dtabs" role="tablist" id="lTabs"><button type="button" role="tab" class="on" aria-selected="true" data-pane="dati">Dati</button><button type="button" role="tab" aria-selected="false" data-pane="ct">Contatti <i id="lCtN">0</i></button></div>
+    <div class="dtabs" role="tablist" id="lTabs"><button type="button" role="tab" class="on" aria-selected="true" data-pane="dati">Dati</button><button type="button" role="tab" aria-selected="false" data-pane="at">Attività <i id="lAtN" hidden>0</i></button><button type="button" role="tab" aria-selected="false" data-pane="ct">Contatti <i id="lCtN">0</i></button></div>
     <div class="ctp" id="lCt" role="tabpanel"></div>
+    <div class="atp" id="lAt" role="tabpanel"></div>
     <label class="f"><span>Azienda</span><input id="l_name" required maxlength="80"></label>
     <div class="row2">
       <label class="f"><span>Referente</span><input id="l_contact" maxlength="60" placeholder="es. Maria Rossi"></label>

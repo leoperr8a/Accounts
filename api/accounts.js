@@ -8,6 +8,7 @@ const { accounts } = require("../lib/store");
 const { cleanAccount } = require("../lib/validate");
 const { send, body, handler } = require("../lib/http");
 const mentions = require("../lib/mentions");
+const acts = require("../lib/activities");
 
 async function createAccount(d) {
   const all = await accounts.list();
@@ -32,7 +33,7 @@ module.exports = handler(async (req, res) => {
     if (!/^[\w-]{1,40}$/.test(id)) return send(res, 400, { error: "Id non valido." });
     const old = await accounts.get(id);
     if (!old) return send(res, 404, { error: "Account non trovato: forse è già stato eliminato." });
-    if (req.method === "DELETE") { await accounts.remove(id); return send(res, 200, { ok: true }); }
+    if (req.method === "DELETE") { await accounts.remove(id); await acts.removeAll("account", id); return send(res, 200, { ok: true }); }
     const b = await body(req);
     if (b.baseUpdatedAt && old.updatedAt && Number(b.baseUpdatedAt) !== old.updatedAt)
       return send(res, 409, { error: "Qualcun altro ha modificato questo account mentre lo stavi modificando. Ho ricaricato i dati: riapri l'account e riprova." });
