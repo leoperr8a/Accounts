@@ -639,3 +639,8 @@ tr.csub{cursor:pointer}
 .tme-pop label{display:flex;gap:8px;align-items:center;padding:6px 2px;cursor:pointer}
 .tme-pop input{width:18px;height:18px;accent-color:var(--teal);margin:0}
 .tme-pop .lnkb{margin-top:6px;font-size:13px}
+/* Archivio dei prospect convertiti */
+.chipf.parch.on{background:var(--teal);border-color:var(--teal);color:var(--bg)}
+.parch-msg{background:var(--soft);border-radius:10px;padding:12px 16px;margin:0 0 14px}
+.parch-msg[hidden]{display:none}
+#vProspect .k-seg[hidden],#pFigs[hidden]{display:none}
