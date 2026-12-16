@@ -743,7 +743,7 @@ function renderKanban(){
   const zone=(f,cl,hint)=>{const L=V.filter(p=>p.fase===f).sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0)),M=8;
     return `<section class="k-zone ${cl}" data-col="${f}" aria-label="${f}: ${L.length} prospect"><h3>${f}<span>${L.length}</span></h3><p>${hint}</p>
       <ul>${L.slice(0,M).map(p=>`<li><button type="button" data-kopen="${esc(p.id)}">${esc(p.name)}${f==="Perso"?(p.lostReason?` · ${esc(p.lostReason)}`:""):` · ${fmtK(p.valore)||0} k€${p.convertedTo?"":" · da convertire"}`}</button></li>`).join("")}${L.length>M?`<li class="sm">+ altri ${L.length-M} (vedi la Tabella)</li>`:""}</ul></section>`};
-  h+=`<div class="k-closed">${zone("Vinto","win","Trascina qui: ti propongo di convertirlo in cliente. Una volta convertito va in Archivio.")}${zone("Perso","lost","Trascina qui: ti chiedo il motivo.")}</div>`;
+  h+=`<div class="k-closed">${zone("Vinto","win","Trascina qui per convertirlo in cliente. Poi va in Archivio.")}${zone("Perso","lost","Trascina qui: ti chiedo il motivo.")}</div>`;
   const f=document.activeElement?.closest?.(".k-card")?.dataset.id;
   $("board").innerHTML=h;
   if(f)$("board").querySelector(`.k-card[data-id="${CSS.escape(f)}"]`)?.focus({preventScroll:true});
