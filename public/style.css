@@ -451,7 +451,7 @@ th.flt>button,th.flt>button:hover{color:var(--teal);font-weight:600}th.flt .fi{o
 @media(min-width:601px){.xl .fhint{display:inline}}
 
 /* ---------- barra laterale (PC) ---------- */
-.side>.logo-side,.side>.mark-side,.side>.sgrp,.side>.sfoot{display:none}
+.side>.logo-side,.side>.mark-side,.side>.sgrp,.side>.sfoot,.side>.sres{display:none}
 @media(min-width:601px){
 :root{--sideW:288px}
 #appView{padding-left:var(--sideW);transition:padding-left .2s}
@@ -718,3 +718,17 @@ tr.csub{cursor:pointer}
 .mdd ul+.tip{border-top:1px solid var(--rule);margin-top:4px}
 @keyframes mflash{0%,60%{box-shadow:0 0 0 4px #e0a800}100%{box-shadow:0 0 0 0 transparent}}
 .mflash{animation:mflash 3s ease-out}
+/* Risorse (Documenti su SharePoint): sotto la navigazione su PC, icona nella barra in alto su telefono */
+@media(min-width:601px){
+.side>.sres{display:flex;flex-direction:column;border-top:1px solid var(--rule);margin:14px 6px 0;padding-top:14px}
+.sres-h{margin:0 4px 6px;font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--mut)}
+.sres .sbtn{margin:0 -6px;color:var(--ink);font-size:15px;text-decoration:none}
+.sres .sbtn .lbl b{display:block;font-weight:600}
+.sres .sbtn .lbl small{display:block;font-size:12px;color:var(--mut);margin-top:1px}
+.sres .sbtn .ext{margin-left:auto;color:var(--mut)}
+.mini .side>.sres{margin:12px 6px 0;padding-top:10px}
+.mini .sres-h{display:none}
+}
+.udoc{display:grid;place-items:center;width:34px;height:34px;border-radius:10px;color:var(--ink)}
+.udoc svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linejoin:round}
+.udoc:focus-visible{outline:3px solid var(--teal)}

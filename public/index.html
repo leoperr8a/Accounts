@@ -48,6 +48,9 @@
       <button type="button" role="tab" id="tabClienti" data-tab="clienti" data-tip="Clienti" aria-controls="vClienti"><span class="tic"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V8l8-4 8 4v12"/><path d="M9 20v-6h6v6"/></svg></span><span class="tl">Clienti</span><span class="ts">Clienti</span> <span class="tn" id="nClienti"></span></button><span class="tsep" aria-hidden="true"></span>
       <button type="button" role="tab" id="tabDash" data-tab="dashboard" data-tip="Dashboard" aria-controls="vDash"><span class="tic"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg></span><span class="tl">Dashboard</span><span class="ts">Dashboard</span></button>
     </nav>
+    <!-- Risorse: link esterni, si aprono in un'altra scheda (i permessi restano quelli di SharePoint) -->
+    <div class="sres"><p class="sres-h">Risorse</p>
+      <a class="sbtn sdoc" href="https://techstarsrl.sharepoint.com/Area%20Marketing/Forms/AllItems.aspx" target="_blank" rel="noopener noreferrer" data-tip="Documenti · Area Marketing ↗" aria-label="Documenti, Area Marketing su SharePoint (si apre in un'altra scheda)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span class="lbl"><b>Documenti</b><small>Area Marketing · SharePoint</small></span><span class="ext lbl" aria-hidden="true">↗</span></a></div>
     <div class="sfoot">
       <!-- Menzioni: chi ti ha taggato con @tuo.nome nelle note (solo per chi entra con Microsoft) -->
       <details class="bell" id="bell" hidden><summary data-tip="Menzioni"><span class="bic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg><b class="bn" hidden></b></span><span class="lbl">Menzioni</span></summary>
@@ -63,6 +66,7 @@
   </aside>
   <div class="ubar">
     <img class="logo-app" src="/techstar-logo.svg" alt="Techstar" width="1210" height="164">
+    <a class="udoc" href="https://techstarsrl.sharepoint.com/Area%20Marketing/Forms/AllItems.aspx" target="_blank" rel="noopener noreferrer" title="Documenti · Area Marketing (SharePoint)" aria-label="Documenti, Area Marketing su SharePoint (si apre in un'altra scheda)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></a>
     <details class="bell mbell" id="mBell" hidden><summary aria-label="Menzioni"><span class="bic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg><b class="bn" hidden></b></span></summary>
       <div class="bpop"><h4>Menzioni<button type="button" class="ball">Segna tutte lette</button></h4><ul></ul></div></details>
     <details class="onl monl" id="mOnl" hidden><summary aria-label="Online ora"><span class="stk" id="mOnlStk"></span></summary>
