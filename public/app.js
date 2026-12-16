@@ -696,11 +696,16 @@ function openDr(a,cid){
     if(card){card.scrollIntoView({block:"center"});card.classList.add("hl");card.querySelector("input").focus()}else $("e_name").focus()},60);
 }
 // Contratti nella scheda cliente: si lavora su una copia (cWork), una scheda per contratto.
+// Ricavi dei contratti: nella scheda si scrivono in euro (es. 12.345,67), salvati in k€ al centesimo.
+const eurIn=k=>k==null?"":(Math.round(k*1e5)/100).toLocaleString("it-IT",{minimumFractionDigits:0,maximumFractionDigits:2});
+function eurParse(s){s=String(s).trim().replace(/\s|€/g,"");if(!s)return null;
+  if(s.includes(","))s=s.replace(/\./g,"").replace(",",".");else if(/^\d{1,3}(\.\d{3})+$/.test(s))s=s.replace(/\./g,"");
+  return /^\d+(\.\d{1,2})?$/.test(s)?Number(s):NaN}
 function drawC(){
   $("e_cs").innerHTML=cWork.map((c,i)=>{const src=c.from&&P.find(p=>p.id===c.from);
     return `<div class="ec" data-i="${i}" data-cid="${esc(c.id||"")}">
     <div class="ec-h"><input class="ec-n" data-f="name" value="${esc(c.name||"")}" maxlength="100" aria-label="Nome del contratto ${i+1}" placeholder="Nome del contratto (es. Rinnovo canoni 2027)"><button type="button" class="lnkb" data-cdel="${i}">Rimuovi</button></div>
-    <div class="d-q">${cYears(c).map(y=>`<label>${y}<input type="number" inputmode="decimal" min="0" step="0.1" data-y="${y}" value="${cRev(c,y)??""}" placeholder="—"></label>`).join("")}</div>
+    <div class="d-q">${cYears(c).map(y=>`<label>${y}<span class="eur"><input type="text" inputmode="decimal" data-y="${y}" value="${eurIn(cRev(c,y))}" placeholder="—" aria-label="Ricavi ${y} in euro"><i aria-hidden="true">€</i></span></label>`).join("")}</div>
     <label class="ec-d"><span>Firma contratto</span><input type="date" data-f="closeDate" value="${esc(c.closeDate||"")}"></label>
     ${c.from?`<p class="sm">Da prospect${src?` “${esc(src.name)}”`:""}</p>`:""}</div>`}).join("")||`<p class="sm">Nessun contratto: aggiungine uno con il pulsante qui sotto.</p>`;
   cTotal();
@@ -708,13 +713,13 @@ function drawC(){
 function readC(){
   $("e_cs").querySelectorAll(".ec").forEach(el=>{const c=cWork[+el.dataset.i];
     c.name=el.querySelector('[data-f="name"]').value.trim();c.closeDate=el.querySelector('[data-f="closeDate"]').value;c.rev={};
-    for(const i of el.querySelectorAll("input[data-y]")){const v=i.value.trim();if(v==="")continue;const n=Number(v);
-      if(!(n>=0))throw new Error(`Contratto “${c.name||+el.dataset.i+1}”: i ricavi ${i.dataset.y} devono essere un numero in k€ (es. 30).`);c.rev[i.dataset.y]=n}});
+    for(const i of el.querySelectorAll("input[data-y]")){const n=eurParse(i.value);if(n===null)continue;
+      if(!(n>=0))throw new Error(`Contratto “${c.name||+el.dataset.i+1}”: i ricavi ${i.dataset.y} devono essere un importo in euro (es. 12.345,67).`);c.rev[i.dataset.y]=Math.round(n*100)/1e5}});
   return cWork;
 }
 function cTotal(){
   try{readC()}catch{}
-  const t=r1(cWork.reduce((s,c)=>s+Object.values(c.rev||{}).reduce((u,v)=>u+(Number(v)||0),0),0)),t27=r1(cWork.reduce((s,c)=>s+(cRev(c,"2027")||0),0));
+  const r2=x=>Math.round(x*100)/100,t=r2(cWork.reduce((s,c)=>s+Object.values(c.rev||{}).reduce((u,v)=>u+(Number(v)||0),0),0)),t27=r2(cWork.reduce((s,c)=>s+(cRev(c,"2027")||0),0));
   $("e_qTot").textContent=cWork.length?`${cWork.length} ${cWork.length===1?"contratto":"contratti"} · totale ${fmtD(t,1)} · ricavi 2027 ${fmtD(t27,1)}`:"";
 }
 async function save(ev){
