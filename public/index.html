@@ -99,6 +99,7 @@
       <input id="q" type="search" placeholder="Cerca cliente, sub contractor, owner, note…" aria-label="Cerca">
       <button class="fbtn" type="button" data-fp="clienti">Filtri</button>
       <button class="chipf" id="clr" type="button" hidden>Azzera filtri</button>
+      <button class="btn push olkb" type="button" data-olk="clienti" hidden>✉ Lista per Outlook</button>
     </div>
     <div class="sortbar" id="cSort"></div>
     <!-- Vista Contratti: una riga per contratto di tutti i clienti (i contratti stanno nella scheda del cliente) -->
@@ -121,7 +122,8 @@
         <input id="lq" type="search" placeholder="Cerca azienda, referente, mail, prodotto, note…" aria-label="Cerca lead">
         <button class="fbtn" type="button" data-fp="lead">Filtri</button>
         <button class="chipf" id="lClr" type="button" hidden>Azzera filtri</button>
-        <button class="btn push" id="impBtn" type="button">⇪ Importa CSV / Excel</button>
+        <button class="btn push olkb" type="button" data-olk="lead" hidden>✉ Lista per Outlook</button>
+        <button class="btn" id="impBtn" type="button">⇪ Importa CSV / Excel</button>
       </div>
       <div class="sortbar" id="lSort"></div>
       <table class="stack lstack" id="lTable">
@@ -143,7 +145,8 @@
         <button class="chipf" id="pSpec" type="button" hidden></button>
         <button class="chipf" id="pClr" type="button" hidden>Azzera filtri</button>
         <button class="chipf parch" id="pArch" type="button" aria-pressed="false" hidden></button>
-        <button class="btn push" id="nBtn" type="button">🔔 Notifiche</button>
+        <button class="btn push olkb" type="button" data-olk="prospect" hidden>✉ Lista per Outlook</button>
+        <button class="btn" id="nBtn" type="button">🔔 Notifiche</button>
       </div>
       <div class="sortbar" id="pSort"></div>
       <p class="note k-info" id="kInfo" hidden>Trascina una scheda in un'altra fase per spostarla (da telefono: tieni premuto e trascina). Clic sulla scheda per aprirla. Da tastiera: ← → spostano la scheda selezionata di una fase.</p>
@@ -350,6 +353,16 @@
       <button class="btn" value="no" id="cfmNo" autofocus>Annulla</button>
       <button class="btn" value="yes" id="cfmYes"></button>
     </div>
+  </form>
+</dialog>
+
+<!-- Lista per Outlook: le mail dei contatti delle aziende in vista arrivano alla mail di chi la chiede -->
+<dialog class="cfm olk" id="olk" aria-labelledby="olkT">
+  <form method="dialog">
+    <h2 id="olkT">Lista per Outlook</h2>
+    <div id="olkB"></div>
+    <p class="msg" id="olkMsg"></p>
+    <div class="cfmActs"><button class="btn" value="no">Annulla</button><button class="btn pri" type="button" id="olkSend">✉ Invia la lista</button></div>
   </form>
 </dialog>
 
