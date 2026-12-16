@@ -4,7 +4,7 @@
 // Solo per chi è entrato con Microsoft (non con l'utente condiviso): ogni download resta nei log con nome e mail.
 const { session } = require("../lib/auth");
 const { accounts, prospects, leads, subscribers, budget } = require("../lib/store");
-const { legacyContracts } = require("../lib/validate");
+const { legacyContracts, contactsOf } = require("../lib/validate");
 const { workbook } = require("../lib/xlsx");
 const { send, handler } = require("../lib/http");
 
@@ -29,7 +29,7 @@ module.exports = handler(async (req, res) => {
       ["Esportato il", now.toISOString().replace("T", " ").slice(0, 16) + " UTC"],
       ["Da", `${s.u.n || ""} <${s.u.e || ""}>`],
       ["Clienti", A.length], ["Contratti", A.reduce((n, a) => n + legacyContracts(a).length, 0)],
-      ["Prospect", P.length], ["Lead", L.length], ["Iscritti alle notifiche", S.length],
+      ["Prospect", P.length], ["Lead", L.length], ["Contatti", [...A, ...P, ...L].reduce((n, x) => n + contactsOf(x).length, 0)], ["Iscritti alle notifiche", S.length],
       ["Nota", "Valori in k€. Il foglio \"Dati completi\" contiene ogni elemento così com'è salvato (JSON)."],
     ] },
     { name: "Clienti", cols: [{ h: "#", w: 5 }, { h: "Cliente", w: 26 }, { h: "Sub contractor", w: 18 }, { h: "Value Realization", w: 12 }, { h: "Expansion Potential", w: 12 },
@@ -49,6 +49,10 @@ module.exports = handler(async (req, res) => {
     { name: "Lead", cols: [{ h: "Azienda", w: 26 }, { h: "Referente", w: 18 }, { h: "Ruolo", w: 16 }, { h: "Mail referente", w: 24 }, { h: "Prodotti", w: 22 }, { h: "Owner", w: 12 },
       { h: "Fonte", w: 12 }, { h: "Stato", w: 14 }, { h: "Motivo (scartato)", w: 22 }, { h: "Note", w: 40 }, { h: "Aggiornato il", w: 12 }, { h: "id", w: 14 }],
       rows: L.map(l => [l.name, l.contact, l.role, l.email, (l.prodotti || []).join(", "), l.owner, l.fonte, l.stato, l.lostReason || "", l.note || "", day(l.updatedAt), l.id]) },
+    { name: "Contatti", cols: [{ h: "Tipo", w: 10 }, { h: "Azienda", w: 26 }, { h: "Nome", w: 20 }, { h: "Ruolo", w: 16 }, { h: "Mail", w: 26 }, { h: "Telefono", w: 16 },
+      { h: "Principale", w: 10 }, { h: "id", w: 14 }],
+      rows: [...A.map(x => ["Cliente", x]), ...P.map(x => ["Prospect", x]), ...L.map(x => ["Lead", x])]
+        .flatMap(([k, x]) => contactsOf(x).map(c => [k, x.name, c.name, c.role, c.email, c.phone, c.primary ? "sì" : "", x.id])) },
     { name: "Budget", cols: [{ h: "Anno", w: 8 }, { h: "Budget ricavi (k€)", w: 16 }],
       rows: B.sort((x, y) => x.id.localeCompare(y.id)).map(b => [b.id, b.v ?? (Array.isArray(b.q) ? b.q.reduce((s, x) => s + (Number(x) || 0), 0) : null)]) },
     // senza il token personale degli iscritti (serve solo ai link nelle email)

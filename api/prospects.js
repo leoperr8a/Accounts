@@ -10,7 +10,7 @@
 //                                             prospect (fase e data di creazione restano); niente notifiche, niente cancellazioni
 const crypto = require("node:crypto");
 const { prospects, accounts } = require("../lib/store");
-const { cleanProspect, cleanAccount, legacyContracts } = require("../lib/validate");
+const { cleanProspect, cleanAccount, legacyContracts, mergeContacts, contactsOf, keepContacts } = require("../lib/validate");
 const { createAccount } = require("./accounts");
 const { send, body, handler } = require("../lib/http");
 const { notifyProspect, prospectChanges } = require("../lib/notify");
@@ -18,7 +18,7 @@ const mentions = require("../lib/mentions");
 
 // Aggiornando da file: i campi vuoti nel file non cancellano quelli già compilati, e le note si sommano.
 const keepFilled = (prev, d) => ({
-  contact: d.contact || prev.contact || "", role: d.role || prev.role || "", email: d.email || prev.email || "",
+  ...keepContacts(prev, d),
   prodotti: d.prodotti.length ? d.prodotti : prev.prodotti || [], fonte: prev.fonte || d.fonte,
   valore: d.valore ?? prev.valore ?? null, closeDate: d.closeDate || prev.closeDate || "",
   note: !prev.note ? d.note : !d.note || prev.note.includes(d.note) ? prev.note : `${prev.note} · ${d.note}`.slice(0, 2000),
@@ -81,7 +81,7 @@ module.exports = handler(async (req, res) => {
     if (b.baseUpdatedAt && old.updatedAt && Number(b.baseUpdatedAt) !== old.updatedAt)
       return send(res, 409, { error: "Qualcun altro ha modificato questo prospect mentre lo stavi modificando. Ho ricaricato i dati: riaprilo e riprova." });
     const { id: _, ...prev } = old;
-    const d = { ...prev, ...cleanProspect(b), updatedAt: Date.now() };
+    const d = { ...prev, ...cleanProspect(b, prev.contacts), updatedAt: Date.now() };
     await prospects.save(id, d);
     const changes = prospectChanges(old, d);
     if (changes.length) await notifyProspect(req, { type: "update", prospect: d, changes });
@@ -101,14 +101,14 @@ module.exports = handler(async (req, res) => {
       const acc = /^[\w-]{1,40}$/.test(accountId) ? await accounts.get(accountId) : null;
       if (!acc) return send(res, 404, { error: "Cliente non trovato: forse è stato eliminato." });
       const { id: _a, ...rest } = acc;
-      const d = cleanAccount({ ...rest, contracts: [...legacyContracts(acc), contract] });
+      const d = cleanAccount({ ...rest, contracts: [...legacyContracts(acc), contract], contacts: mergeContacts(acc.contacts, contactsOf(old)) });
       await accounts.save(accountId, { ...d, n: acc.n || null, updatedAt: Date.now() });
     } else {
       // Nuovo cliente: quadrante iniziale Adopt (valore ancora basso, potenziale alto), da rivedere.
       accountId = await createAccount(cleanAccount({
         name: old.name, sub: "-", value: "Low", exp: "High",
         prev: "TBD", curr: old.owner, future: old.owner, stato: "Attivo",
-        contracts: [contract],
+        contracts: [contract], contacts: contactsOf(old),
         note: [origin, old.note].filter(Boolean).join("\n"),
       }));
     }
