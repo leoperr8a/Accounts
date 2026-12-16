@@ -101,7 +101,7 @@ async function showApp(){
   clearInterval(poll);poll=setInterval(()=>{if(!document.hidden)load(true)},15000);
 }
 async function load(quiet){
-  try{const [a,p,b,l]=await Promise.all([api("/api/accounts"),api("/api/prospects"),api("/api/budget").catch(()=>null),api("/api/leads").catch(()=>null)]);A=a.accounts;P=p.prospects;if(b)BUD=b.budget||{};if(l)L=l.leads||[];render()}
+  try{const [a,p,b,l,o]=await Promise.all([api("/api/accounts"),api("/api/prospects"),api("/api/budget").catch(()=>null),api("/api/leads").catch(()=>null),api("/api/online").catch(()=>null)]);A=a.accounts;P=p.prospects;if(b)BUD=b.budget||{};if(l)L=l.leads||[];render();if(o)renderOnline(o.users||[])}
   catch(e){if(!quiet&&e.status!==401)$("msg").textContent="Impossibile leggere i dati: "+e.message}
 }
 
@@ -1398,6 +1398,23 @@ $("imp").addEventListener("change",e=>{if(!IMP)return;
 $("imp").addEventListener("dragover",e=>{if($("impDrop")){e.preventDefault();$("impDrop").classList.add("over")}});
 $("imp").addEventListener("dragleave",()=>$("impDrop")?.classList.remove("over"));
 $("imp").addEventListener("drop",e=>{e.preventDefault();const f=e.dataTransfer.files[0];if(f)impOpen(f)});
+
+// ---------- Online ora ----------
+// Colleghi entrati con Microsoft che hanno la pagina aperta (visti negli ultimi 2 minuti), solo nome.
+// Arriva con il caricamento dei dati ogni 15 secondi. Nessuno online: il riquadro non compare.
+const ONL_COL=["#0b5d63","#7a4fb3","#c2571a","#1d6fb8","#a23b72","#4d7c0f","#b45309","#475569"];
+const onlCol=n=>{let h=0;for(const c of n)h=(h*31+c.charCodeAt(0))>>>0;return ONL_COL[h%ONL_COL.length]};
+const onlIni=n=>(String(n).split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0]).join("")||"?").toUpperCase();
+function renderOnline(us){
+  const av=u=>`<span style="background:${onlCol(u.name)}" title="${esc(u.name)}">${esc(onlIni(u.name))}</span>`;
+  const stk=us.slice(0,4).map(av).join("")+(us.length>4?`<span class="more">+${us.length-4}</span>`:"");
+  const h=`Online ora · ${us.length}`,li=us.map(u=>`<li><span class="a" style="background:${onlCol(u.name)}">${esc(onlIni(u.name))}</span><span class="nm">${esc(u.name)}${u.me?" <small>(tu)</small>":""}</span><span class="dot">● ${u.ago<45?"adesso":Math.max(1,Math.round(u.ago/60))+" min fa"}</span></li>`).join("");
+  for(const[box,s,hh,l]of[["onl","onlStk","onlH","onlList"],["mOnl","mOnlStk","mOnlH","mOnlList"]]){
+    $(box).hidden=!us.length;if(!us.length)$(box).open=false;$(s).innerHTML=stk;$(hh).textContent=h;$(l).innerHTML=li}
+  $("onlT").innerHTML=`<b>${us.length} online</b> ora`;$("onl").querySelector("summary").dataset.tip=`Online ora: ${us.length}`;
+}
+document.addEventListener("click",e=>{for(const id of["onl","mOnl"]){const d=$(id);if(d.open&&!d.contains(e.target))d.open=false}});
+document.addEventListener("keydown",e=>{if(e.key==="Escape")for(const id of["onl","mOnl"])if($(id).open){$(id).open=false;$(id).querySelector("summary").focus()}});
 
 // avvio: se la sessione è valida si entra direttamente
 {const q=new URLSearchParams(location.search),e=q.get("sso");

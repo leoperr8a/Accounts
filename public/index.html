@@ -49,6 +49,9 @@
       <button type="button" role="tab" id="tabDash" data-tab="dashboard" data-tip="Dashboard" aria-controls="vDash"><span class="tic"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg></span><span class="tl">Dashboard</span><span class="ts">Dashboard</span></button>
     </nav>
     <div class="sfoot">
+      <!-- Online ora: colleghi entrati con Microsoft con la pagina aperta (solo nome) -->
+      <details class="onl" id="onl" hidden><summary data-tip="Online ora"><span class="stk" id="onlStk"></span><span class="ot" id="onlT"></span></summary>
+        <div class="onl-pop"><h4 id="onlH"></h4><ul id="onlList"></ul><p>Solo chi è entrato con Microsoft. Si aggiorna da solo.</p></div></details>
       <div class="who" id="sideWho" hidden><span class="av" id="whoAv" aria-hidden="true"></span><span class="wt"><b id="whoName"></b><small id="whoMail"></small></span></div>
       <button class="sbtn" id="sideBk" type="button" data-tip="Scarica backup" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span class="lbl">Scarica backup</span></button>
       <button class="sbtn" id="sideOut" type="button" data-tip="Esci"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/></svg><span class="lbl">Esci</span></button>
@@ -57,6 +60,8 @@
   </aside>
   <div class="ubar">
     <img class="logo-app" src="/techstar-logo.svg" alt="Techstar" width="1210" height="164">
+    <details class="onl monl" id="mOnl" hidden><summary aria-label="Online ora"><span class="stk" id="mOnlStk"></span></summary>
+      <div class="onl-pop"><h4 id="mOnlH"></h4><ul id="mOnlList"></ul><p>Solo chi è entrato con Microsoft. Si aggiorna da solo.</p></div></details>
     <span class="uname" id="uName"></span>
     <button class="lnk" id="logoutBtn" type="button">Esci</button>
     <!-- su telefono, per chi entra con Microsoft: menu con nome, backup ed Esci -->
