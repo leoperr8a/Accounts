@@ -36,7 +36,7 @@ module.exports = handler(async (req, res) => {
     const b = await body(req);
     if (b.baseUpdatedAt && old.updatedAt && Number(b.baseUpdatedAt) !== old.updatedAt)
       return send(res, 409, { error: "Qualcun altro ha modificato questo account mentre lo stavi modificando. Ho ricaricato i dati: riapri l'account e riprova." });
-    const d = cleanAccount(b);
+    const d = cleanAccount(b, old.contacts);
     d.n = old.n || null;
     d.updatedAt = Date.now();
     await accounts.save(id, d);

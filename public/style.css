@@ -732,3 +732,29 @@ tr.csub{cursor:pointer}
 .udoc{display:grid;place-items:center;width:34px;height:34px;border-radius:10px;color:var(--ink)}
 .udoc svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linejoin:round}
 .udoc:focus-visible{outline:3px solid var(--teal)}
+
+/* Schede del pannello (Dati · Contatti) e contatti */
+.dtabs{display:flex;gap:4px;border-bottom:1px solid var(--rule);margin:-4px 0 16px}
+.dtabs button{font:inherit;background:none;border:0;border-bottom:3px solid transparent;margin-bottom:-1px;padding:8px 12px;font-weight:600;color:var(--mut);cursor:pointer;font-size:14px}
+.dtabs button.on{color:var(--ink);border-color:var(--teal)}
+.dtabs button:focus-visible{outline:2px solid var(--teal);outline-offset:-2px;border-radius:6px 6px 0 0}
+.dtabs i{font-style:normal;background:var(--soft,#eef2f2);color:var(--ink);border-radius:99px;padding:0 7px;font-size:12px;margin-left:4px}
+.ctp{display:none;font-size:14px}
+form.ctOn>.ctp{display:block}
+form.ctOn>:not(h2):not(.dtabs):not(.ctp):not(.msg):not(.acts):not(.sm){display:none!important}
+form.ctOn>.msg:empty{display:none}
+.cch{display:flex;align-items:center;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--mut);margin:4px 0 10px}
+.cch .lnkb{margin-left:auto;text-transform:none;letter-spacing:0;font-size:14px}
+.cc{display:flex;gap:12px;padding:12px;border:1px solid var(--rule);border-radius:12px;margin-bottom:8px;align-items:flex-start}
+.cc .av{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:700;font-size:12px;flex:none}
+.ccb{flex:1;min-width:0}
+.cc .n{font-weight:600;overflow-wrap:anywhere}
+.cc .r{color:var(--mut);font-size:13px}
+.cc .l{font-size:13px;margin-top:4px;overflow-wrap:anywhere}
+.cc .l a{color:var(--teal)}
+.cca{display:flex;gap:14px;flex-wrap:wrap;margin-top:6px}
+.cca .lnkb{font-size:13px}
+.ccp{font-size:11px;font-weight:700;color:light-dark(#8a6100,#f0c96a);background:light-dark(#fff4d6,#3a2f10);border-radius:99px;padding:2px 8px;white-space:nowrap;flex:none}
+.cc.ced{background:var(--soft,#f5f7f7);border-color:var(--teal)}
+.cc.ced .f{margin-bottom:8px}
+.cc.ced .msg:empty{display:none}

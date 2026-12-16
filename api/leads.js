@@ -10,14 +10,14 @@
 // POST   /api/leads?id=l…&action=convert     crea il prospect (fase Qualificato) e toglie il lead
 const crypto = require("node:crypto");
 const { leads, prospects } = require("../lib/store");
-const { cleanLead, cleanProspect } = require("../lib/validate");
+const { cleanLead, cleanProspect, contactsOf, keepContacts } = require("../lib/validate");
 const { send, body, handler } = require("../lib/http");
 const { notifyProspect } = require("../lib/notify");
 const mentions = require("../lib/mentions");
 
 // Aggiornando da file: i campi vuoti nel file non cancellano quelli già compilati, e le note si sommano.
 const keepFilled = (prev, d) => ({
-  contact: d.contact || prev.contact || "", role: d.role || prev.role || "", email: d.email || prev.email || "",
+  ...keepContacts(prev, d),
   prodotti: d.prodotti.length ? d.prodotti : prev.prodotti || [], fonte: prev.fonte || d.fonte,
   note: !prev.note ? d.note : !d.note || prev.note.includes(d.note) ? prev.note : `${prev.note} · ${d.note}`.slice(0, 2000),
 });
@@ -77,7 +77,7 @@ module.exports = handler(async (req, res) => {
     if (b.baseUpdatedAt && old.updatedAt && Number(b.baseUpdatedAt) !== old.updatedAt)
       return send(res, 409, { error: "Qualcun altro ha modificato questo lead mentre lo stavi modificando. Ho ricaricato i dati: riaprilo e riprova." });
     const { id: _, ...prev } = old;
-    const d = { ...prev, ...cleanLead(b), updatedAt: Date.now() };
+    const d = { ...prev, ...cleanLead(b, prev.contacts), updatedAt: Date.now() };
     await leads.save(id, d);
     await mentions.onSave(req, { kind: "lead", id, item: d, before: old.note, after: d.note });
     return send(res, 200, { ok: true, updatedAt: d.updatedAt });
@@ -86,7 +86,7 @@ module.exports = handler(async (req, res) => {
   if (req.method === "POST" && old && action === "convert") {
     // Stessi campi, stessi nomi: il prospect nasce in fase Qualificato con tutto quello che c'era nel lead.
     const p = cleanProspect({
-      name: old.name, contact: old.contact, role: old.role, email: old.email, prodotti: old.prodotti,
+      name: old.name, contacts: contactsOf(old), prodotti: old.prodotti,
       owner: old.owner, fonte: old.fonte, fase: "Qualificato", note: old.note,
     });
     p.createdAt = p.updatedAt = Date.now();

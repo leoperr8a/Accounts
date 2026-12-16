@@ -404,6 +404,96 @@ function confirmBox({title,html,ok,danger}){
 function openPanel(id){closeAll(true);$(id).classList.add("open");$(id).setAttribute("aria-hidden","false");document.body.classList.add("open")}
 function closeAll(keepScrim){for(const d of document.querySelectorAll(".dr")){d.classList.remove("open");d.setAttribute("aria-hidden","true")}if(!keepScrim)document.body.classList.remove("open");editing=null;pEditing=null;lEditing=null}
 
+// ---------- Contatti: più persone per azienda (cliente, prospect, lead) ----------
+// Ogni pannello lavora su una copia dei contatti, salvata con il pulsante Salva del pannello.
+// In prospect e lead, Referente / Ruolo / Mail della scheda Dati sono il contatto principale.
+const CC_COL=["#1d6fb8","#7a4fb3","#c2571a","#2f855a","#b83280","#0b5d63"];
+const ccOk=e=>!e||/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e);
+function ctBox(pfx,legacy){
+  const tabs=$(pfx+"Tabs"),form=tabs.closest("form"),box=$(pfx+"Ct");
+  const L=legacy&&legacy.map(id=>$(id));
+  let list=[],edit=null,fresh=false,pane="dati";
+  const prim=()=>list.find(c=>c.primary);
+  const ini=n=>String(n||"").replace(/@.*/,"").split(/[\s._-]+/).filter(Boolean).slice(0,2).map(w=>w[0]).join("").toUpperCase()||"?";
+  const col=t=>CC_COL[[...String(t||"")].reduce((h,ch)=>(h*31+ch.charCodeAt(0))>>>0,7)%CC_COL.length];
+  const fix=()=>{if(list.length&&!prim())list[0].primary=true};
+  function fromLegacy(){
+    if(!L)return;const v={name:L[0].value.trim(),role:L[1].value.trim(),email:L[2].value.trim()};let p=prim();
+    if(!p){if(!v.name&&!v.role&&!v.email)return;p={phone:"",primary:true};list.unshift(p)}
+    Object.assign(p,v);
+    if(!p.name&&!p.email&&!p.phone){list=list.filter(c=>c!==p);fix();toLegacy()}
+  }
+  function toLegacy(){if(!L)return;const p=prim()||{};L[0].value=p.name||"";L[1].value=p.role||"";L[2].value=p.email||""}
+  const card=(c,i)=>`<div class="cc" data-i="${i}"><span class="av" style="background:${col(c.name||c.email)}" aria-hidden="true">${esc(ini(c.name||c.email))}</span>
+    <div class="ccb"><div class="n">${esc(c.name||c.email||c.phone)}</div>${c.role?`<div class="r">${esc(c.role)}</div>`:""}
+    <div class="l">${c.email?`<a href="mailto:${esc(c.email)}">${esc(c.email)}</a>`:""}${c.email&&c.phone?" · ":""}${c.phone?`<a href="tel:${esc(c.phone.replace(/[^\d+]/g,""))}">${esc(c.phone)}</a>`:""}</div>
+    <div class="cca"><button type="button" class="lnkb" data-ct="edit">Modifica</button>${c.primary?"":`<button type="button" class="lnkb" data-ct="prim">Rendi principale</button>`}<button type="button" class="lnkb" data-ct="del">Rimuovi</button></div></div>
+    ${c.primary?`<span class="ccp">★ Principale</span>`:""}</div>`;
+  const form1=(c,i)=>`<div class="cc ced" data-i="${i}"><div class="ccb">
+    <div class="row2"><label class="f"><span>Nome e cognome</span><input data-f="name" maxlength="60" value="${esc(c.name||"")}" placeholder="es. Marco Bianchi"></label>
+      <label class="f"><span>Ruolo</span><input data-f="role" maxlength="60" value="${esc(c.role||"")}" placeholder="es. IT Manager"></label></div>
+    <div class="row2"><label class="f"><span>Mail</span><input data-f="email" type="text" inputmode="email" autocomplete="off" maxlength="120" value="${esc(c.email||"")}" placeholder="es. m.bianchi@azienda.it"></label>
+      <label class="f"><span>Telefono</span><input data-f="phone" type="tel" maxlength="40" value="${esc(c.phone||"")}" placeholder="es. +39 335 123 4567"></label></div>
+    <p class="msg" data-ccmsg></p>
+    <div class="cca"><button type="button" class="btn pri" data-ct="ok">Fatto</button><button type="button" class="btn" data-ct="cancel">Annulla</button></div></div></div>`;
+  function draw(){
+    $(pfx+"CtN").textContent=list.length;
+    box.innerHTML=`<div class="cch"><span>Persone · ${list.length}</span><button type="button" class="lnkb" data-ct="add"${edit!=null?" disabled":""}>+ Aggiungi contatto</button></div>`
+      +(list.map((c,i)=>i===edit?form1(c,i):card(c,i)).join("")||`<p class="sm">Nessun contatto: aggiungi le persone con cui parlate in questa azienda.</p>`)
+      +`<p class="sm">${pfx==="p"?"Il contatto principale è il Referente della scheda Dati. Convertendo il prospect in contratto, i contatti passano al cliente."
+        :pfx==="l"?"Il contatto principale è il Referente della scheda Dati. Passando il lead a prospect, i contatti vanno con lui."
+        :"Qui arrivano anche i contatti dei prospect convertiti in contratto."}</p>`;
+  }
+  // Chiude il contatto in modifica: false (con messaggio) se i dati non vanno.
+  function commit(){
+    if(edit==null)return true;
+    const el=box.querySelector(".ced"),v={};for(const i of el.querySelectorAll("[data-f]"))v[i.dataset.f]=i.value.trim();
+    const msg=t=>{el.querySelector("[data-ccmsg]").textContent=t;return false};
+    if(!v.name&&!v.email&&!v.phone)return msg("Scrivi almeno il nome, la mail o il telefono.");
+    if(!ccOk(v.email))return msg("La mail non è valida.");
+    Object.assign(list[edit],v);edit=null;fresh=false;fix();toLegacy();draw();return true;
+  }
+  function cancel(){if(fresh)list.splice(edit,1);edit=null;fresh=false;fix();toLegacy();draw()}
+  function show(p){
+    if(p==="dati"&&!commit())return;
+    if(p==="ct"){fromLegacy();draw()}
+    pane=p;form.classList.toggle("ctOn",p==="ct");
+    for(const b of tabs.querySelectorAll("[data-pane]")){const on=b.dataset.pane===p;b.classList.toggle("on",on);b.setAttribute("aria-selected",on)}
+  }
+  function openEdit(i){edit=i;draw();box.querySelector(".ced [data-f]")?.focus()}
+  tabs.addEventListener("click",e=>{const b=e.target.closest("[data-pane]");if(b)show(b.dataset.pane)});
+  box.addEventListener("click",e=>{
+    const b=e.target.closest("[data-ct]");if(!b)return;const a=b.dataset.ct,i=+(b.closest("[data-i]")?.dataset.i);
+    if(a==="add"){if(!commit())return;list.push({name:"",role:"",email:"",phone:"",primary:!list.length});fresh=true;openEdit(list.length-1)}
+    else if(a==="ok")commit();
+    else if(a==="cancel")cancel();
+    else if(edit!=null&&!commit())return;
+    else if(a==="edit")openEdit(i);
+    else if(a==="prim"){list.forEach((c,j)=>c.primary=j===i);toLegacy();draw()}
+    else if(a==="del"){const c=list[i];list.splice(i,1);fix();toLegacy();draw();
+      toast(`Contatto “${c.name||c.email||c.phone}” rimosso: si salva con Salva.`,()=>{list.forEach(x=>x.primary=x.primary&&!c.primary);list.splice(i,0,c);fix();toLegacy();draw()})}
+  });
+  box.addEventListener("keydown",e=>{
+    if(!e.target.closest(".ced"))return;
+    if(e.key==="Enter"){e.preventDefault();commit()}
+    else if(e.key==="Escape"){e.preventDefault();e.stopPropagation();cancel()}
+  });
+  return {
+    load(x){x=x||{};
+      list=Array.isArray(x.contacts)?JSON.parse(JSON.stringify(x.contacts)):(x.contact||x.role||x.email)?[{name:x.contact||"",role:x.role||"",email:x.email||"",phone:"",primary:true}]:[];
+      edit=null;fresh=false;fix();show("dati");$(pfx+"CtN").textContent=list.length;box.innerHTML="";
+    },
+    // Contatti da salvare; se uno è ancora in modifica e non va bene, mostra la scheda Contatti e lancia l'errore.
+    read(){
+      if(edit!=null&&!commit()){show("ct");throw new Error("Controlla il contatto in modifica nella scheda Contatti.")}
+      if(L&&!ccOk(L[2].value.trim()))throw new Error("La mail del referente non è valida.");
+      fromLegacy();if(pane==="ct")draw();
+      return list.map(({id,...c})=>id?{id,...c}:c);
+    },
+  };
+}
+const ctE=ctBox("e"),ctP=ctBox("p",["p_contact","p_role","p_email"]),ctL=ctBox("l",["l_contact","l_role","l_email"]);
+
 function opt(sel,list,val){sel.innerHTML=list.map(o=>`<option ${o===val?"selected":""}>${esc(o)}</option>`).join("")}
 function drawPickT(){$("pickT").innerHTML=["Adopt","Grow","At Risk","Retain"].map(k=>`<button type="button" class="${cls(k)} ${pickT===k?"on":""}" data-k="${k}" aria-pressed="${pickT===k}">${k}</button>`).join("")+`<button type="button" class="nd ${pickT===""?"on":""}" data-k="" aria-pressed="${pickT===""}">${ND}</button>`}
 function drawPick(){$("pick").innerHTML=["Adopt","Grow","At Risk","Retain"].map(k=>{const q=Q.find(x=>x.k===k);return `<button type="button" class="${cls(k)} ${pickQ===k?"on":""}" data-k="${k}" aria-pressed="${pickQ===k}">${k}<small>Value ${q.v} · Exp. ${q.e}</small></button>`}).join("")}
@@ -413,7 +503,7 @@ function openDr(a,cid){
   $("drT").textContent=a?"Modifica account":"Nuovo account";
   $("e_name").value=x.name||"";$("e_sub").value=x.sub||"";$("e_note").value=x.note||"";mnReset("e_note");$("e_newOwner").value="";
   const os=owners();opt($("e_prev"),os,x.prev);opt($("e_curr"),os,x.curr);opt($("e_future"),os,x.future);opt($("e_stato"),STATI,x.stato||"Attivo");
-  cWork=JSON.parse(JSON.stringify(a?contractsOf(a):[]));drawC();
+  cWork=JSON.parse(JSON.stringify(a?contractsOf(a):[]));drawC();ctE.load(a);
   pickQ=quad(x);drawPick();pickT=Q.some(q=>q.k===x.target)?x.target:"";drawPickT();$("fmMsg").textContent="";
   $("lastMod").textContent=a&&a.updatedAt?"Ultima modifica: "+fmtDate(a.updatedAt):"";
   $("del").hidden=!a;
@@ -447,8 +537,8 @@ async function save(ev){
   const name=$("e_name").value.trim();if(!name){$("fmMsg").textContent="Il nome del cliente è obbligatorio.";return}
   if(!pickQ){$("fmMsg").textContent="Scegli un quadrante.";return}
   const q=Q.find(x=>x.k===pickQ),no=$("e_newOwner").value.trim();
-  try{readC()}catch(e){$("fmMsg").textContent=e.message;return}
-  const d={name,sub:$("e_sub").value.trim()||"-",value:q.v,exp:q.e,prev:$("e_prev").value,curr:$("e_curr").value,future:no||$("e_future").value,stato:$("e_stato").value,target:pickT,note:$("e_note").value.trim(),contracts:cWork.map(({id,...c})=>id?{id,...c}:c)};
+  let contacts;try{readC();contacts=ctE.read()}catch(e){$("fmMsg").textContent=e.message;return}
+  const d={contacts,name,sub:$("e_sub").value.trim()||"-",value:q.v,exp:q.e,prev:$("e_prev").value,curr:$("e_curr").value,future:no||$("e_future").value,stato:$("e_stato").value,target:pickT,note:$("e_note").value.trim(),contracts:cWork.map(({id,...c})=>id?{id,...c}:c)};
   $("save").disabled=true;$("fmMsg").textContent="Salvataggio…";
   try{
     if(editing)await api(`/api/accounts?id=${encodeURIComponent(editing.id)}`,{method:"PUT",body:{...d,baseUpdatedAt:editing.updatedAt}});
@@ -561,7 +651,7 @@ function openPr(p){
   openPanel("prDr");pEditing=p||null;
   $("prT").textContent=p?"Modifica prospect":"Nuovo prospect";
   for(const[k,f]of[["p_name","name"],["p_contact","contact"],["p_role","role"],["p_lost","lostReason"],["p_next","nextAction"],["p_nextDate","nextDate"],["p_close","closeDate"],["p_note","note"]])$(k).value=x[f]||"";mnReset("p_note");
-  $("p_email").value=x.email||"";drawProds("pProds","p_prodAltro",x.prodotti);
+  $("p_email").value=x.email||"";drawProds("pProds","p_prodAltro",x.prodotti);ctP.load(p);
   $("p_val").value=x.valore??"";$("p_prob").value=x.prob??PROB[x.fase]??"";$("p_newOwner").value="";
   opt($("p_owner"),owners(),x.owner||"TBD");
   $("p_fonte").innerHTML=`<option value="">—</option>`+FONTI.map(f=>`<option ${x.fonte===f?"selected":""}>${f}</option>`).join("");
@@ -579,7 +669,8 @@ function readPr(){
   const v=$("p_val").value.trim(),pr=$("p_prob").value.trim();
   if(v!==""&&!(Number(v)>=0))throw new Error("Il valore deve essere un numero in k€ (es. 60).");
   if(pr!==""&&!(Number(pr)>=0&&Number(pr)<=100))throw new Error("La probabilità deve essere tra 0 e 100.");
-  return {name,contact:$("p_contact").value.trim(),role:$("p_role").value.trim(),email:$("p_email").value.trim(),prodotti:readProds("pProds","p_prodAltro"),fase:pickF,owner:$("p_newOwner").value.trim()||$("p_owner").value,fonte:$("p_fonte").value,
+  const contacts=ctP.read();
+  return {name,contacts,contact:$("p_contact").value.trim(),role:$("p_role").value.trim(),email:$("p_email").value.trim(),prodotti:readProds("pProds","p_prodAltro"),fase:pickF,owner:$("p_newOwner").value.trim()||$("p_owner").value,fonte:$("p_fonte").value,
     valore:v===""?null:Number(v),prob:pr===""?null:Number(pr),nextAction:$("p_next").value.trim(),nextDate:$("p_nextDate").value,closeDate:$("p_close").value,
     lostReason:pickF==="Perso"?$("p_lost").value.trim():"",note:$("p_note").value.trim()};
 }
@@ -1091,7 +1182,7 @@ function openLe(x){
   openPanel("leDr");lEditing=n?null:x;
   $("leT").textContent=n?"Nuovo lead":"Lead";
   for(const[k,f]of[["l_name","name"],["l_contact","contact"],["l_role","role"],["l_email","email"],["l_lost","lostReason"],["l_note","note"]])$(k).value=x[f]||"";mnReset("l_note");
-  drawProds("lProds","l_prodAltro",x.prodotti);
+  drawProds("lProds","l_prodAltro",x.prodotti);ctL.load(n?null:x);
   opt($("l_owner"),owners(),x.owner||"TBD");$("l_newOwner").value="";
   $("l_fonte").innerHTML=`<option value="">—</option>`+FONTI.map(f=>`<option ${x.fonte===f?"selected":""}>${f}</option>`).join("");
   pickL=x.stato||"Nuovo";drawPickL();$("lfmMsg").textContent="";
@@ -1101,8 +1192,8 @@ function openLe(x){
 }
 function readLe(){
   const name=$("l_name").value.trim();if(!name)throw new Error("Il nome dell'azienda è obbligatorio.");
-  const email=$("l_email").value.trim();if(email&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email))throw new Error("La mail del referente non è valida.");
-  return {name,contact:$("l_contact").value.trim(),role:$("l_role").value.trim(),email,prodotti:readProds("lProds","l_prodAltro"),
+  const contacts=ctL.read(),email=$("l_email").value.trim();
+  return {name,contacts,contact:$("l_contact").value.trim(),role:$("l_role").value.trim(),email,prodotti:readProds("lProds","l_prodAltro"),
     stato:pickL,lostReason:pickL==="Scartato"?$("l_lost").value.trim():"",owner:$("l_newOwner").value.trim()||$("l_owner").value,fonte:$("l_fonte").value,note:$("l_note").value.trim()};
 }
 async function saveLe(){
@@ -1120,7 +1211,7 @@ $("lDel").addEventListener("click",()=>{if(lEditing)removeItem("leads",lEditing,
 $("lConvert").addEventListener("click",async()=>{
   const name=$("l_name").value.trim()||"questo lead";
   if(!await confirmBox({title:"Convertire in prospect?",ok:"Converti in prospect",
-    html:`Viene creato il prospect <b>${esc(name)}</b> in fase Qualificato, con referente, mail, prodotti, owner, fonte e note. Il lead esce dalla Pipeline non qualificata.`}))return;
+    html:`Viene creato il prospect <b>${esc(name)}</b> in fase Qualificato, con contatti, prodotti, owner, fonte e note. Il lead esce dalla Pipeline non qualificata.`}))return;
   const id=await saveLe();if(!id)return;
   try{const {prospectId}=await api(`/api/leads?id=${encodeURIComponent(id)}&action=convert`,{method:"POST",body:{}});
     await load();setTab("prospect",true);const p=P.find(x=>x.id===prospectId);if(p)openPr(p);$("pfmMsg").textContent="Prospect creato dal lead: aggiungi valore stimato, prossima azione e chiusura prevista, poi salva."}
