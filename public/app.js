@@ -19,7 +19,11 @@ const quad=a=>(Q.find(q=>q.v===a.value&&q.e===a.exp)||{}).k||"";
 const act=k=>(Q.find(q=>q.k===k)||{}).a||"";
 const cls=k=>"q-"+k.replace(/\s/g,"");
 const tgt=a=>a.target||ND;
-const fmtK=v=>v==null||v===""?"":Number(v).toLocaleString("it-IT",{maximumFractionDigits:1});
+// Numeri all'italiana: punto per le migliaia (anche 1.135), virgola e sempre due cifre sui decimali (12,50).
+// dec=0 arrotonda all'intero (titoli dei grafici). Scritto a mano: non tutti i browser mettono il punto sotto 10.000.
+const numIt=(v,dec)=>{let n=Number(v);if(!Number.isFinite(n))return"";n=dec===0?Math.round(n):Math.round(n*100)/100;
+  const[i,f]=Math.abs(n).toFixed(Number.isInteger(n)?0:2).split(".");return(n<0?"-":"")+i.replace(/\B(?=(\d{3})+(?!\d))/g,".")+(f?","+f:"")};
+const fmtK=v=>v==null||v===""?"":numIt(v);
 const fmtDate=t=>new Date(t).toLocaleString("it-IT",{dateStyle:"short",timeStyle:"short"});
 
 let A=[],P=[],L=[],lEditing=null,pickL="",editing=null,pEditing=null,pickQ="",pickT="",pickF="",poll=null,tab="prospect";
@@ -37,7 +41,7 @@ const fmtDay=s=>{if(!s)return"";const[y,m,d]=s.split("-");return `${d}/${m}/${y.
 const probOf=p=>p.prob??PROB[p.fase]??0;
 const weighted=p=>(Number(p.valore)||0)*probOf(p)/100;
 const r1=v=>Math.round(v*10)/10;
-const fmtD=(v,d=0)=>Number(v).toLocaleString("it-IT",{maximumFractionDigits:d,useGrouping:"always"})+" k€";
+const fmtD=(v,d=0)=>numIt(v,d===0?0:undefined)+" k€";
 const curYear=()=>String(new Date().getFullYear());
 // Ricavi (contratti firmati) di un cliente in un anno, in k€. Si inseriscono per anno (REV_YEARS);
 // i vecchi dati per quarter valgono la somma dell'anno, il vecchio valore "forecast" vale come ricavi 2027.
@@ -797,7 +801,7 @@ function renderProspect(){
   const due=O.filter(p=>p.nextDate&&p.nextDate<t0).length,noNext=O.filter(p=>!p.nextDate).length;
   const won=P.filter(p=>p.fase==="Vinto"&&!conv(p)),nArch=P.filter(conv).length;
   $("pFigs").innerHTML=`<div class="fg"><b>${fmtK(tot)} k€</b><span>pipeline totale · ${O.length} prospect aperti</span></div>
-  <div class="fg"><b>${fmtK(Math.round(w*10)/10)} k€</b><span>pipeline pesata (valore × probabilità)</span></div>
+  <div class="fg"><b>${fmtK(w)} k€</b><span>pipeline pesata (valore × probabilità)</span></div>
   <div class="fg"><button type="button" data-f="due"><b class="${due?"due":""}">${due}</b><span>prossime azioni scadute${noNext?` · ${noNext} senza data`:""}</span></button></div>
   <div class="fg"><b>${won.length}</b><span>vinti da convertire · ${fmtK(won.reduce((s,p)=>s+(Number(p.valore)||0),0))||0} k€</span></div>`;
   $("pPhases").innerHTML=FASI.map(f=>{const L=P.filter(p=>p.fase===f&&!conv(p)),v=L.reduce((s,p)=>s+(Number(p.valore)||0),0);
@@ -816,7 +820,7 @@ function renderProspect(){
     <td class="c-f"><span class="chip ${fcls(p.fase)}">${esc(p.fase)}</span></td>
     <td class="c-own">${esc(p.owner)}</td><td class="sm c-src">${esc(p.fonte)}</td>
     <td class="num c-val">${p.valore!=null?fmtK(p.valore):""}</td><td class="num sm c-prob">${p.valore!=null||p.prob!=null?probOf(p)+"%":""}</td>
-    <td class="num sm c-w">${p.valore!=null?fmtK(Math.round(weighted(p)*10)/10):""}</td>
+    <td class="num sm c-w">${p.valore!=null?fmtK(weighted(p)):""}</td>
     <td class="c-nx">${p.fase==="Perso"?`<span class="sm">${esc(p.lostReason||"Perso")}</span>`:p.fase==="Vinto"?`<span class="sm">${p.convertedTo?"Convertito in cliente":"Vinto, da convertire"}</span>`:`${esc(p.nextAction)}${p.nextDate?` <span class="${late?"late":tod?"today":"sm"}">${late?"scaduta ":tod?"oggi ":"entro "}${fmtDay(p.nextDate)}</span>`:p.nextAction?"":`<span class="sm">—</span>`}`}</td>
     <td class="sm c-close">${fmtDay(p.closeDate)}</td></tr>`}).join("")
     :`<tr><td colspan="9" class="empty">${pArch?"Nessun prospect convertito corrisponde ai filtri.":P.length?"Nessun prospect corrisponde ai filtri.":"Ancora nessun prospect: aggiungi il primo con \"+ Nuovo prospect\"."}</td></tr>`;
@@ -997,7 +1001,7 @@ function kCard(p,t0){
   const lc=p.closeDate&&p.closeDate<t0,ln=p.nextDate&&p.nextDate<t0;
   return `<article class="k-card" tabindex="0" data-id="${esc(p.id)}" aria-label="${esc(p.name)}, ${esc(p.fase)}. Invio per aprire, frecce per spostare.">
     <div class="nm">${esc(p.name)}</div><div class="ow">${esc(p.owner)}</div>
-    ${p.valore!=null?`<div class="val"><span>${fmtK(p.valore)} k€ × ${probOf(p)}%</span><b>${fmtK(r1(weighted(p)))} k€</b></div>`:`<div class="val"><span class="sm">valore non indicato</span></div>`}
+    ${p.valore!=null?`<div class="val"><span>${fmtK(p.valore)} k€ × ${probOf(p)}%</span><b>${fmtK(weighted(p))} k€</b></div>`:`<div class="val"><span class="sm">valore non indicato</span></div>`}
     <div class="meta">${p.closeDate?`<span class="${lc?"late":""}">Chiusura ${lc?"scaduta ":""}${fmtDay(p.closeDate)}</span>`:`<span class="late">Senza data di chiusura</span>`}
     ${p.nextAction?`<span class="${ln?"late":""}">→ ${esc(p.nextAction)}${p.nextDate?` · ${ln?"scaduta ":"entro "}${fmtDay(p.nextDate)}`:""}</span>`:""}</div>
   </article>`;
@@ -1009,7 +1013,7 @@ function renderKanban(){
   if(!kb)return null;
   const t0=today(),V=P.filter(p=>!conv(p)&&kVisible(p,t0));SHOWN.prospect=V;
   if(kDrag&&kDrag.on){kPending=true;return V.length}
-  const sumV=L=>fmtK(r1(L.reduce((s,p)=>s+(Number(p.valore)||0),0))),sumW=L=>fmtK(r1(L.reduce((s,p)=>s+weighted(p),0)));
+  const sumV=L=>fmtK(r1(L.reduce((s,p)=>s+(Number(p.valore)||0),0))),sumW=L=>fmtK(L.reduce((s,p)=>s+weighted(p),0));
   let h=APERTE.map(f=>{
     const L=V.filter(p=>p.fase===f).sort((a,b)=>(a.closeDate||"9999")<(b.closeDate||"9999")?-1:(a.closeDate||"9999")>(b.closeDate||"9999")?1:String(a.name).localeCompare(b.name));
     sortRows(L,"prospect");
