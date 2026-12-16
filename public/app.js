@@ -10,7 +10,7 @@ const PROB={"Qualificato":10,"Primo incontro":25,"Proposta inviata":50,"Negoziaz
 const LEAD_STATI=["Da contattare","Primo contatto","Secondo contatto","Non interessato","Nessuna risposta"],LAPERTI=LEAD_STATI.slice(0,3),lOpen=x=>LAPERTI.includes(x.stato);
 const PRODOTTI=["Training AR/VR","Field Intelligence","Digital Twin","Laboratori Virtuali"];
 const FONTI=["Evento","Referral","Inbound","Outbound","Sub contractor","HubSpot","Altro"];
-const TITLE={todo:"Da fare",lead:"Pipeline non qualificata",prospect:"Prospect",clienti:"Clienti",dashboard:"Dashboard"};
+const TITLE={todo:"Da fare",lead:"Lead",prospect:"Prospect",clienti:"Clienti",dashboard:"Dashboard"};
 const SUB={todo:"Le cose urgenti e importanti da fare, calcolate dai dati di prospect e lead",lead:"Lead da qualificare: opportunità che possono diventare prospect",clienti:"Strategia e ricavi anno firmati / in the pocket",prospect:"Pipeline dei lead qualificati con forecast ricavi (non firmati)",dashboard:"Burn down del budget ricavi e pipeline pesata"};
 const TABS=["todo","lead","prospect","clienti","dashboard"];
 const $=id=>document.getElementById(id);
@@ -219,7 +219,7 @@ const MS={
   fCurr:{o:st,k:"curr",l:"Owner attuale",opts:()=>uVals(A,a=>a.curr||VUOTO),v:a=>a.curr||VUOTO,all:()=>A},
   fClose:{o:st,k:"close",l:"Firma contratto",opts:()=>{const s=new Set(A.map(aCloseV));return[...[...s].filter(x=>/^Q/.test(x)).sort((a,b)=>a.slice(3)-b.slice(3)||a[1]-b[1]),VUOTO].filter(x=>s.has(x))},v:aCloseV,all:()=>A},
   fRev:{o:st,k:"rev",l:"Ricavi",opts:()=>inOrder([...KB,VUOTO],A,a=>kBand(revTot(a,dYear))),v:a=>kBand(revTot(a,dYear)),all:()=>A},
-  // pipeline non qualificata: un filtro per colonna; i valori vuoti si filtrano come "(vuoto)"
+  // lead: un filtro per colonna; i valori vuoti si filtrano come "(vuoto)"
   lName:{o:lst,k:"name",l:"Azienda",opts:()=>lOpts("name"),v:x=>x.name,all:()=>L},
   lContact:{o:lst,k:"contact",l:"Referente",opts:()=>lOpts("contact"),v:x=>x.contact||VUOTO,all:()=>L},
   lRole:{o:lst,k:"role",l:"Ruolo",opts:()=>lOpts("role"),v:x=>x.role||VUOTO,all:()=>L},
@@ -1338,7 +1338,7 @@ $("bud").addEventListener("submit",async e=>{
   finally{$("budSave").disabled=false}
 });
 
-// ---------- pipeline non qualificata (lead) ----------
+// ---------- lead ----------
 // Stessi nomi di campo dei prospect: name, contact, role, email, prodotti, owner, fonte, note.
 const lcls=s=>"l-"+String(s).replace(/\s/g,"");
 function drawProds(box,altro,sel){sel=sel||[];
@@ -1405,7 +1405,7 @@ $("lDel").addEventListener("click",()=>{if(lEditing)removeItem("leads",lEditing,
 $("lConvert").addEventListener("click",async()=>{
   const name=$("l_name").value.trim()||"questo lead";
   if(!await confirmBox({title:"Convertire in prospect?",ok:"Converti in prospect",
-    html:`Viene creato il prospect <b>${esc(name)}</b> in fase Qualificato, con contatti, prodotti, owner, fonte e note. Il lead esce dalla Pipeline non qualificata.`}))return;
+    html:`Viene creato il prospect <b>${esc(name)}</b> in fase Qualificato, con contatti, prodotti, owner, fonte e note. Il lead passa nei Prospect.`}))return;
   const id=await saveLe();if(!id)return;
   try{await lConvDo(id)}catch(e){$("lfmMsg").textContent=e.message}
 });
@@ -1464,7 +1464,7 @@ async function lMove(id,to){
   const x=L.find(v=>v.id===id);if(!x||x.stato===to)return;
   if(to==="Qualificato"){
     if(!await confirmBox({title:"Qualificato: convertire in prospect?",ok:"Converti in prospect",
-      html:`Viene creato il prospect <b>${esc(x.name)}</b> in fase Qualificato, con contatti, prodotti, owner, fonte, note e attività. Il lead esce dalla Pipeline non qualificata.`}))return;
+      html:`Viene creato il prospect <b>${esc(x.name)}</b> in fase Qualificato, con contatti, prodotti, owner, fonte, note e attività. Il lead passa nei Prospect.`}))return;
     try{await lConvDo(id)}catch(e){toast(e.message,false)}return;
   }
   if(!LEAD_STATI.includes(to))return;
@@ -1649,7 +1649,7 @@ function hsDraw(){
   const act=(x,i)=>x._st==="new"?`<span class="chip k-new">Nuovo</span>`:x._st==="done"?`<span class="chip k-skip">Già importato</span>`:x._st==="twice"?`<span class="chip k-skip">Ripetuto nel file</span>`
     :x._st==="dup"?seg(i,["keep","Tieni esistente"],["over","Aggiorna"])+`<div class="hs-why">${esc(x._why)}</div>`
     :seg(i,["imp","Importa"],["skip","Salta"])+`<div class="hs-why">⚠ ${esc(x._why)}</div>`;
-  const GR=[["pro","Prospect",["Qualificato","Negoziazione","Vinto"],"fase"],["lead","Pipeline non qualificata",["Da contattare","Primo contatto","Non interessato"],"stato"]];
+  const GR=[["pro","Prospect",["Qualificato","Negoziazione","Vinto"],"fase"],["lead","Lead",["Da contattare","Primo contatto","Non interessato"],"stato"]];
   const sec=GR.map(([dest,title,sts,f])=>{const all=I.items.filter(x=>x.dest===dest);if(!all.length)return"";
     return`<h3 class="hs-g">${title} <span class="hs-n">${all.length}</span> <span class="sm">${sts.map(s=>`${s} ${all.filter(x=>x[f]===s).length}`).join(" · ")}</span></h3>`+
     sts.map(s=>{const rs=I.items.map((x,i)=>[x,i]).filter(([x])=>x.dest===dest&&x[f]===s);if(!rs.length)return"";
@@ -1877,7 +1877,7 @@ function todoItems(){
   }
   const nl=L.filter(x=>x.stato==="Da contattare"&&x.createdAt&&x.createdAt<old14&&mine(x));
   if(nl.length)I.push({lead:1,why:"Lead da qualificare",name:nl.length===1?nl[0].name:nl.length+' lead "Da contattare"',what:"da più di 14 giorni",
-    meta:"Pipeline non qualificata · "+nl.slice(0,3).map(x=>x.name).join(", ")+(nl.length>3?"…":""),pill:String(nl.length),go:"Vedi",k:1e6,one:nl.length===1?nl[0]:null});
+    meta:"Lead · "+nl.slice(0,3).map(x=>x.name).join(", ")+(nl.length>3?"…":""),pill:String(nl.length),go:"Vedi",k:1e6,one:nl.length===1?nl[0]:null});
   U.sort((a,b)=>a.k-b.k);I.sort((a,b)=>a.k-b.k);return{U,I};
 }
 function renderTodo(){

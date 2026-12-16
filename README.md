@@ -4,7 +4,7 @@ La pagina dell'artifact "Techstar Account Portfolio" (matrice Value Realization 
 pubblicata su **Vercel** con:
 
 - **accesso protetto** da un utente e una password condivisi;
-- quattro viste: **Pipeline non qualificata** (lead da qualificare, con import da CSV/Excel e conversione in prospect), **Prospect** (aperta all'accesso: lead qualificati non ancora clienti, fasi, pipeline e pipeline pesata, prossime azioni, conversione in cliente), **Clienti** (matrice, ricavi da contratti firmati per quarter) e **Dashboard** (andamento per quarter rispetto al budget);
+- quattro viste: **Lead** (opportunità da qualificare, con import da CSV/Excel e conversione in prospect), **Prospect** (aperta all'accesso: lead qualificati non ancora clienti, fasi, pipeline e pipeline pesata, prossime azioni, conversione in cliente), **Clienti** (matrice, ricavi da contratti firmati per quarter) e **Dashboard** (andamento per quarter rispetto al budget);
 - **dati salvati su Upstash Redis**: ogni account e ogni prospect conserva sempre il suo stato più recente, visibile a tutti;
 - **notifiche email sui prospect** (creazione, cambio fase, cambio data di chiusura, eliminazione) per chi si iscrive con un indirizzo @techstar.it;
 - avviso se due persone modificano lo stesso account nello stesso momento, invece di sovrascrivere;
@@ -12,7 +12,7 @@ pubblicata su **Vercel** con:
 
 Al primo avvio vengono caricati i 13 account copiati dall'artifact (`lib/seed.json`) e il budget 2027 (500 k€ per quarter).
 
-## Pipeline non qualificata (lead)
+## Lead
 
 - Opportunità ancora da qualificare (es. contatti di un evento). Campi con gli stessi nomi dei Prospect: Azienda, Referente, Ruolo, Mail referente, Prodotto di interesse, Owner, Fonte, Note.
 - Stati: Nuovo → In qualificazione → Scartato (con motivo). **Converti in prospect** crea il prospect in fase Qualificato con tutti i dati, lo apre nel tab Prospect e toglie il lead dalla pipeline; agli iscritti alle notifiche arriva l'email "Nuovo prospect".

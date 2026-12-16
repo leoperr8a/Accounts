@@ -1,5 +1,5 @@
 "use strict";
-// Pipeline non qualificata: lead da qualificare, che possono diventare prospect.
+// Lead: opportunità da qualificare, che possono diventare prospect.
 // GET    /api/leads                          elenco
 // POST   /api/leads                          nuovo lead
 // POST   /api/leads?action=import            import da file: { items: [{ ...lead, replaceId? }] }
