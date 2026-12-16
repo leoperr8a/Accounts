@@ -451,7 +451,7 @@ $("olkB").addEventListener("change",olkSum);
 $("olkSend").addEventListener("click",async()=>{
   const mode=$("olkB").querySelector("input[name=olkM]:checked")?.value||"tutti";
   $("olkSend").disabled=true;$("olkMsg").textContent="Invio…";
-  try{const r=await api("/api/lista",{method:"POST",body:{kind:olkKind,ids:SHOWN[olkKind].map(x=>x.id),mode,filtri:olkFiltri(olkKind)}});
+  try{const r=await api("/api/backup?action=lista",{method:"POST",body:{kind:olkKind,ids:SHOWN[olkKind].map(x=>x.id),mode,filtri:olkFiltri(olkKind)}});
     $("olk").close();toast(`Lista mandata a ${r.to}: ${r.sent} ${r.sent===1?"indirizzo":"indirizzi"}.`,false)}
   catch(e){$("olkMsg").textContent=e.message;$("olkSend").disabled=false}
 });
