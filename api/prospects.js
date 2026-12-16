@@ -15,6 +15,8 @@ const { createAccount } = require("./accounts");
 const { send, body, handler } = require("../lib/http");
 const { notifyProspect, prospectChanges } = require("../lib/notify");
 const mentions = require("../lib/mentions");
+const acts = require("../lib/activities");
+const { session } = require("../lib/auth");
 
 // Aggiornando da file: i campi vuoti nel file non cancellano quelli già compilati, e le note si sommano.
 const keepFilled = (prev, d) => ({
@@ -64,6 +66,7 @@ module.exports = handler(async (req, res) => {
     await prospects.save(newId, d);
     await notifyProspect(req, { type: "create", prospect: d });
     await mentions.onSave(req, { kind: "prospect", id: newId, item: d, before: "", after: d.note });
+    await acts.onProspectSave(req, newId, null, d);
     return send(res, 201, { id: newId });
   }
 
@@ -72,6 +75,7 @@ module.exports = handler(async (req, res) => {
 
   if (req.method === "DELETE" && old) {
     await prospects.remove(id);
+    await acts.removeAll("prospect", id);
     await notifyProspect(req, { type: "delete", prospect: old });
     return send(res, 200, { ok: true });
   }
@@ -86,7 +90,9 @@ module.exports = handler(async (req, res) => {
     const changes = prospectChanges(old, d);
     if (changes.length) await notifyProspect(req, { type: "update", prospect: d, changes });
     await mentions.onSave(req, { kind: "prospect", id, item: d, before: old.note, after: d.note });
-    return send(res, 200, { ok: true, updatedAt: d.updatedAt });
+    if (old.fase !== d.fase) await acts.logSys("prospect", id, `Fase: ${old.fase || "—"} → ${d.fase}`, session(req));
+    const ua = await acts.onProspectSave(req, id, old, d);
+    return send(res, 200, { ok: true, updatedAt: ua || d.updatedAt });
   }
 
   if (req.method === "POST" && old && qs.get("action") === "convert") {
@@ -115,6 +121,9 @@ module.exports = handler(async (req, res) => {
     const { id: _, ...prev } = old;
     const won = { ...prev, fase: "Vinto", prob: 100, convertedTo: accountId, convertedAt: Date.now(), updatedAt: Date.now() };
     await prospects.save(id, won);
+    const acc = await accounts.get(accountId);
+    await acts.logSys("prospect", id, `Convertito in contratto del cliente "${acc ? acc.name : accountId}"`, session(req));
+    await acts.logSys("account", accountId, `Nuovo contratto dal prospect "${old.name}"`, session(req));
     const changes = prospectChanges(old, won);
     await notifyProspect(req, { type: "update", prospect: won, changes, note: "Convertito in cliente: ora è nella vista Clienti." });
     return send(res, 201, { accountId });
