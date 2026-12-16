@@ -227,7 +227,7 @@ h1{font-size:30px}.sub{font-size:13px}
 .k-beta{font-size:10px;font-weight:700;letter-spacing:.05em;padding:1px 5px;border-radius:4px;background:var(--adpb);color:var(--adp);margin-left:6px}
 .k-seg button[aria-pressed=true] .k-beta{background:rgb(255 255 255/.2);color:inherit}
 .k-info{margin:0 0 12px}
-.k-board{display:grid;grid-template-columns:repeat(4,minmax(220px,1fr)) minmax(170px,.75fr);gap:10px;overflow-x:auto;padding-bottom:8px;align-items:start}
+.k-board{display:grid;grid-template-columns:repeat(4,minmax(190px,1fr)) minmax(170px,.75fr);gap:10px;overflow-x:auto;padding-bottom:8px;align-items:start}
 .k-col{background:var(--soft);border-radius:12px;padding:8px;min-height:260px;border:2px solid transparent;transition:border-color .1s,background .1s}
 .k-col.over{border-color:var(--teal);background:var(--retb)}
 .k-col h3,.k-zone h3{margin:0;font-size:14px;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
@@ -644,3 +644,5 @@ tr.csub{cursor:pointer}
 .parch-msg{background:var(--soft);border-radius:10px;padding:12px 16px;margin:0 0 14px}
 .parch-msg[hidden]{display:none}
 #vProspect .k-seg[hidden],#pFigs[hidden]{display:none}
+/* Vinto/Perso sempre visibili: se le fasi non ci stanno e il Kanban scorre, la colonna resta ferma a destra */
+@media(min-width:701px){.k-closed{position:sticky;right:0;z-index:1;background:var(--bg);padding-left:8px;margin-left:-8px;box-shadow:-10px 0 10px -8px rgb(0 0 0/.12)}}
