@@ -14,6 +14,7 @@ const { cleanProspect, cleanAccount, legacyContracts } = require("../lib/validat
 const { createAccount } = require("./accounts");
 const { send, body, handler } = require("../lib/http");
 const { notifyProspect, prospectChanges } = require("../lib/notify");
+const mentions = require("../lib/mentions");
 
 // Aggiornando da file: i campi vuoti nel file non cancellano quelli già compilati, e le note si sommano.
 const keepFilled = (prev, d) => ({
@@ -62,6 +63,7 @@ module.exports = handler(async (req, res) => {
     const newId = "p" + crypto.randomBytes(6).toString("hex");
     await prospects.save(newId, d);
     await notifyProspect(req, { type: "create", prospect: d });
+    await mentions.onSave(req, { kind: "prospect", id: newId, item: d, before: "", after: d.note });
     return send(res, 201, { id: newId });
   }
 
@@ -83,6 +85,7 @@ module.exports = handler(async (req, res) => {
     await prospects.save(id, d);
     const changes = prospectChanges(old, d);
     if (changes.length) await notifyProspect(req, { type: "update", prospect: d, changes });
+    await mentions.onSave(req, { kind: "prospect", id, item: d, before: old.note, after: d.note });
     return send(res, 200, { ok: true, updatedAt: d.updatedAt });
   }
 

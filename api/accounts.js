@@ -7,6 +7,7 @@ const crypto = require("node:crypto");
 const { accounts } = require("../lib/store");
 const { cleanAccount } = require("../lib/validate");
 const { send, body, handler } = require("../lib/http");
+const mentions = require("../lib/mentions");
 
 async function createAccount(d) {
   const all = await accounts.list();
@@ -20,7 +21,11 @@ async function createAccount(d) {
 module.exports = handler(async (req, res) => {
   if (req.method === "GET") return send(res, 200, { accounts: await accounts.list() });
 
-  if (req.method === "POST") return send(res, 201, { id: await createAccount(cleanAccount(await body(req))) });
+  if (req.method === "POST") {
+    const d = cleanAccount(await body(req)), id = await createAccount(d);
+    await mentions.onSave(req, { kind: "account", id, item: d, before: "", after: d.note });
+    return send(res, 201, { id });
+  }
 
   if (req.method === "PUT" || req.method === "DELETE") {
     const id = new URL(req.url, "http://x").searchParams.get("id") || "";
@@ -35,6 +40,7 @@ module.exports = handler(async (req, res) => {
     d.n = old.n || null;
     d.updatedAt = Date.now();
     await accounts.save(id, d);
+    await mentions.onSave(req, { kind: "account", id, item: d, before: old.note, after: d.note });
     return send(res, 200, { ok: true, updatedAt: d.updatedAt });
   }
   send(res, 405, { error: "Metodo non consentito." });

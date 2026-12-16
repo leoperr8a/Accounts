@@ -90,7 +90,7 @@ function setUser(u){
   const name=u?u.name:"Utente condiviso",ini=u?(name.split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0]).join("")||"?").toUpperCase():"TS";
   $("sideWho").hidden=false;$("sideWho").classList.toggle("shared",!u);$("sideWho").title=u?name+" · "+u.email:"Utente condiviso (non nominativo)";
   $("whoAv").textContent=ini;$("whoName").textContent=name;$("whoMail").textContent=u?u.email:"non nominativo";
-  $("uName").textContent=u?name:"";
+  $("uName").textContent=u?name:"";mnMe=u?String(u.email).split("@")[0].toLowerCase():"";
   // backup solo per chi è entrato con Microsoft
   $("sideBk").hidden=$("uMenu").hidden=!u;$("logoutBtn").hidden=$("uName").hidden=!!u;$("uMenu").open=false;
   $("umName").textContent=u?name:"";$("umMail").textContent=u?u.email:"";
@@ -98,10 +98,11 @@ function setUser(u){
 async function showApp(){
   $("loginView").hidden=true;$("appView").hidden=false;$("msg").textContent="";
   await load();
+  if(deep){const[t,i]=deep;deep=null;openDeep(t,i)}
   clearInterval(poll);poll=setInterval(()=>{if(!document.hidden)load(true)},15000);
 }
 async function load(quiet){
-  try{const [a,p,b,l,o]=await Promise.all([api("/api/accounts"),api("/api/prospects"),api("/api/budget").catch(()=>null),api("/api/leads").catch(()=>null),api("/api/online").catch(()=>null)]);A=a.accounts;P=p.prospects;if(b)BUD=b.budget||{};if(l)L=l.leads||[];render();if(o)renderOnline(o.users||[])}
+  try{const [a,p,b,l,o,mn]=await Promise.all([api("/api/accounts"),api("/api/prospects"),api("/api/budget").catch(()=>null),api("/api/leads").catch(()=>null),api("/api/online").catch(()=>null),api("/api/mentions").catch(()=>null)]);A=a.accounts;P=p.prospects;if(b)BUD=b.budget||{};if(l)L=l.leads||[];render();if(o)renderOnline(o.users||[]);if(mn){MZ=mn;renderBell()}}
   catch(e){if(!quiet&&e.status!==401)$("msg").textContent="Impossibile leggere i dati: "+e.message}
 }
 
@@ -410,7 +411,7 @@ function openDr(a,cid){
   const x=a||{name:"",sub:"-",value:"High",exp:"High",prev:"TBD",curr:"TBD",future:"TBD",stato:"Attivo",note:""};
   openPanel("dr");editing=a||null;
   $("drT").textContent=a?"Modifica account":"Nuovo account";
-  $("e_name").value=x.name||"";$("e_sub").value=x.sub||"";$("e_note").value=x.note||"";$("e_newOwner").value="";
+  $("e_name").value=x.name||"";$("e_sub").value=x.sub||"";$("e_note").value=x.note||"";mnReset("e_note");$("e_newOwner").value="";
   const os=owners();opt($("e_prev"),os,x.prev);opt($("e_curr"),os,x.curr);opt($("e_future"),os,x.future);opt($("e_stato"),STATI,x.stato||"Attivo");
   cWork=JSON.parse(JSON.stringify(a?contractsOf(a):[]));drawC();
   pickQ=quad(x);drawPick();pickT=Q.some(q=>q.k===x.target)?x.target:"";drawPickT();$("fmMsg").textContent="";
@@ -559,7 +560,7 @@ function openPr(p){
   const x=p||{name:"",fase:"Qualificato",owner:"TBD",fonte:"",prob:null};
   openPanel("prDr");pEditing=p||null;
   $("prT").textContent=p?"Modifica prospect":"Nuovo prospect";
-  for(const[k,f]of[["p_name","name"],["p_contact","contact"],["p_role","role"],["p_lost","lostReason"],["p_next","nextAction"],["p_nextDate","nextDate"],["p_close","closeDate"],["p_note","note"]])$(k).value=x[f]||"";
+  for(const[k,f]of[["p_name","name"],["p_contact","contact"],["p_role","role"],["p_lost","lostReason"],["p_next","nextAction"],["p_nextDate","nextDate"],["p_close","closeDate"],["p_note","note"]])$(k).value=x[f]||"";mnReset("p_note");
   $("p_email").value=x.email||"";drawProds("pProds","p_prodAltro",x.prodotti);
   $("p_val").value=x.valore??"";$("p_prob").value=x.prob??PROB[x.fase]??"";$("p_newOwner").value="";
   opt($("p_owner"),owners(),x.owner||"TBD");
@@ -602,8 +603,12 @@ function setTab(t,push){const prev=tab;tab=TABS.includes(t)?t:"prospect";closeAl
   if(tab==="prospect"&&prev!=="prospect"&&(pView!=="kanban"||pArch)){pView="kanban";pArch=false;renderProspect()}}
 $("appView").querySelector(".tabs").addEventListener("click",e=>{const b=e.target.closest("[data-tab]");if(b)setTab(b.dataset.tab,true)});
 $("appView").querySelector(".tabs").addEventListener("keydown",e=>{if(["ArrowRight","ArrowLeft","ArrowDown","ArrowUp"].includes(e.key)){e.preventDefault();const i=TABS.indexOf(tab)+(e.key==="ArrowRight"||e.key==="ArrowDown"?1:-1);setTab(TABS[(i+TABS.length)%TABS.length],true);document.querySelector(`[data-tab=${tab}]`).focus()}});
-window.addEventListener("hashchange",()=>setTab(location.hash.slice(1)));
-tab=TABS.includes(location.hash.slice(1))?location.hash.slice(1):"prospect";
+// Link diretto a una scheda (dalle mail delle menzioni): #prospect/<id>, #clienti/<id>, #lead/<id>.
+// Se serve l'accesso con Microsoft, il link viene ricordato nella scheda del browser e riaperto al ritorno.
+window.addEventListener("hashchange",()=>{const[t,i]=location.hash.slice(1).split("/");if(i&&!$("appView").hidden)openDeep(t,decodeURIComponent(i));else setTab(t)});
+let deep=null;{const h=location.hash.slice(1)||(sessionStorage.getItem("deep")||"").slice(1),[t,i]=h.split("/");sessionStorage.removeItem("deep");if(i&&TABS.includes(t))deep=[t,decodeURIComponent(i)]}
+tab=TABS.includes(location.hash.slice(1).split("/")[0])?location.hash.slice(1).split("/")[0]:"prospect";
+$("ssoBtn").addEventListener("click",()=>{if(deep)sessionStorage.setItem("deep",`#${deep[0]}/${encodeURIComponent(deep[1])}`)});
 
 $("pFigs").addEventListener("click",e=>{if(e.target.closest("[data-f=due]")){pst.due=!pst.due;if(pst.due)pst.fase=[...APERTE];renderProspect()}});
 $("pPhases").addEventListener("click",e=>{const b=e.target.closest("[data-fase]");if(!b)return;pst.fase=same(pst.fase,[b.dataset.fase])?[...APERTE]:[b.dataset.fase];renderProspect()});
@@ -1085,7 +1090,7 @@ function openLe(x){
   const n=!x;x=x||{name:"",contact:"",role:"",email:"",prodotti:[],owner:"TBD",fonte:"",stato:"Nuovo",note:""};
   openPanel("leDr");lEditing=n?null:x;
   $("leT").textContent=n?"Nuovo lead":"Lead";
-  for(const[k,f]of[["l_name","name"],["l_contact","contact"],["l_role","role"],["l_email","email"],["l_lost","lostReason"],["l_note","note"]])$(k).value=x[f]||"";
+  for(const[k,f]of[["l_name","name"],["l_contact","contact"],["l_role","role"],["l_email","email"],["l_lost","lostReason"],["l_note","note"]])$(k).value=x[f]||"";mnReset("l_note");
   drawProds("lProds","l_prodAltro",x.prodotti);
   opt($("l_owner"),owners(),x.owner||"TBD");$("l_newOwner").value="";
   $("l_fonte").innerHTML=`<option value="">—</option>`+FONTI.map(f=>`<option ${x.fonte===f?"selected":""}>${f}</option>`).join("");
@@ -1415,6 +1420,67 @@ function renderOnline(us){
 }
 document.addEventListener("click",e=>{for(const id of["onl","mOnl"]){const d=$(id);if(d.open&&!d.contains(e.target))d.open=false}});
 document.addEventListener("keydown",e=>{if(e.key==="Escape")for(const id of["onl","mOnl"])if($(id).open){$(id).open=false;$(id).querySelector("summary").focus()}});
+
+// ---------- Menzioni ----------
+// "@luca.g" in una nota avvisa luca.g@techstar.it (mail con il link alla scheda + campanella "Menzioni").
+// Scrivendo @ compare l'elenco dei colleghi già entrati con Microsoft. Solo chi entra con Microsoft può taggare.
+let MZ={sso:false,items:[],unread:0,people:[]},mnMe="";
+const MN_KIND={prospect:["Prospect","prospect"],account:["Cliente","clienti"],lead:["Lead","lead"]};
+const mnTags=t=>{const o=new Set();for(const m of String(t||"").matchAll(/(^|[^\w.@])@([a-z0-9][a-z0-9._-]{0,63})/gi)){const x=m[2].toLowerCase().replace(/[._-]+$/,"");if(x)o.add(x)}return o};
+const mnWhen=t=>{const d=new Date(t),m=Math.round((Date.now()-t)/6e4);if(m<1)return"adesso";if(m<60)return m+" min fa";const hm=`${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`;
+  return d.toDateString()===new Date().toDateString()?"oggi "+hm:`${String(d.getDate()).padStart(2,"0")}/${String(d.getMonth()+1).padStart(2,"0")} ${hm}`};
+function renderBell(){
+  const li=MZ.items.length?MZ.items.map(m=>{const k=MN_KIND[m.kind]||["",""];return `<li><button type="button" class="${m.read?"":"nu"}" data-mid="${esc(m.id)}" data-kind="${esc(k[1])}" data-iid="${esc(m.iid)}"><span><b class="w">${esc(m.by)}</b> ti ha menzionato su <b>${esc(k[0])} · ${esc(m.name)}</b></span><q>${esc(m.text)}</q><small>${esc(mnWhen(m.t))}</small></button></li>`}).join("")
+    :`<li class="none">Nessuna menzione. Quando un collega scrive <b>@${esc(mnMe||"tuo.nome")}</b> in una nota, la trovi qui e ti arriva una mail.</li>`;
+  for(const id of["bell","mBell"]){const d=$(id);d.hidden=!MZ.sso;const n=d.querySelector(".bn");n.hidden=!MZ.unread;n.textContent=MZ.unread>9?"9+":MZ.unread;
+    d.querySelector("ul").innerHTML=li;d.querySelector(".ball").hidden=!MZ.unread;d.querySelector("summary").dataset.tip=MZ.unread?`Menzioni: ${MZ.unread} da leggere`:"Menzioni"}
+  $("bell").querySelector("h4").firstChild.textContent=MZ.unread?`Menzioni · ${MZ.unread} ${MZ.unread===1?"nuova":"nuove"}`:"Menzioni";$("mBell").querySelector("h4").firstChild.textContent=$("bell").querySelector("h4").firstChild.textContent;
+}
+async function mnRead(body){try{await api("/api/mentions",{method:"POST",body});for(const m of MZ.items)if(body.all||body.ids.includes(m.id))m.read=true;MZ.unread=MZ.items.filter(m=>!m.read).length;renderBell()}catch{}}
+for(const id of["bell","mBell"]){const d=$(id);
+  d.querySelector("ul").addEventListener("click",e=>{const b=e.target.closest("[data-mid]");if(!b)return;d.open=false;if(b.classList.contains("nu"))mnRead({ids:[b.dataset.mid]});openDeep(b.dataset.kind,b.dataset.iid)});
+  d.querySelector(".ball").addEventListener("click",()=>mnRead({all:true}))}
+document.addEventListener("click",e=>{for(const id of["bell","mBell"]){const d=$(id);if(d.open&&!d.contains(e.target))d.open=false}});
+document.addEventListener("keydown",e=>{if(e.key==="Escape")for(const id of["bell","mBell"])if($(id).open){$(id).open=false;$(id).querySelector("summary").focus()}});
+// Apre la scheda del link e mette in evidenza la nota.
+function openDeep(t,id){
+  const it=t==="prospect"?P.find(x=>x.id===id):t==="clienti"?A.find(x=>x.id===id):t==="lead"?L.find(x=>x.id===id):null;
+  setTab(t,true);
+  if(!it){toast(t==="lead"?"Lead non trovato: forse è stato convertito in prospect o eliminato.":"Scheda non trovata: forse è stata eliminata.",false);return}
+  if(t==="prospect")openPr(it);else if(t==="clienti")openDr(it);else openLe(it);
+  const n=$(t==="prospect"?"p_note":t==="clienti"?"e_note":"l_note");
+  setTimeout(()=>{n.scrollIntoView({block:"center",behavior:"smooth"});n.classList.add("mflash");setTimeout(()=>n.classList.remove("mflash"),3000)},300);
+}
+// Elenco che compare scrivendo @ nel campo Note
+let mnBox=null,mnSel=0,mnList=[],mnTa=null,mnQ=null;
+function mnCtx(ta){const b=ta.value.slice(0,ta.selectionStart),m=b.match(/(^|[^\w.@])@([\w.-]*)$/);return m?{q:m[2].toLowerCase(),start:ta.selectionStart-m[2].length-1}:null}
+function mnClose(){if(mnBox)mnBox.remove();mnTa=null;mnQ=null}
+function mnOpen(ta){
+  const c=MZ.sso&&ta.selectionStart===ta.selectionEnd&&mnCtx(ta);if(!c){mnClose();return}
+  const q=c.q;mnList=MZ.people.filter(p=>!q||p.tag.startsWith(q)||p.name.toLowerCase().split(/\s+/).some(w=>w.startsWith(q))).slice(0,6);
+  if(mnQ!==q)mnSel=0;mnQ=q;mnTa=ta;
+  if(!mnBox){mnBox=document.createElement("div");mnBox.className="mdd";mnBox.addEventListener("mousedown",e=>{e.preventDefault();const li=e.target.closest("[data-i]");if(li)mnPick(+li.dataset.i)})}
+  mnBox.innerHTML=(mnList.length?`<h5>Tagga un collega</h5><ul role="listbox">${mnList.map((p,i)=>`<li role="option" data-i="${i}" class="${i===mnSel?"on":""}" aria-selected="${i===mnSel}"><span class="a${p.online?" g":""}" style="background:${onlCol(p.name)}">${esc(onlIni(p.name))}</span><span class="nm">${esc(p.name)}</span><small>@${esc(p.tag)}</small></li>`).join("")}</ul>`:"")+
+    `<div class="tip">${q&&!mnList.length?q.includes(".")?`Nessun collega con questo nome: con <b>@${esc(q)}</b> la mail va a ${esc(q)}@techstar.it`:`Nessun collega con questo nome. Per chi non è ancora entrato scrivi nome e cognome della mail, es. <b>@mario.bianchi</b>`:`Non è in elenco? Scrivi il nome della sua mail, es. <b>@mario.bianchi</b>: riceverà la mail su @techstar.it`}</div>`;
+  if(mnBox.parentElement!==ta.parentElement)ta.parentElement.appendChild(mnBox);
+}
+function mnPick(i){const ta=mnTa,p=mnList[i];if(!ta||!p)return;const c=mnCtx(ta);if(!c)return;
+  const ins="@"+p.tag+" ",end=ta.selectionStart;ta.value=ta.value.slice(0,c.start)+ins+ta.value.slice(end);ta.selectionStart=ta.selectionEnd=c.start+ins.length;mnClose();mnHint(ta);ta.focus()}
+// Sotto il campo: chi verrà avvisato al salvataggio (solo i tag nuovi rispetto alla nota aperta)
+function mnHint(ta){const h=$(ta.id+"H");if(!h)return;
+  if(!MZ.sso){h.innerHTML="";return}
+  const old=mnTags(ta.dataset.orig),fresh=[...mnTags(ta.value)].filter(t=>!old.has(t)&&t!==mnMe&&(MZ.people.some(p=>p.tag===t)||t.includes(".")));
+  const who=fresh.slice(0,10).map(t=>{const p=MZ.people.find(x=>x.tag===t);return p?p.name:t+"@techstar.it"});
+  h.innerHTML=`Scrivi <b>@</b> per taggare un collega: riceve una mail con il link a questa scheda.`+(who.length?`<span class="mchip">✉ Al salvataggio avviso: ${esc(who.join(", "))}</span>`:"")}
+function mnReset(id){const ta=$(id);ta.dataset.orig=ta.value;mnClose();mnHint(ta)}
+for(const id of["e_note","p_note","l_note"]){const ta=$(id);
+  for(const ev of["input","click","keyup"])ta.addEventListener(ev,e=>{if(ev==="keyup"&&["ArrowDown","ArrowUp","Enter","Tab","Escape"].includes(e.key))return;mnOpen(ta);if(ev==="input")mnHint(ta)});
+  ta.addEventListener("blur",()=>setTimeout(()=>{if(mnTa===ta&&document.activeElement!==ta)mnClose()},120));
+  ta.addEventListener("keydown",e=>{if(mnTa!==ta||!mnBox||!mnBox.isConnected)return;
+    if(e.key==="Escape"){e.preventDefault();e.stopPropagation();mnClose();return}
+    if(!mnList.length)return;
+    if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();mnSel=(mnSel+(e.key==="ArrowDown"?1:-1)+mnList.length)%mnList.length;mnOpen(ta)}
+    else if(e.key==="Enter"||e.key==="Tab"){e.preventDefault();mnPick(mnSel)}})}
 
 // avvio: se la sessione è valida si entra direttamente
 {const q=new URLSearchParams(location.search),e=q.get("sso");

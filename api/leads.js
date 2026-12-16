@@ -13,6 +13,7 @@ const { leads, prospects } = require("../lib/store");
 const { cleanLead, cleanProspect } = require("../lib/validate");
 const { send, body, handler } = require("../lib/http");
 const { notifyProspect } = require("../lib/notify");
+const mentions = require("../lib/mentions");
 
 // Aggiornando da file: i campi vuoti nel file non cancellano quelli già compilati, e le note si sommano.
 const keepFilled = (prev, d) => ({
@@ -59,6 +60,7 @@ module.exports = handler(async (req, res) => {
     d.createdAt = d.updatedAt = Date.now();
     const lid = newId("l");
     await leads.save(lid, d);
+    await mentions.onSave(req, { kind: "lead", id: lid, item: d, before: "", after: d.note });
     return send(res, 201, { id: lid, updatedAt: d.updatedAt });
   }
 
@@ -77,6 +79,7 @@ module.exports = handler(async (req, res) => {
     const { id: _, ...prev } = old;
     const d = { ...prev, ...cleanLead(b), updatedAt: Date.now() };
     await leads.save(id, d);
+    await mentions.onSave(req, { kind: "lead", id, item: d, before: old.note, after: d.note });
     return send(res, 200, { ok: true, updatedAt: d.updatedAt });
   }
 

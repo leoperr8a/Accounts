@@ -49,6 +49,9 @@
       <button type="button" role="tab" id="tabDash" data-tab="dashboard" data-tip="Dashboard" aria-controls="vDash"><span class="tic"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg></span><span class="tl">Dashboard</span><span class="ts">Dashboard</span></button>
     </nav>
     <div class="sfoot">
+      <!-- Menzioni: chi ti ha taggato con @tuo.nome nelle note (solo per chi entra con Microsoft) -->
+      <details class="bell" id="bell" hidden><summary data-tip="Menzioni"><span class="bic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg><b class="bn" hidden></b></span><span class="lbl">Menzioni</span></summary>
+        <div class="bpop"><h4>Menzioni<button type="button" class="ball">Segna tutte lette</button></h4><ul></ul></div></details>
       <!-- Online ora: colleghi entrati con Microsoft con la pagina aperta (solo nome) -->
       <details class="onl" id="onl" hidden><summary data-tip="Online ora"><span class="stk" id="onlStk"></span><span class="ot" id="onlT"></span></summary>
         <div class="onl-pop"><h4 id="onlH"></h4><ul id="onlList"></ul><p>Solo chi è entrato con Microsoft. Si aggiorna da solo.</p></div></details>
@@ -60,6 +63,8 @@
   </aside>
   <div class="ubar">
     <img class="logo-app" src="/techstar-logo.svg" alt="Techstar" width="1210" height="164">
+    <details class="bell mbell" id="mBell" hidden><summary aria-label="Menzioni"><span class="bic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg><b class="bn" hidden></b></span></summary>
+      <div class="bpop"><h4>Menzioni<button type="button" class="ball">Segna tutte lette</button></h4><ul></ul></div></details>
     <details class="onl monl" id="mOnl" hidden><summary aria-label="Online ora"><span class="stk" id="mOnlStk"></span></summary>
       <div class="onl-pop"><h4 id="mOnlH"></h4><ul id="mOnlList"></ul><p>Solo chi è entrato con Microsoft. Si aggiorna da solo.</p></div></details>
     <span class="uname" id="uName"></span>
@@ -221,7 +226,7 @@
       <p class="sm" id="e_qTot"></p>
     </div>
     <label class="f"><span>Nuovo owner (se non è in elenco)</span><input id="e_newOwner" maxlength="40" placeholder="es. Giulia R. — diventa il Future owner"></label>
-    <label class="f"><span>Note</span><textarea id="e_note" maxlength="1000"></textarea></label>
+    <label class="f mnf"><span>Note</span><textarea id="e_note" maxlength="1000"></textarea></label><p class="mhint" id="e_noteH"></p>
     <p class="msg" id="fmMsg"></p>
     <div class="acts">
       <button class="btn pri" type="submit" id="save">Salva</button>
@@ -259,7 +264,7 @@
       <label class="f"><span>Entro il</span><input id="p_nextDate" type="date"></label>
     </div>
     <label class="f"><span>Chiusura prevista</span><input id="p_close" type="date"></label>
-    <label class="f"><span>Note</span><textarea id="p_note" maxlength="2000"></textarea></label>
+    <label class="f mnf"><span>Note</span><textarea id="p_note" maxlength="2000"></textarea></label><p class="mhint" id="p_noteH"></p>
     <p class="msg" id="pfmMsg"></p>
     <p class="msg" id="pConv" hidden></p>
     <div class="acts">
@@ -290,7 +295,7 @@
       <label class="f"><span>Fonte</span><select id="l_fonte"></select></label>
     </div>
     <label class="f"><span>Nuovo owner (se non è in elenco)</span><input id="l_newOwner" maxlength="40" placeholder="es. Giulia R."></label>
-    <label class="f"><span>Note</span><textarea id="l_note" maxlength="2000"></textarea></label>
+    <label class="f mnf"><span>Note</span><textarea id="l_note" maxlength="2000"></textarea></label><p class="mhint" id="l_noteH"></p>
     <p class="msg" id="lfmMsg"></p>
     <div class="l-conv" id="lConvBox"><b>Qualificato?</b> "Converti in prospect" crea il prospect in fase Qualificato con tutti questi dati, lo apre nel tab Prospect per completare valore e date, e toglie il lead da qui.</div>
     <div class="acts">
