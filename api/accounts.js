@@ -5,7 +5,8 @@
 // DELETE /api/accounts?id=a01 elimina definitivamente
 const crypto = require("node:crypto");
 const { accounts } = require("../lib/store");
-const { cleanAccount } = require("../lib/validate");
+const { cleanAccount, legacyContracts } = require("../lib/validate");
+const { session } = require("../lib/auth");
 const { send, body, handler } = require("../lib/http");
 const mentions = require("../lib/mentions");
 const acts = require("../lib/activities");
@@ -42,6 +43,7 @@ module.exports = handler(async (req, res) => {
     d.updatedAt = Date.now();
     await accounts.save(id, d);
     await mentions.onSave(req, { kind: "account", id, item: d, before: old.note, after: d.note });
+    await acts.logChanges("account", id, { ...old, contracts: legacyContracts(old) }, d, session(req));
     return send(res, 200, { ok: true, updatedAt: d.updatedAt });
   }
   send(res, 405, { error: "Metodo non consentito." });

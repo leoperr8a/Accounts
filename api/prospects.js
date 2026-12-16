@@ -90,6 +90,7 @@ module.exports = handler(async (req, res) => {
     const changes = prospectChanges(old, d);
     if (changes.length) await notifyProspect(req, { type: "update", prospect: d, changes });
     await mentions.onSave(req, { kind: "prospect", id, item: d, before: old.note, after: d.note });
+    await acts.logChanges("prospect", id, old, d, session(req));
     if (old.fase !== d.fase) await acts.logSys("prospect", id, `Fase: ${old.fase || "—"} → ${d.fase}`, session(req));
     const ua = await acts.onProspectSave(req, id, old, d);
     return send(res, 200, { ok: true, updatedAt: ua || d.updatedAt });

@@ -83,6 +83,7 @@ module.exports = handler(async (req, res) => {
     const d = { ...prev, ...cleanLead(b, prev.contacts), updatedAt: Date.now() };
     await leads.save(id, d);
     await mentions.onSave(req, { kind: "lead", id, item: d, before: old.note, after: d.note });
+    await acts.logChanges("lead", id, old, d, session(req));
     return send(res, 200, { ok: true, updatedAt: d.updatedAt });
   }
 
