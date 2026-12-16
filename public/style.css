@@ -765,9 +765,6 @@ form.ctOn>.msg:empty{display:none}
 .olk p.sub b,.olk p.sm b{color:var(--ink)}
 .olk fieldset{border:0;padding:0;margin:0 0 14px;min-width:0}
 .olk legend{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--mut);margin-bottom:6px;padding:0}
-.olk .opt{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid var(--rule);border-radius:10px;margin-bottom:6px;cursor:pointer}
-.olk .opt.on{border-color:var(--teal);background:var(--soft)}
-.olk .opt small{display:block;color:var(--mut)}
 .olk .sum{background:var(--soft);border-radius:10px;padding:12px 14px;margin:0 0 14px;line-height:1.5;overflow-wrap:anywhere}
 .olk .sum b{font-size:17px}
 .olk .sum .w{color:light-dark(#8a6100,#f0c96a)}
@@ -777,3 +774,18 @@ form.ctOn>.msg:empty{display:none}
 .olk .to i{margin-left:auto;font-style:normal;font-size:12px;color:var(--mut);white-space:nowrap}
 .olk p.sm{margin:0;white-space:normal}
 .olk .msg{margin:0 0 12px}
+.olk .ols{border:1px solid var(--rule);border-radius:10px;max-height:min(340px,45vh);overflow:auto}
+.olk .ols .bar{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--rule);position:sticky;top:0;background:var(--bg);z-index:1}
+.olk .ols .bar input{flex:1 1 180px;min-width:0;min-height:36px;padding:6px 10px;border:1px solid var(--rule);border-radius:8px;font:inherit;background:var(--bg);color:var(--ink)}
+.olk .ols .qs{display:flex;gap:12px;white-space:nowrap}
+.olk .ols .lnkb{font-size:13px}
+.olk .ols .co{display:flex;align-items:center;gap:10px;padding:8px 12px;font-weight:700;font-size:13px;background:var(--soft);border-top:1px solid var(--rule)}
+.olk .ols .co label{display:flex;gap:10px;align-items:center;cursor:pointer;min-width:0}
+.olk .ols .co small{font-weight:400;color:var(--mut);margin-left:auto;white-space:nowrap}
+.olk .ols label.pr{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;padding:7px 12px 7px 30px;border-top:1px solid var(--rule);cursor:pointer;overflow-wrap:anywhere}
+.olk .ols label.pr b{font-weight:600}
+.olk .ols label.pr i{font-style:normal;color:var(--mut)}
+.olk .ols label.pr em{grid-column:2;font-style:normal;color:var(--mut);font-size:12.5px}
+.olk .ols label.pr.off{opacity:.55;cursor:default}
+.olk .ols .pp{font-size:10.5px;font-weight:700;color:light-dark(#8a6100,#f0c96a);background:light-dark(#fff4d6,#3a2f10);border-radius:99px;padding:1px 6px;margin-left:6px;white-space:nowrap}
+.olk .ols [hidden]{display:none}
