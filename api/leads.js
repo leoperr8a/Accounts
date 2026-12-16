@@ -10,7 +10,7 @@
 // POST   /api/leads?id=l…&action=convert     crea il prospect (fase Qualificato) e toglie il lead
 const crypto = require("node:crypto");
 const { leads, prospects } = require("../lib/store");
-const { cleanLead, cleanProspect, contactsOf, keepContacts } = require("../lib/validate");
+const { cleanLead, cleanProspect, contactsOf, keepContacts, LEAD_OLD, leadStato } = require("../lib/validate");
 const { send, body, handler } = require("../lib/http");
 const { notifyProspect } = require("../lib/notify");
 const mentions = require("../lib/mentions");
@@ -31,7 +31,16 @@ module.exports = handler(async (req, res) => {
   const id = qs.get("id") || "", action = qs.get("action") || "";
   if (id && !/^[\w-]{1,40}$/.test(id)) return send(res, 400, { error: "Id non valido." });
 
-  if (req.method === "GET") return send(res, 200, { leads: await leads.list() });
+  if (req.method === "GET") {
+    // Stati di prima del Kanban (Nuovo, In qualificazione, Scartato): si riscrivono una volta sola con i nuovi nomi,
+    // senza toccare la data di ultima modifica.
+    const all = await leads.list(), fix = all.filter(l => LEAD_OLD[l.stato]);
+    if (fix.length) {
+      for (const l of fix) l.stato = LEAD_OLD[l.stato];
+      await leads.saveMany(fix.map(({ id: lid, ...d }) => [lid, d]));
+    }
+    return send(res, 200, { leads: all });
+  }
 
   if (req.method === "POST" && !id && action === "import") {
     const b = await body(req);
@@ -49,7 +58,7 @@ module.exports = handler(async (req, res) => {
         out.push([rid, { ...prev, ...d, stato: prev.stato, lostReason: prev.lostReason || "", ...keepFilled(prev, d), updatedAt: now }]);
         replaced++;
       } else {
-        out.push([newId("l"), { ...d, createdAt: now, updatedAt: now }]);
+        out.push([newId("l"), { ...d, createdAt: now, updatedAt: now, statoAt: now }]);
         added++;
       }
     }
@@ -59,7 +68,7 @@ module.exports = handler(async (req, res) => {
 
   if (req.method === "POST" && !id) {
     const d = cleanLead(await body(req));
-    d.createdAt = d.updatedAt = Date.now();
+    d.createdAt = d.updatedAt = d.statoAt = Date.now();
     const lid = newId("l");
     await leads.save(lid, d);
     await mentions.onSave(req, { kind: "lead", id: lid, item: d, before: "", after: d.note });
@@ -81,6 +90,8 @@ module.exports = handler(async (req, res) => {
       return send(res, 409, { error: "Qualcun altro ha modificato questo lead mentre lo stavi modificando. Ho ricaricato i dati: riaprilo e riprova." });
     const { id: _, ...prev } = old;
     const d = { ...prev, ...cleanLead(b, prev.contacts), updatedAt: Date.now() };
+    // statoAt: da quando il lead è nello stato attuale (sul Kanban, in rosso dopo 14 giorni)
+    if (d.stato !== leadStato(old.stato)) d.statoAt = d.updatedAt;
     await leads.save(id, d);
     await mentions.onSave(req, { kind: "lead", id, item: d, before: old.note, after: d.note });
     await acts.logChanges("lead", id, old, d, session(req));

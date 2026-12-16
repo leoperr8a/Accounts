@@ -7,7 +7,7 @@ const ND="Da definire";
 const FASI=["Qualificato","Primo incontro","Proposta inviata","Negoziazione","Vinto","Perso"];
 const APERTE=FASI.slice(0,4);
 const PROB={"Qualificato":10,"Primo incontro":25,"Proposta inviata":50,"Negoziazione":75,"Vinto":100,"Perso":0};
-const LEAD_STATI=["Nuovo","In qualificazione","Scartato"],LAPERTI=LEAD_STATI.slice(0,2);
+const LEAD_STATI=["Da contattare","Primo contatto","Secondo contatto","Non interessato","Nessuna risposta"],LAPERTI=LEAD_STATI.slice(0,3),lOpen=x=>LAPERTI.includes(x.stato);
 const PRODOTTI=["Training AR/VR","Field Intelligence","Digital Twin","Laboratori Virtuali"];
 const FONTI=["Evento","Referral","Inbound","Outbound","Sub contractor","HubSpot","Altro"];
 const TITLE={todo:"Da fare",lead:"Pipeline non qualificata",prospect:"Prospect",clienti:"Clienti",dashboard:"Dashboard"};
@@ -117,7 +117,7 @@ function render(){if(!dYear)dYear=defaultYear();renderTabs();renderLead();render
 function renderTabs(){
   for(const b of document.querySelectorAll(".tabs [data-tab]")){const on=b.dataset.tab===tab;b.setAttribute("aria-selected",on);b.tabIndex=on?0:-1}
   $("vLead").hidden=tab!=="lead";$("vClienti").hidden=tab!=="clienti";$("vProspect").hidden=tab!=="prospect";$("vDash").hidden=tab!=="dashboard";$("vTodo").hidden=tab!=="todo";$("addBtn").hidden=tab==="dashboard"||tab==="todo";
-  $("nLead").textContent=L.filter(x=>x.stato!=="Scartato").length;$("nClienti").textContent=live().length;$("nProspect").textContent=P.filter(isOpen).length;
+  $("nLead").textContent=L.filter(lOpen).length;$("nClienti").textContent=live().length;$("nProspect").textContent=P.filter(isOpen).length;
   $("sub").textContent=SUB[tab];$("pageT").textContent=TITLE[tab];
   // sopra il titolo: il percorso con la tappa attuale evidenziata (la Dashboard è un riepilogo)
   $("crumb").innerHTML=tab==="dashboard"?"Analisi":tab==="todo"?"Priorità":[["lead","Lead"],["prospect","Prospect"],["clienti","Clienti"]].map(([k,l])=>k===tab?`<b>${l}</b>`:`<span>${l}</span>`).join(`<i aria-hidden="true">›</i>`);$("addBtn").textContent=tab==="lead"?"+ Nuovo lead":tab==="prospect"?"+ Nuovo prospect":"+ Nuovo account";
@@ -227,7 +227,7 @@ const MS={
   lProd:{o:lst,k:"prodotti",l:"Prodotto di interesse",opts:()=>lOpts("prodotti"),vs:x=>x.prodotti&&x.prodotti.length?x.prodotti:[VUOTO],all:()=>L},
   lOwner:{o:lst,k:"owner",l:"Owner",opts:()=>lOpts("owner"),v:x=>x.owner||"TBD",all:()=>L},
   lFonte:{o:lst,k:"fonte",l:"Fonte",opts:()=>lOpts("fonte"),v:x=>x.fonte||VUOTO,all:()=>L},
-  lStato:{o:lst,k:"stato",l:"Stato",opts:()=>LEAD_STATI,v:x=>x.stato||"Nuovo",all:()=>L,def:LAPERTI,quick:[["Aperti",LAPERTI],["Tutti",LEAD_STATI],["Nessuno",[]]],defLabel:"Aperti"}
+  lStato:{o:lst,k:"stato",l:"Stato",opts:()=>LEAD_STATI,v:x=>x.stato||"Da contattare",all:()=>L,def:LAPERTI,quick:[["Aperti",LAPERTI],["Tutti",LEAD_STATI],["Nessuno",[]]],defLabel:"Aperti"}
 };
 const LMS=["lName","lContact","lRole","lEmail","lProd","lOwner","lFonte","lStato"];
 const msVals=(m,r)=>m.vs?m.vs(r):[m.v(r)];
@@ -322,7 +322,7 @@ const CNT={};   // righe mostrate per vista, per "Mostra N" del pannello
 let fpView="";
 const UNIT={lead:"lead",prospect:"prospect",clienti:"account"};
 // nel Kanban le fasi sono già le colonne: niente filtro Fase
-const fpIds=view=>FIDS[view].filter(id=>!(id==="pFase"&&pView==="kanban"));
+const fpIds=view=>FIDS[view].filter(id=>!(id==="pFase"&&pView==="kanban")&&!(id==="lStato"&&lView==="kanban"));
 function fpDraw(){
   const d=$("fp"),view=fpView,b=d.querySelector(".fp-b"),top=b?b.scrollTop:0,
     qs=Object.fromEntries([...d.querySelectorAll("[data-fs]")].map(i=>[i.dataset.fs,i.value])),foc=document.activeElement,fk=d.contains(foc)?(foc.dataset.fv!=null?`[data-fid="${foc.closest("[data-fid]").dataset.fid}"] [data-fv="${CSS.escape(foc.dataset.fv)}"]`:foc.dataset.fs?`[data-fs="${foc.dataset.fs}"]`:foc.matches("[data-fq]")?`[data-fid="${foc.closest("[data-fid]").dataset.fid}"] [data-fq="${foc.dataset.fq}"]`:""):"";
@@ -876,7 +876,8 @@ function pCsv(){
 }
 
 function setTab(t,push){const prev=tab;tab=TABS.includes(t)?t:"prospect";closeAll();hideTip();if(push&&location.hash!=="#"+tab)history.replaceState(null,"","#"+tab);renderTabs();if(tab==="dashboard"&&prev!=="dashboard")renderDash();if(tab==="todo")renderTodo();
-  if(tab==="prospect"&&prev!=="prospect"&&(pView!=="kanban"||pArch)){pView="kanban";pArch=false;renderProspect()}}
+  if(tab==="prospect"&&prev!=="prospect"&&(pView!=="kanban"||pArch)){pView="kanban";pArch=false;renderProspect()}
+  if(tab==="lead"&&prev!=="lead"&&lView!=="kanban"){lView="kanban";renderLead()}}
 $("appView").querySelector(".tabs").addEventListener("click",e=>{const b=e.target.closest("[data-tab]");if(b)setTab(b.dataset.tab,true)});
 $("appView").querySelector(".tabs").addEventListener("keydown",e=>{if(["ArrowRight","ArrowLeft","ArrowDown","ArrowUp"].includes(e.key)){e.preventDefault();const i=TABS.indexOf(tab)+(e.key==="ArrowRight"||e.key==="ArrowDown"?1:-1);setTab(TABS[(i+TABS.length)%TABS.length],true);document.querySelector(`[data-tab=${tab}]`).focus()}});
 // Link diretto a una scheda (dalle mail delle menzioni): #prospect/<id>, #clienti/<id>, #lead/<id>.
@@ -982,7 +983,7 @@ $("nList").addEventListener("click",async e=>{
   catch(err){$("nMsg").textContent=err.message}
 });
 
-// ---------- Kanban dei prospect (beta) ----------
+// ---------- Kanban dei prospect ----------
 // Stessi dati e filtri della tabella; si cambia fase trascinando la scheda.
 // Entrando nel tab Prospect si parte sempre dal Kanban; la Tabella scelta vale finché si resta nel tab.
 // Archivio: i prospect convertiti in contratto escono da Kanban, Tabella e conteggi; si rivedono con il pulsante "Archivio".
@@ -1076,26 +1077,28 @@ async function kConvert(p){
 }
 $("tUndo").addEventListener("click",async()=>{
   const u=kLast;kLast=null;$("toast").classList.remove("on");if(!u)return;
+  if(u.lead){const x=L.find(v=>v.id===u.id);if(x&&await lSave(x,u.prev))toast(`Spostamento annullato: ${x.name} è di nuovo in ${u.prev.stato}`,false);return}
   const p=P.find(x=>x.id===u.id);if(p&&await kSave(p,u.prev))toast(`Spostamento annullato: ${p.name} è di nuovo in ${u.prev.fase}`,false);
 });
 document.querySelector("[data-view]").parentElement.addEventListener("click",e=>{const b=e.target.closest("[data-view]");if(b)setView(b.dataset.view)});
 // trascinamento con il puntatore: mouse subito, touch dopo una pressione di 300 ms (così lo scorrimento della pagina resta libero)
-const kColAt=(x,y)=>document.elementFromPoint(x,y)?.closest("#board [data-col]");
-const kClear=()=>document.querySelectorAll("#board .over").forEach(x=>x.classList.remove("over"));
+const kColAt=(x,y)=>{const c=document.elementFromPoint(x,y)?.closest(".k-board [data-col]");return c&&kDrag&&!kDrag.bd.contains(c)?null:c};
+const kClear=()=>document.querySelectorAll(".k-board .over").forEach(x=>x.classList.remove("over"));
 function kHover(){const c=kColAt(kDrag.lx,kDrag.ly);kClear();if(c)c.classList.add("over")}
 function kAutoScroll(){
   if(!kDrag||!kDrag.on||kDrag.raf)return;
-  const step=()=>{if(!kDrag||!kDrag.on)return;kDrag.raf=0;const bd=$("board"),r=bd.getBoundingClientRect(),m=48;
+  const step=()=>{if(!kDrag||!kDrag.on)return;kDrag.raf=0;const bd=kDrag.bd,r=bd.getBoundingClientRect(),m=48;
     const v=kDrag.lx<r.left+m?-14:kDrag.lx>r.right-m?14:0,max=bd.scrollWidth-bd.clientWidth;
     if(v&&((v<0&&bd.scrollLeft>0)||(v>0&&bd.scrollLeft<max))){bd.scrollLeft+=v;kHover();kDrag.raf=requestAnimationFrame(step)}};
   kDrag.raf=requestAnimationFrame(step);
 }
-$("board").addEventListener("pointerdown",e=>{
+const kDown=e=>{
   const c=e.target.closest(".k-card");if(!c||e.button>0)return;
   const touch=e.pointerType!=="mouse";
-  kDrag={c,id:c.dataset.id,x0:e.clientX,y0:e.clientY,on:false,touch,ready:!touch,pid:e.pointerId};
+  kDrag={c,bd:e.currentTarget,id:c.dataset.id,x0:e.clientX,y0:e.clientY,on:false,touch,ready:!touch,pid:e.pointerId};
   if(touch)kDrag.t=setTimeout(()=>{if(kDrag&&!kDrag.on){kDrag.ready=true;c.classList.add("press");navigator.vibrate?.(15)}},300);
-});
+};
+$("board").addEventListener("pointerdown",kDown);$("lBoard").addEventListener("pointerdown",kDown);
 document.addEventListener("pointermove",e=>{
   if(!kDrag)return;const d=Math.hypot(e.clientX-kDrag.x0,e.clientY-kDrag.y0);
   if(!kDrag.on){
@@ -1114,9 +1117,10 @@ function kEnd(e,cancel){
   if(!kDrag)return;const d=kDrag;kDrag=null;clearTimeout(d.t);cancelAnimationFrame(d.raf);kClear();
   document.body.classList.remove("k-dragging");d.c.classList.remove("press","dragging");d.g?.remove();
   // un tocco/clic breve apre la scheda tramite l'evento click (vedi sotto); dopo un trascinamento il click va ignorato
-  if(d.on){kNoClick=Date.now();if(!cancel){const c=kColAt(e.clientX,e.clientY);if(c)kMove(d.id,c.dataset.col)}}
+  const lead=d.bd.id==="lBoard";
+  if(d.on){kNoClick=Date.now();if(!cancel){const c=d.bd.contains(document.elementFromPoint(e.clientX,e.clientY))?document.elementFromPoint(e.clientX,e.clientY).closest("[data-col]"):null;if(c)(lead?lMove:kMove)(d.id,c.dataset.col)}}
   else if(d.ready&&d.touch)kNoClick=Date.now();
-  if(kPending){kPending=false;renderKanban()}
+  if(kPending){kPending=false;lead?renderLead():renderKanban()}
 }
 document.addEventListener("pointerup",e=>kEnd(e,false));
 document.addEventListener("pointercancel",e=>kEnd(e,true));
@@ -1342,18 +1346,23 @@ function drawProds(box,altro,sel){sel=sel||[];
   $(altro).value=sel.filter(p=>!PRODOTTI.includes(p)).join(", ")}
 function readProds(box,altro){return[...[...$(box).querySelectorAll("input:checked")].map(i=>i.value),...$(altro).value.split(",").map(x=>x.trim()).filter(Boolean)]}
 function renderLead(){
-  const O=L.filter(x=>x.stato!=="Scartato"),cnt=p=>O.filter(x=>(x.prodotti||[]).includes(p)).length;
-  $("lFigs").innerHTML=`<div class="fg"><b>${O.length}</b><span>lead aperti${L.length-O.length?` · ${L.length-O.length} scartati`:""}</span></div>
-  <div class="fg"><b>${L.filter(x=>x.stato==="Nuovo").length}</b><span>nuovi, da contattare</span></div>
-  <div class="fg"><b>${L.filter(x=>x.stato==="In qualificazione").length}</b><span>in qualificazione</span></div>
+  const O=L.filter(lOpen),cnt=p=>O.filter(x=>(x.prodotti||[]).includes(p)).length;
+  $("lFigs").innerHTML=`<div class="fg"><b>${O.length}</b><span>lead aperti${L.length-O.length?` · ${L.length-O.length} chiusi`:""}</span></div>
+  <div class="fg"><b>${L.filter(x=>x.stato==="Da contattare").length}</b><span>da contattare</span></div>
+  <div class="fg"><b>${L.filter(x=>x.stato==="Primo contatto"||x.stato==="Secondo contatto").length}</b><span>in contatto (primo o secondo)</span></div>
   <div class="fg"><b>${cnt("Field Intelligence")} · ${cnt("Training AR/VR")}</b><span>aperti interessati a Field Intelligence · Training AR/VR</span></div>`;
   for(const id of LMS)msDraw(id);
+  const kb=lView==="kanban";
+  $("lBoard").hidden=$("lkInfo").hidden=!kb;$("vLead").classList.toggle("xl",!kb);$("lTable").hidden=$("lNote").hidden=kb;
+  document.querySelectorAll("[data-lview]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.lview===lView)));
+  if(kb){const V=L.filter(x=>lVisible(x));SHOWN.lead=V;$("lClr").hidden=!(fpIds("lead").some(id=>msActive(id))||lst.q);drawSort("lead",V.length,L.length);
+    if(kDrag&&kDrag.on)kPending=true;else lBoard(V);return}
   const t=lst.q.toLowerCase();
   const rows=L.filter(x=>msPass(LMS,x)&&(!t||[x.name,x.contact,x.role,x.email,...(x.prodotti||[]),x.owner,x.note,x.lostReason].join(" ").toLowerCase().includes(t)))
     .sort((a,b)=>String(a.name).localeCompare(b.name,"it",{sensitivity:"base"})||String(a.contact).localeCompare(b.contact,"it"));
   sortRows(rows,"lead");SHOWN.lead=rows;drawSort("lead",rows.length,L.length);
   $("lClr").hidden=!(anyF("lead")||lst.q);
-  $("ltb").innerHTML=rows.length?rows.map(x=>`<tr tabindex="0" data-id="${esc(x.id)}" class="${x.stato==="Scartato"?"done":""}">
+  $("ltb").innerHTML=rows.length?rows.map(x=>`<tr tabindex="0" data-id="${esc(x.id)}" class="${lOpen(x)?"":"done"}">
     <td class="c-ln"><span class="nm">${esc(x.name)}</span></td><td class="c-lc">${esc(x.contact)}</td><td class="sm c-lr">${esc(x.role)}</td>
     <td class="c-lm">${x.email?esc(x.email):`<span class="sm">—</span>`}</td>
     <td class="c-lp">${(x.prodotti||[]).map(p=>`<span class="chip pr">${esc(p)}</span>`).join("")||`<span class="sm">—</span>`}</td>
@@ -1361,16 +1370,16 @@ function renderLead(){
     <td class="c-ls"><span class="chip ${lcls(x.stato)}">${esc(x.stato)}</span></td></tr>`).join("")
     :`<tr><td colspan="8" class="empty">${L.length?"Nessun lead corrisponde ai filtri.":"Ancora nessun lead: aggiungine uno o importa un file CSV / Excel."}</td></tr>`;
 }
-function drawPickL(){$("lPick").innerHTML=LEAD_STATI.map(s=>`<button type="button" class="${lcls(s)} ${pickL===s?"on":""}" data-k="${s}" aria-pressed="${pickL===s}">${s}</button>`).join("");$("l_lostWrap").hidden=pickL!=="Scartato"}
+function drawPickL(){$("lPick").innerHTML=LEAD_STATI.map(s=>`<button type="button" class="${lcls(s)} ${pickL===s?"on":""}" data-k="${s}" aria-pressed="${pickL===s}">${s}</button>`).join("");$("l_lostWrap").hidden=pickL!=="Non interessato"}
 function openLe(x){
-  const n=!x;x=x||{name:"",contact:"",role:"",email:"",prodotti:[],owner:"TBD",fonte:"",stato:"Nuovo",note:""};
+  const n=!x;x=x||{name:"",contact:"",role:"",email:"",prodotti:[],owner:"TBD",fonte:"",stato:"Da contattare",note:""};
   openPanel("leDr");lEditing=n?null:x;
   $("leT").textContent=n?"Nuovo lead":"Lead";
   for(const[k,f]of[["l_name","name"],["l_contact","contact"],["l_role","role"],["l_email","email"],["l_lost","lostReason"],["l_note","note"]])$(k).value=x[f]||"";mnReset("l_note");
   drawProds("lProds","l_prodAltro",x.prodotti);ctL.load(n?null:x);
   opt($("l_owner"),owners(),x.owner||"TBD");$("l_newOwner").value="";
   $("l_fonte").innerHTML=`<option value="">—</option>`+FONTI.map(f=>`<option ${x.fonte===f?"selected":""}>${f}</option>`).join("");
-  pickL=x.stato||"Nuovo";drawPickL();$("lfmMsg").textContent="";
+  pickL=x.stato||"Da contattare";drawPickL();$("lfmMsg").textContent="";
   $("lConvert").hidden=$("lConvBox").hidden=n;$("lDel").hidden=n;
   $("lLastMod").textContent=!n&&x.updatedAt?"Ultima modifica: "+fmtDate(x.updatedAt):"";
   setTimeout(()=>$("l_name").focus(),60);
@@ -1379,7 +1388,7 @@ function readLe(){
   const name=$("l_name").value.trim();if(!name)throw new Error("Il nome dell'azienda è obbligatorio.");
   const contacts=ctL.read(),email=$("l_email").value.trim();
   return {name,contacts,contact:$("l_contact").value.trim(),role:$("l_role").value.trim(),email,prodotti:readProds("lProds","l_prodAltro"),
-    stato:pickL,lostReason:pickL==="Scartato"?$("l_lost").value.trim():"",owner:$("l_newOwner").value.trim()||$("l_owner").value,fonte:$("l_fonte").value,note:$("l_note").value.trim()};
+    stato:pickL,lostReason:pickL==="Non interessato"?$("l_lost").value.trim():"",owner:$("l_newOwner").value.trim()||$("l_owner").value,fonte:$("l_fonte").value,note:$("l_note").value.trim()};
 }
 async function saveLe(){
   let d;try{d=readLe()}catch(e){$("lfmMsg").textContent=e.message;return null}
@@ -1398,21 +1407,89 @@ $("lConvert").addEventListener("click",async()=>{
   if(!await confirmBox({title:"Convertire in prospect?",ok:"Converti in prospect",
     html:`Viene creato il prospect <b>${esc(name)}</b> in fase Qualificato, con contatti, prodotti, owner, fonte e note. Il lead esce dalla Pipeline non qualificata.`}))return;
   const id=await saveLe();if(!id)return;
-  try{const {prospectId}=await api(`/api/leads?id=${encodeURIComponent(id)}&action=convert`,{method:"POST",body:{}});
-    await load();setTab("prospect",true);const p=P.find(x=>x.id===prospectId);if(p)openPr(p);$("pfmMsg").textContent="Prospect creato dal lead: aggiungi valore stimato, prossima azione e chiusura prevista, poi salva."}
-  catch(e){$("lfmMsg").textContent=e.message}
+  try{await lConvDo(id)}catch(e){$("lfmMsg").textContent=e.message}
 });
+async function lConvDo(id){
+  const {prospectId}=await api(`/api/leads?id=${encodeURIComponent(id)}&action=convert`,{method:"POST",body:{}});
+  await load();setTab("prospect",true);const p=P.find(x=>x.id===prospectId);if(p)openPr(p);$("pfmMsg").textContent="Prospect creato dal lead: aggiungi valore stimato, prossima azione e chiusura prevista, poi salva.";
+}
 const openLRow=tr=>{const x=L.find(v=>v.id===tr.dataset.id);if(x)openLe(x)};
 $("ltb").addEventListener("click",e=>{const tr=e.target.closest("tr[data-id]");if(tr)openLRow(tr)});
 $("ltb").addEventListener("keydown",e=>{const tr=e.target.closest("tr[data-id]");if(tr&&(e.key==="Enter"||e.key===" ")){e.preventDefault();openLRow(tr)}});
 $("lq").addEventListener("input",e=>{lst.q=e.target.value;renderLead()});
 $("lClr").addEventListener("click",()=>{Object.assign(lst,{q:"",name:[],contact:[],role:[],email:[],prodotti:[],owner:[],fonte:[],stato:[...LAPERTI]});$("lq").value="";renderLead()});
 function lCsv(){
-  const h=["Azienda","Referente","Ruolo","Mail referente","Prodotto di interesse","Owner","Fonte","Stato","Motivo (scartato)","Note"];
+  const h=["Azienda","Referente","Ruolo","Mail referente","Prodotto di interesse","Owner","Fonte","Stato","Motivo (non interessato)","Note"];
   const c=v=>{v=String(v??"");return /[";\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
   return [h.join(";"),...L.map(x=>[x.name,x.contact,x.role,x.email,(x.prodotti||[]).join(", "),x.owner,x.fonte,x.stato,x.lostReason,x.note].map(c).join(";"))].join("\n");
 }
 $("lCsv").addEventListener("click",async()=>{try{await navigator.clipboard.writeText(lCsv());$("lCsvMsg").textContent="Copiato: incollalo in Excel (separatore ;)."}catch{$("lCsvMsg").textContent="Copia non consentita dal browser."}});
+
+// ---------- Kanban dei lead ----------
+// Stessi dati e filtri della tabella (tranne lo Stato, che sono le colonne). Si parte sempre dal Kanban entrando nel tab.
+// Qualificato non è uno stato: trascinando lì il lead diventa prospect (fase Qualificato), come "Converti in prospect".
+let lView="kanban";
+const LDAYS=14,lSince=x=>x.statoAt||x.createdAt||0;
+function lVisible(x){const t=lst.q.toLowerCase();
+  return msPass(LMS.filter(id=>id!=="lStato"),x)&&(!t||[x.name,x.contact,x.role,x.email,...(x.prodotti||[]),x.owner,x.note,x.lostReason].join(" ").toLowerCase().includes(t))}
+function lCard(x){
+  const cs=olkCts(x),c=cs.find(v=>v.primary)||cs[0]||{},d=lSince(x)?Math.floor((Date.now()-lSince(x))/864e5):null,late=d!=null&&d>LDAYS;
+  const ago=d==null?"":d===0?"oggi":d===1?"da 1 giorno":`da ${d} giorni`;
+  return `<article class="k-card" tabindex="0" data-id="${esc(x.id)}" aria-label="${esc(x.name)}, ${esc(x.stato)}. Invio per aprire, frecce per spostare.">
+    <div class="nm">${esc(x.name)}</div><div class="ow">${x.owner==="TBD"?`<span class="tbd">TBD</span>`:esc(x.owner)}</div>
+    ${c.name?`<div class="ct">${esc(c.name)}${c.role?` · ${esc(c.role)}`:""}</div>`:""}
+    ${(x.prodotti||[]).length?`<div class="pr">${x.prodotti.map(p=>`<span>${esc(p)}</span>`).join("")}</div>`:""}
+    <div class="age ${late?"late":""}">${[x.fonte,ago?`${x.stato==="Da contattare"?"in attesa":"in questo stato"} ${ago}`:""].filter(Boolean).map(esc).join(" · ")}</div>
+  </article>`;
+}
+function lBoard(V){
+  let h=LAPERTI.map(s=>{const R=V.filter(x=>x.stato===s).sort((a,b)=>lSince(a)-lSince(b)||String(a.name).localeCompare(b.name,"it"));sortRows(R,"lead");const nOld=R.filter(x=>lSince(x)&&Date.now()-lSince(x)>LDAYS*864e5).length;
+    return `<section class="k-col" data-col="${s}" aria-label="${s}: ${R.length} lead"><h3>${s}<span class="n">${R.length}</span></h3><div class="k-bar ${lcls(s)}"></div>
+      <div class="k-sum">${R.length===1?"1 lead":R.length+" lead"}${nOld?` · <b class="late">${nOld===1?"1 fermo":nOld+" fermi"} da oltre ${LDAYS} giorni</b>`:""}</div>
+      <div class="k-cards">${R.map(lCard).join("")||`<p class="sm k-empty">Nessun lead</p>`}</div></section>`}).join("");
+  const zone=(s,cl,hint)=>{const R=s==="Qualificato"?[]:V.filter(x=>x.stato===s).sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0)),M=8;
+    return `<section class="k-zone ${cl}" data-col="${s}" aria-label="${s}: ${R.length} lead"><h3>${s}<span>${s==="Qualificato"?"":R.length}</span></h3><p>${hint}</p>
+      <ul>${R.slice(0,M).map(x=>`<li><button type="button" data-kopen="${esc(x.id)}">${esc(x.name)}${x.lostReason?` · ${esc(x.lostReason)}`:""}</button></li>`).join("")}${R.length>M?`<li class="sm">+ altri ${R.length-M} (vedi la Tabella)</li>`:""}</ul></section>`};
+  h+=`<div class="k-closed">${zone("Qualificato","win","Trascina qui: diventa prospect (fase Qualificato) con contatti e attività.")}${zone("Non interessato","lost","Trascina qui: ti chiedo il motivo.")}${zone("Nessuna risposta","ghost","Trascina qui chi non risponde più.")}</div>`;
+  const f=document.activeElement?.closest?.("#lBoard .k-card")?.dataset.id;
+  $("lBoard").innerHTML=h;
+  if(f)$("lBoard").querySelector(`.k-card[data-id="${CSS.escape(f)}"]`)?.focus({preventScroll:true});
+}
+async function lSave(x,ch){
+  const before={...x};Object.assign(x,ch);render();
+  try{const r=await api(`/api/leads?id=${encodeURIComponent(x.id)}`,{method:"PUT",body:{...before,...ch,baseUpdatedAt:before.updatedAt}});x.updatedAt=r.updatedAt;return true}
+  catch(e){Object.assign(x,before);render();toast(e.message,false);if(e.status===409||e.status===404)load(true);return false}
+}
+async function lMove(id,to){
+  const x=L.find(v=>v.id===id);if(!x||x.stato===to)return;
+  if(to==="Qualificato"){
+    if(!await confirmBox({title:"Qualificato: convertire in prospect?",ok:"Converti in prospect",
+      html:`Viene creato il prospect <b>${esc(x.name)}</b> in fase Qualificato, con contatti, prodotti, owner, fonte, note e attività. Il lead esce dalla Pipeline non qualificata.`}))return;
+    try{await lConvDo(id)}catch(e){toast(e.message,false)}return;
+  }
+  if(!LEAD_STATI.includes(to))return;
+  let lost="";
+  if(to==="Non interessato"){
+    const r=await askBox({title:"Non interessato?",html:`<b>${esc(x.name)}</b> esce dalla pipeline aperta. Perché non è interessato?`,input:"es. non in target, nessun budget…",actions:[["no","Annulla"],["ok","Segna come non interessato","danger solid"]]});
+    if(r.v!=="ok")return;lost=r.text.trim();
+  }
+  const prev={stato:x.stato,lostReason:x.lostReason||"",statoAt:x.statoAt};
+  if(!await lSave(x,{stato:to,lostReason:to==="Non interessato"?lost:"",statoAt:Date.now()}))return;
+  kLast={id,prev,lead:true};toast(`${x.name} → ${to} · salvato`,true);
+}
+document.querySelector("[data-lview]").parentElement.addEventListener("click",e=>{const b=e.target.closest("[data-lview]");if(b){lView=b.dataset.lview==="kanban"?"kanban":"table";renderLead()}});
+$("lBoard").addEventListener("click",e=>{
+  if(Date.now()-kNoClick<400)return;
+  const b=e.target.closest("[data-kopen]")||e.target.closest(".k-card");if(!b)return;
+  const x=L.find(v=>v.id===(b.dataset.kopen||b.dataset.id));if(x)openLe(x);
+});
+$("lBoard").addEventListener("keydown",e=>{
+  const c=e.target.closest(".k-card");if(!c)return;const x=L.find(v=>v.id===c.dataset.id);if(!x)return;
+  const O=[...LAPERTI,"Qualificato"],i=O.indexOf(x.stato);
+  if(e.key==="Enter"||e.key===" "){e.preventDefault();openLe(x)}
+  else if(e.key==="ArrowRight"&&i>=0&&i<O.length-1){e.preventDefault();lMove(x.id,O[i+1])}
+  else if(e.key==="ArrowLeft"&&i>0){e.preventDefault();lMove(x.id,O[i-1])}
+});
 
 // ---------- import CSV / Excel ----------
 // Tutto avviene nella pagina: si legge il file, si riconoscono le colonne, si controllano i duplicati
@@ -1487,7 +1564,7 @@ const xlDate=(h,v)=>/data|date/i.test(h)&&/^\d{5}(\.\d+)?$/.test(v)?new Date(Mat
 function impBuild(){
   const I=IMP,head=I.rows[I.hi],out=[];
   for(const r of I.rows.slice(I.hi+1)){
-    const x={name:"",contact:"",role:"",email:"",prodotti:[],owner:"TBD",fonte:I.fonte,stato:"Nuovo",note:""},notes=[];
+    const x={name:"",contact:"",role:"",email:"",prodotti:[],owner:"TBD",fonte:I.fonte,stato:"Da contattare",note:""},notes=[];
     I.map.forEach((k,i)=>{const v=String(r[i]??"").trim();if(!k||impEmpty(v))return;
       if(k==="+note")notes.push(`${head[i]}: ${xlDate(head[i],v)}`);
       else if(k==="prodotti"){const[p,n]=impProd(v);x.prodotti=p;if(n)notes.unshift(n)}
@@ -1521,7 +1598,7 @@ function impFix(rows){
 // ---------- import da HubSpot (export delle trattative) ----------
 // Riconosciuto da "Record ID" + nome + fase. Ogni trattativa va dove dice la sua fase; Fonte = HubSpot,
 // il numero HubSpot ("HubSpot #…") nelle Note serve a non importare due volte la stessa trattativa.
-const HS_STAGE={"TARGETED":["lead","Nuovo"],"PROSPECTING":["lead","In qualificazione"],"LOST":["lead","Scartato"],"CLOSED LOST":["lead","Scartato"],
+const HS_STAGE={"TARGETED":["lead","Da contattare"],"PROSPECTING":["lead","Primo contatto"],"LOST":["lead","Non interessato"],"CLOSED LOST":["lead","Non interessato"],
   "QUALIFIED":["pro","Qualificato"],"FORECASTED":["pro","Negoziazione"],"PROJECT CONFIRMED":["pro","Vinto"],"CLOSED WON":["pro","Vinto"]};
 const HS_COLS={id:/^record id$/i,name:/^(azienda|nome (della )?trattativa|deal name)$/i,stage:/^(stato|fase( della trattativa)?|deal stage)$/i,
   close:/^(data di chiusura|close date)$/i,owner:/^(owner|proprietario( della trattativa)?|deal owner)$/i,amount:/^(valore|importo|amount)$/i};
@@ -1545,11 +1622,11 @@ function hsBuild(){
   for(const r of I.rows.slice(hi+1)){
     const g=k=>c[k]==null?"":String(r[c[k]]??"").trim(),name=g("name").replace(/\s+/g," "),id=g("id");
     if(!name)continue;
-    const stage=g("stage").toUpperCase(),[dest,st]=HS_STAGE[stage]||["lead","Nuovo"];
+    const stage=g("stage").toUpperCase(),[dest,st]=HS_STAGE[stage]||["lead","Da contattare"];
     const[owner,on]=hsOwner(g("owner")),k=hsK(g("amount")),close=hsDate(g("close"));
     const notes=[id?`HubSpot #${id}`:"",on,HS_STAGE[stage]?"":`Fase HubSpot: ${g("stage")||"—"}`];
     const x={dest,name:name.slice(0,80),contact:"",role:"",email:"",prodotti:[],owner,fonte:"HubSpot",_id:id};
-    if(dest==="lead"){Object.assign(x,{stato:st,lostReason:st==="Scartato"?"Perso su HubSpot":""});
+    if(dest==="lead"){Object.assign(x,{stato:st,lostReason:st==="Non interessato"?"Perso su HubSpot":""});
       if(k!=null||close)notes.push(`Valore HubSpot: ${k!=null?hsKf(k):"—"} · chiusura ${close?hsDf(close):"—"}`)}
     else Object.assign(x,{fase:st,valore:k,prob:null,closeDate:close,nextAction:"",nextDate:"",lostReason:""});
     x.note=notes.filter(Boolean).join(" · ");
@@ -1572,18 +1649,18 @@ function hsDraw(){
   const act=(x,i)=>x._st==="new"?`<span class="chip k-new">Nuovo</span>`:x._st==="done"?`<span class="chip k-skip">Già importato</span>`:x._st==="twice"?`<span class="chip k-skip">Ripetuto nel file</span>`
     :x._st==="dup"?seg(i,["keep","Tieni esistente"],["over","Aggiorna"])+`<div class="hs-why">${esc(x._why)}</div>`
     :seg(i,["imp","Importa"],["skip","Salta"])+`<div class="hs-why">⚠ ${esc(x._why)}</div>`;
-  const GR=[["pro","Prospect",["Qualificato","Negoziazione","Vinto"],"fase"],["lead","Pipeline non qualificata",["Nuovo","In qualificazione","Scartato"],"stato"]];
+  const GR=[["pro","Prospect",["Qualificato","Negoziazione","Vinto"],"fase"],["lead","Pipeline non qualificata",["Da contattare","Primo contatto","Non interessato"],"stato"]];
   const sec=GR.map(([dest,title,sts,f])=>{const all=I.items.filter(x=>x.dest===dest);if(!all.length)return"";
     return`<h3 class="hs-g">${title} <span class="hs-n">${all.length}</span> <span class="sm">${sts.map(s=>`${s} ${all.filter(x=>x[f]===s).length}`).join(" · ")}</span></h3>`+
     sts.map(s=>{const rs=I.items.map((x,i)=>[x,i]).filter(([x])=>x.dest===dest&&x[f]===s);if(!rs.length)return"";
       const ask=rs.some(([x,i])=>x._st==="ask"&&!I.choice[i]);
-      return`<details class="hs-d" ${s!=="Scartato"||ask?"open":""}><summary>${s} · ${rs.length}${ask?' <span class="chip k-dup">da decidere</span>':""}</summary><div class="imp-tw"><table class="imp-t"><thead><tr><th></th><th>Azienda</th><th>Owner</th>${dest==="pro"?"<th>Valore</th><th>Chiusura</th>":""}<th>Note</th></tr></thead><tbody>
+      return`<details class="hs-d" ${s!=="Non interessato"||ask?"open":""}><summary>${s} · ${rs.length}${ask?' <span class="chip k-dup">da decidere</span>':""}</summary><div class="imp-tw"><table class="imp-t"><thead><tr><th></th><th>Azienda</th><th>Owner</th>${dest==="pro"?"<th>Valore</th><th>Chiusura</th>":""}<th>Note</th></tr></thead><tbody>
       ${rs.map(([x,i])=>`<tr class="${x._st==="done"||x._st==="twice"||(x._st==="ask"&&I.choice[i]==="skip")?"skip":x._st==="ask"&&!I.choice[i]?"hs-ask":""}"><td>${act(x,i)}</td><td><b>${esc(x.name)}</b></td><td>${esc(x.owner)}</td>
         ${dest==="pro"?`<td class="num">${x.valore!=null?hsKf(x.valore):"—"}</td><td>${x.closeDate?hsDf(x.closeDate):"—"}</td>`:""}<td class="sm imp-note">${esc(x.note)}</td></tr>`).join("")}</tbody></table></div></details>`}).join("")}).join("");
   const nl=go.filter(x=>x.dest==="lead").length,np=go.filter(x=>x.dest==="pro").length;
   d.innerHTML=`<div class="imp-h"><h2 id="impT">Importa “${esc(I.name)}”</h2><p class="sm">${I.items.length} trattative HubSpot trovate.</p></div>
   <div class="imp-b">
-    <p class="msg hs-info"><b>Export HubSpot riconosciuto.</b> Ogni trattativa va dove dice la sua fase: TARGETED → lead Nuovo · PROSPECTING → lead In qualificazione · LOST → lead Scartato · QUALIFIED → prospect Qualificato · FORECASTED → prospect Negoziazione · PROJECT CONFIRMED → prospect Vinto. Fonte: HubSpot. Il numero HubSpot va nelle Note, così un secondo import della stessa trattativa la salta.</p>
+    <p class="msg hs-info"><b>Export HubSpot riconosciuto.</b> Ogni trattativa va dove dice la sua fase: TARGETED → lead Da contattare · PROSPECTING → lead Primo contatto · LOST → lead Non interessato · QUALIFIED → prospect Qualificato · FORECASTED → prospect Negoziazione · PROJECT CONFIRMED → prospect Vinto. Fonte: HubSpot. Il numero HubSpot va nelle Note, così un secondo import della stessa trattativa la salta.</p>
     <div class="imp-sum"><span class="k-new">${C.new} nuove</span>${C.ask?`<span class="k-dup">${C.ask} con nome simile a dati esistenti</span>`:""}${C.dup?`<span class="k-pro">${C.dup} già presenti</span>`:""}${C.done?`<span class="k-skip">${C.done} già importate</span>`:""}${C.twice?`<span class="k-skip">${C.twice} ripetute nel file</span>`:""}</div>
     ${C.ask?`<p class="sm">Le righe in giallo hanno un nome uguale o simile a un cliente, prospect o lead esistente: scegli <b>Importa</b> o <b>Salta</b> per ognuna (oppure <span class="seg"><button type="button" data-hall="imp">Importa tutte</button><button type="button" data-hall="skip">Salta tutte</button></span>).</p>`:""}
     ${C.dup?`<p class="sm">Per le già presenti con lo stesso nome: "Aggiorna" riporta sul dato esistente owner, valore, chiusura e note del file (fase e stato restano).</p>`:""}
@@ -1798,8 +1875,8 @@ function todoItems(){
     if(n<0)U.push({...row,why:"Scaduta da "+ggTxt(-n),late:1,k:n});
     else I.push({...row,why:n===0?"Entro oggi":n===1?"Entro domani":"Entro "+WD[new Date(a.due+"T12:00").getDay()].slice(0,3)+" "+fmtDay(a.due).slice(0,5),k:n});
   }
-  const nl=L.filter(x=>x.stato==="Nuovo"&&x.createdAt&&x.createdAt<old14&&mine(x));
-  if(nl.length)I.push({lead:1,why:"Lead da qualificare",name:nl.length===1?nl[0].name:nl.length+' lead "Nuovo"',what:"da più di 14 giorni",
+  const nl=L.filter(x=>x.stato==="Da contattare"&&x.createdAt&&x.createdAt<old14&&mine(x));
+  if(nl.length)I.push({lead:1,why:"Lead da qualificare",name:nl.length===1?nl[0].name:nl.length+' lead "Da contattare"',what:"da più di 14 giorni",
     meta:"Pipeline non qualificata · "+nl.slice(0,3).map(x=>x.name).join(", ")+(nl.length>3?"…":""),pill:String(nl.length),go:"Vedi",k:1e6,one:nl.length===1?nl[0]:null});
   U.sort((a,b)=>a.k-b.k);I.sort((a,b)=>a.k-b.k);return{U,I};
 }
@@ -1823,7 +1900,7 @@ function renderTodo(){
   $("tList").innerHTML=box("t-u","Urgente","da fare subito",U,"U")+box("t-i","Importante","prossimi 7–30 giorni",I,"I");
 }
 $("tList").addEventListener("click",e=>{const b=e.target.closest(".t-row");if(!b)return;const x=tCache[b.dataset.g][+b.dataset.i];if(!x)return;
-  if(x.lead){if(x.one){openLe(x.one);return}lst.stato=["Nuovo"];lst.owner=tMine&&tMe.length?L.map(x=>x.owner).filter((o,i,a)=>o&&a.indexOf(o)===i&&tMe.some(n=>String(o).toLowerCase().includes(n.toLowerCase()))):[];setTab("lead",true);renderLead();return}
+  if(x.lead){if(x.one){openLe(x.one);return}lst.stato=["Da contattare"];lView="table";lst.owner=tMine&&tMe.length?L.map(x=>x.owner).filter((o,i,a)=>o&&a.indexOf(o)===i&&tMe.some(n=>String(o).toLowerCase().includes(n.toLowerCase()))):[];setTab("lead",true);renderLead();return}
   if(x.act){const k=x.act.kind;setTab(k==="account"?"clienti":k,true);
     if(k==="prospect"){openPr(x.it);ctP.show("at")}else if(k==="account"){openDr(x.it);ctE.show("at")}else{openLe(x.it);ctL.show("at")}return}
   openPr(P.find(p=>p.id===x.p.id)||x.p)});

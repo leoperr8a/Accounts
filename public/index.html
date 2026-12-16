@@ -116,9 +116,10 @@
     <div style="margin-top:14px;display:flex;gap:10px;flex-wrap:wrap"><button class="btn" id="csv" type="button">Copia come CSV (per Excel)</button><span class="sm" id="csvMsg" style="align-self:center"></span></div>
     </section>
 
-    <section id="vLead" class="xl" role="tabpanel" aria-labelledby="tabLead" hidden>
+    <section id="vLead" role="tabpanel" aria-labelledby="tabLead" hidden>
       <div class="figs figs4" id="lFigs"></div>
       <div class="tools">
+        <div class="k-seg" role="group" aria-label="Vista dei lead"><button type="button" data-lview="table" aria-pressed="false">Tabella</button><button type="button" data-lview="kanban" aria-pressed="true">Kanban</button></div>
         <input id="lq" type="search" placeholder="Cerca azienda, referente, mail, prodotto, note…" aria-label="Cerca lead">
         <button class="fbtn" type="button" data-fp="lead">Filtri</button>
         <button class="chipf" id="lClr" type="button" hidden>Azzera filtri</button>
@@ -130,7 +131,9 @@
         <thead><tr><th data-s="name"><button type="button" data-sort="name">Azienda<span class="ar" aria-hidden="true"></span></button></th><th data-s="contact"><button type="button" data-sort="contact">Referente<span class="ar" aria-hidden="true"></span></button></th><th data-s="role"><button type="button" data-sort="role">Ruolo<span class="ar" aria-hidden="true"></span></button></th><th data-s="email"><button type="button" data-sort="email">Mail referente<span class="ar" aria-hidden="true"></span></button></th><th data-s="prodotti"><button type="button" data-sort="prodotti">Prodotto di interesse<span class="ar" aria-hidden="true"></span></button></th><th data-s="owner"><button type="button" data-sort="owner">Owner<span class="ar" aria-hidden="true"></span></button></th><th data-s="fonte"><button type="button" data-sort="fonte">Fonte<span class="ar" aria-hidden="true"></span></button></th><th data-s="stato"><button type="button" data-sort="stato">Stato<span class="ar" aria-hidden="true"></span></button></th></tr></thead>
         <tbody id="ltb"></tbody>
       </table>
-      <p class="note">Qui stanno le opportunità ancora da qualificare (es. contatti di un evento). Quando un lead è qualificato, aprilo e usa "Converti in prospect": passa nel tab Prospect con tutti i suoi dati. L'import aggiunge righe senza cancellare niente e chiede cosa fare dei duplicati.</p>
+      <p class="note k-info" id="lkInfo" hidden>Trascina una scheda in un altro stato per spostarla (da telefono: tieni premuto e trascina). In Qualificato il lead diventa prospect. Clic sulla scheda per aprirla. Da tastiera: ← → spostano la scheda selezionata di uno stato. In rosso i lead fermi nello stesso stato da oltre 14 giorni.</p>
+      <div class="k-board lb" id="lBoard" hidden></div>
+      <p class="note" id="lNote">Qui stanno le opportunità ancora da qualificare (es. contatti di un evento). Quando un lead è qualificato, aprilo e usa "Converti in prospect" (o trascinalo in Qualificato nel Kanban): passa nel tab Prospect con tutti i suoi dati. L'import aggiunge righe senza cancellare niente e chiede cosa fare dei duplicati.</p>
       <div style="margin-top:14px;display:flex;gap:10px;flex-wrap:wrap"><button class="btn" id="lCsv" type="button">Copia come CSV (per Excel)</button><span class="sm" id="lCsvMsg" style="align-self:center"></span></div>
     </section>
 
@@ -139,7 +142,7 @@
       <div class="phases" id="pPhases" aria-label="Prospect per fase"></div>
       <p class="msg parch-msg" id="pArchMsg" hidden></p>
       <div class="tools">
-        <div class="k-seg" role="group" aria-label="Vista dei prospect"><button type="button" data-view="table" aria-pressed="true">Tabella</button><button type="button" data-view="kanban" aria-pressed="false">Kanban<span class="k-beta">BETA</span></button></div>
+        <div class="k-seg" role="group" aria-label="Vista dei prospect"><button type="button" data-view="table" aria-pressed="true">Tabella</button><button type="button" data-view="kanban" aria-pressed="false">Kanban</button></div>
         <input id="pq" type="search" placeholder="Cerca azienda, referente, owner, prossima azione, note…" aria-label="Cerca prospect">
         <button class="fbtn" type="button" data-fp="prospect">Filtri</button>
         <button class="chipf" id="pSpec" type="button" hidden></button>
@@ -168,7 +171,7 @@
       </div>
       <p class="sm t-hint" id="tHint"></p>
       <div id="tList"></div>
-      <p class="note">Si aggiorna da solo a ogni modifica. Clic su una riga per aprire la scheda. Urgente: azione scaduta, data di chiusura superata, prospect in Proposta inviata o Negoziazione senza prossima azione. Importante: azioni nei prossimi 7 giorni, chiusure entro 30 giorni, prospect senza aggiornamenti da oltre 30 giorni, lead "Nuovo" da oltre 14 giorni. Prospect vinti e persi esclusi. In "Io sono" puoi scegliere più nomi (anche le coppie, es. "Luca G + Leo"); conta anche un owner che contiene uno dei nomi scelti. La scelta resta salvata in questo browser.</p>
+      <p class="note">Si aggiorna da solo a ogni modifica. Clic su una riga per aprire la scheda. Urgente: azione scaduta, data di chiusura superata, prospect in Proposta inviata o Negoziazione senza prossima azione. Importante: azioni nei prossimi 7 giorni, chiusure entro 30 giorni, prospect senza aggiornamenti da oltre 30 giorni, lead "Da contattare" da oltre 14 giorni. Prospect vinti e persi esclusi. In "Io sono" puoi scegliere più nomi (anche le coppie, es. "Luca G + Leo"); conta anche un owner che contiene uno dei nomi scelti. La scelta resta salvata in questo browser.</p>
     </section>
 
     <section id="vDash" role="tabpanel" aria-labelledby="tabDash" hidden>
@@ -308,7 +311,7 @@
     <label class="f"><span>Mail referente</span><input id="l_email" type="email" maxlength="120" placeholder="es. maria.rossi@azienda.it"></label>
     <div class="f"><span>Prodotto di interesse</span><div class="prods" id="lProds"></div><input id="l_prodAltro" maxlength="120" placeholder="Altro prodotto (testo libero, separati da virgola)"></div>
     <div class="f"><span>Stato</span><div class="pick pick3" id="lPick"></div></div>
-    <label class="f" id="l_lostWrap"><span>Motivo (scartato)</span><input id="l_lost" maxlength="300" placeholder="es. non in target, nessun budget…"></label>
+    <label class="f" id="l_lostWrap"><span>Motivo (non interessato)</span><input id="l_lost" maxlength="300" placeholder="es. non in target, nessun budget…"></label>
     <div class="row2">
       <label class="f"><span>Owner</span><select id="l_owner"></select></label>
       <label class="f"><span>Fonte</span><select id="l_fonte"></select></label>
