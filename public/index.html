@@ -121,12 +121,14 @@
     <section id="vProspect" role="tabpanel" aria-labelledby="tabProspect">
       <div class="figs figs4" id="pFigs"></div>
       <div class="phases" id="pPhases" aria-label="Prospect per fase"></div>
+      <p class="msg parch-msg" id="pArchMsg" hidden></p>
       <div class="tools">
         <div class="k-seg" role="group" aria-label="Vista dei prospect"><button type="button" data-view="table" aria-pressed="true">Tabella</button><button type="button" data-view="kanban" aria-pressed="false">Kanban<span class="k-beta">BETA</span></button></div>
         <input id="pq" type="search" placeholder="Cerca azienda, referente, owner, prossima azione, note…" aria-label="Cerca prospect">
         <button class="fbtn" type="button" data-fp="prospect">Filtri</button>
         <button class="chipf" id="pSpec" type="button" hidden></button>
         <button class="chipf" id="pClr" type="button" hidden>Azzera filtri</button>
+        <button class="chipf parch" id="pArch" type="button" aria-pressed="false" hidden></button>
         <button class="btn push" id="nBtn" type="button">🔔 Notifiche</button>
       </div>
       <div class="sortbar" id="pSort"></div>
@@ -136,7 +138,7 @@
         <thead><tr><th data-s="name"><button type="button" data-sort="name">Azienda<span class="ar" aria-hidden="true"></span></button></th><th data-s="fase"><button type="button" data-sort="fase">Fase<span class="ar" aria-hidden="true"></span></button></th><th data-s="owner"><button type="button" data-sort="owner">Owner<span class="ar" aria-hidden="true"></span></button></th><th data-s="fonte"><button type="button" data-sort="fonte">Fonte<span class="ar" aria-hidden="true"></span></button></th><th class="num" data-s="valore"><button type="button" data-sort="valore">Valore stimato (k€)<span class="ar" aria-hidden="true"></span></button></th><th class="num" data-s="prob"><button type="button" data-sort="prob">Prob.<span class="ar" aria-hidden="true"></span></button></th><th class="num" data-s="w"><button type="button" data-sort="w">Pesato (k€)<span class="ar" aria-hidden="true"></span></button></th><th data-s="next"><button type="button" data-sort="next">Prossima azione<span class="ar" aria-hidden="true"></span></button></th><th data-s="close"><button type="button" data-sort="close">Chiusura prevista<span class="ar" aria-hidden="true"></span></button></th></tr></thead>
         <tbody id="ptb"></tbody>
       </table>
-      <p class="note" id="pNote">Senza un ordinamento scelto, i prospect aperti sono in ordine di prossima azione: in rosso quelle scadute. Su PC, clic sull'intestazione di una colonna per ordinarla o filtrarla. La pipeline conta solo i prospect aperti (non Vinti né Persi). Quando un prospect è vinto, aprilo e usa "Converti in contratto": diventa un contratto di un cliente nuovo o già esistente.</p>
+      <p class="note" id="pNote">Senza un ordinamento scelto, i prospect aperti sono in ordine di prossima azione: in rosso quelle scadute. Su PC, clic sull'intestazione di una colonna per ordinarla o filtrarla. La pipeline conta solo i prospect aperti (non Vinti né Persi). Quando un prospect è vinto, aprilo e usa "Converti in contratto": diventa un contratto di un cliente nuovo o già esistente. Una volta convertito esce dall'elenco e va nell'Archivio (pulsante "Archivio").</p>
       <div style="margin-top:14px;display:flex;gap:10px;flex-wrap:wrap"><button class="btn" id="pCsv" type="button">Copia come CSV (per Excel)</button><span class="sm" id="pCsvMsg" style="align-self:center"></span></div>
     </section>
 
