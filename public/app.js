@@ -523,7 +523,7 @@ function ctBox(pfx,legacy){
   function show(p){
     if(p!=="ct"&&!commit())return;
     if(p==="ct"){fromLegacy();draw()}
-    pane=p;form.classList.toggle("ctOn",p==="ct");form.classList.toggle("atOn",p==="at");if(p==="at")atList(pfx);
+    pane=p;form.classList.toggle("ctOn",p==="ct");form.classList.toggle("atOn",p==="at");form.classList.toggle("mdOn",p==="md");if(p==="at")atList(pfx);if(p==="md")mdDraw(pfx);
     for(const b of tabs.querySelectorAll("[data-pane]")){const on=b.dataset.pane===p;b.classList.toggle("on",on);b.setAttribute("aria-selected",on)}
   }
   function openEdit(i){edit=i;draw();box.querySelector(".ced [data-f]")?.focus()}
@@ -604,7 +604,7 @@ function atList(pfx){
   box.querySelector(".cmp").hidden=!x;
   if(!x){box.querySelector(".atl").innerHTML=`<p class="sm">Salva prima la scheda: poi qui potrai registrare chiamate, incontri, mail, note e cose da fare.</p>`;box.querySelector(".atn").innerHTML="";return}
   const all=atOf(AT_KIND[pfx],x.id),todo=atOpenTodos(AT_KIND[pfx],x.id),st=atSt[pfx];
-  const tl=all.filter(a=>a.type!=="todo"||a.done).sort((a,b)=>(b.type==="todo"?b.doneAt||b.updatedAt:b.createdAt)-(a.type==="todo"?a.doneAt||a.updatedAt:a.createdAt));
+  const tl=all.filter(a=>a.type!=="chg"&&(a.type!=="todo"||a.done)).sort((a,b)=>(b.type==="todo"?b.doneAt||b.updatedAt:b.createdAt)-(a.type==="todo"?a.doneAt||a.updatedAt:a.createdAt));
   const act=a=>atMine(a)&&st.edit!==a.id?`<span class="x"><button type="button" class="lnkb" data-at="edit" data-id="${esc(a.id)}">Modifica</button> <button type="button" class="lnkb" data-at="del" data-id="${esc(a.id)}">Elimina</button></span>`:"";
   const ev=a=>{
     if(a.type==="sys")return `<div class="ev sys"><span class="dot" aria-hidden="true">⇢</span><div class="h">Automatico · ${esc(atWhen(a.createdAt))}</div><p>${esc(a.text)}${a.by&&a.by.n?` <span class="wh">(${esc(a.by.n)})</span>`:""}</p></div>`;
@@ -616,8 +616,20 @@ function atList(pfx){
     <div class="ah">Cronologia</div>${tl.length?`<div class="tline">${tl.map(ev).join("")}</div>`:`<p class="sm">Nessuna attività registrata.</p>`}`;
   box.querySelector(".atn").innerHTML=`<p class="sm">Ogni voce si salva subito, senza premere Salva. Si modifica o cancella solo la propria.${pfx==="p"?" Il primo Da fare aperto è la Prossima azione della scheda Dati.":""}</p>`;
 }
+// ---------- Modifiche: chi ha cambiato cosa in questa scheda (registrate dal server a ogni Salva) ----------
+function mdDraw(pfx){
+  const x=atSt[pfx].ref,box=$(pfx+"Md");
+  if(!x){box.innerHTML=`<p class="sm">Le modifiche si registrano dal primo salvataggio della scheda.</p>`;return}
+  const list=atOf(AT_KIND[pfx],x.id).filter(a=>a.type==="chg").sort((a,b)=>b.createdAt-a.createdAt);
+  const long=c=>c.l==="Note"||/\n/.test(c.a+c.b)||c.a.length+c.b.length>90;
+  const row=c=>long(c)?`<li class="lg"><span class="k">${esc(c.l)}</span><div class="pd"><div><small>Prima</small><p>${c.a?esc(c.a).replace(/\n/g,"<br>"):"<i>vuoto</i>"}</p></div><div><small>Dopo</small><p>${c.b?esc(c.b).replace(/\n/g,"<br>"):"<i>vuoto</i>"}</p></div></div></li>`
+    :`<li><span class="k">${esc(c.l)}</span><span class="v">${c.a&&c.b?`<s>${esc(c.a)}</s> → <b>${esc(c.b)}</b>`:c.b?(/aggiunto$/.test(c.l)?"":`<i>vuoto</i> → `)+`<b>${esc(c.b)}</b>`:`<s>${esc(c.a)}</s>`+(/tolto$/.test(c.l)?"":` → <i>vuoto</i>`)}</span></li>`;
+  box.innerHTML=`<div class="ah">Modifiche · ${list.length}</div>`+(list.length?`<div class="tline">${list.map(a=>`<div class="ev chg"><span class="dot" aria-hidden="true">✎</span><div class="h"><b>${esc(a.by?a.by.n:"")}</b> · ${esc(atWhen(a.createdAt))}</div><ul>${(a.changes||[]).map(row).join("")}</ul></div>`).join("")}</div>`
+    :`<p class="sm">Nessuna modifica registrata. Da ora, a ogni Salva qui compare chi ha cambiato cosa, con il valore di prima e di dopo.</p>`)
+    +`<p class="sm">Si registrano da sole a ogni Salva della scheda: non si modificano e non si cancellano.</p>`;
+}
 // Dopo il polling: ridisegna le schede aperte (non mentre si sta modificando una voce).
-function atRefresh(){for(const pfx of "epl"){const x=atSt[pfx].ref;if(!x||!$(pfx==="e"?"dr":pfx==="p"?"prDr":"leDr").classList.contains("open"))continue;atCount(pfx);if(!atSt[pfx].edit)atList(pfx)}}
+function atRefresh(){for(const pfx of "epl"){const x=atSt[pfx].ref;if(!x||!$(pfx==="e"?"dr":pfx==="p"?"prDr":"leDr").classList.contains("open"))continue;atCount(pfx);if(!atSt[pfx].edit)atList(pfx);if(atBox(pfx).closest("form").classList.contains("mdOn"))mdDraw(pfx)}}
 // Il prospect è cambiato sul server (Prossima azione allineata): aggiorna campi e versione senza toccare il resto.
 function atSyncPr(updatedAt){
   if(!updatedAt||!pEditing)return;const f=atOpenTodos("prospect",pEditing.id)[0];

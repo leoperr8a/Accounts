@@ -32,7 +32,7 @@ module.exports = handler(async (req, res) => {
       ["Esportato il", now.toISOString().replace("T", " ").slice(0, 16) + " UTC"],
       ["Da", `${s.u.n || ""} <${s.u.e || ""}>`],
       ["Clienti", A.length], ["Contratti", A.reduce((n, a) => n + legacyContracts(a).length, 0)],
-      ["Prospect", P.length], ["Lead", L.length], ["Attività", T.length], ["Contatti", [...A, ...P, ...L].reduce((n, x) => n + contactsOf(x).length, 0)], ["Iscritti alle notifiche", S.length],
+      ["Prospect", P.length], ["Lead", L.length], ["Attività", T.filter(t => t.type !== "chg").length], ["Modifiche registrate", T.filter(t => t.type === "chg").length], ["Contatti", [...A, ...P, ...L].reduce((n, x) => n + contactsOf(x).length, 0)], ["Iscritti alle notifiche", S.length],
       ["Nota", "Valori in k€. Il foglio \"Dati completi\" contiene ogni elemento così com'è salvato (JSON)."],
     ] },
     { name: "Clienti", cols: [{ h: "#", w: 5 }, { h: "Cliente", w: 26 }, { h: "Sub contractor", w: 18 }, { h: "Value Realization", w: 12 }, { h: "Expansion Potential", w: 12 },
@@ -58,10 +58,17 @@ module.exports = handler(async (req, res) => {
         .flatMap(([k, x]) => contactsOf(x).map(c => [k, x.name, c.name, c.role, c.email, c.phone, c.primary ? "sì" : "", x.id])) },
     { name: "Attività", cols: [{ h: "Data", w: 11 }, { h: "Tipo", w: 12 }, { h: "Scheda", w: 10 }, { h: "Azienda", w: 26 }, { h: "Testo", w: 60 }, { h: "Scritta da", w: 18 },
       { h: "Entro il", w: 11 }, { h: "Assegnata a", w: 14 }, { h: "Fatta", w: 8 }, { h: "id", w: 14 }],
-      rows: T.sort((x, y) => (y.date || "").localeCompare(x.date || "") || y.createdAt - x.createdAt).map(t => {
+      rows: T.filter(t => t.type !== "chg").sort((x, y) => (y.date || "").localeCompare(x.date || "") || y.createdAt - x.createdAt).map(t => {
         const K = { prospect: ["Prospect", P], account: ["Cliente", A], lead: ["Lead", L] }[t.kind] || [t.kind, []];
         return [t.date || "", ({ call: "Chiamata", meet: "Incontro", mail: "Mail", note: "Nota", todo: "Da fare", sys: "Automatico" })[t.type] || t.type, K[0],
           K[1].find(x => x.id === t.ref)?.name || t.ref, t.text || "", t.by ? t.by.n : "", t.due || "", t.assignee || "", t.type === "todo" ? (t.done ? "sì" : "no") : "", t.id];
+      }) },
+    { name: "Modifiche", cols: [{ h: "Data e ora", w: 16 }, { h: "Scheda", w: 10 }, { h: "Azienda", w: 26 }, { h: "Campo", w: 22 }, { h: "Prima", w: 40 }, { h: "Dopo", w: 40 },
+      { h: "Fatta da", w: 18 }, { h: "id", w: 14 }],
+      rows: T.filter(t => t.type === "chg").sort((x, y) => y.createdAt - x.createdAt).flatMap(t => {
+        const K = { prospect: ["Prospect", P], account: ["Cliente", A], lead: ["Lead", L] }[t.kind] || [t.kind, []];
+        const when = new Date(t.createdAt).toLocaleString("it-IT", { timeZone: "Europe/Rome", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+        return (t.changes || []).map(c => [when, K[0], K[1].find(x => x.id === t.ref)?.name || t.ref, c.l, c.a, c.b, t.by ? t.by.n : "", t.id]);
       }) },
     { name: "Budget", cols: [{ h: "Anno", w: 8 }, { h: "Budget ricavi (k€)", w: 16 }],
       rows: B.sort((x, y) => x.id.localeCompare(y.id)).map(b => [b.id, b.v ?? (Array.isArray(b.q) ? b.q.reduce((s, x) => s + (Number(x) || 0), 0) : null)]) },
