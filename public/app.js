@@ -1880,10 +1880,12 @@ function todoItems(){
     if(n<0)U.push({...row,why:"Scaduta da "+ggTxt(-n),late:1,k:n});
     else I.push({...row,why:n===0?"Entro oggi":n===1?"Entro domani":"Entro "+WD[new Date(a.due+"T12:00").getDay()].slice(0,3)+" "+fmtDay(a.due).slice(0,5),k:n});
   }
-  const nl=L.filter(x=>x.stato==="Da contattare"&&x.createdAt&&x.createdAt<old14&&mine(x));
+  const nl=L.filter(x=>x.stato==="Da contattare"&&x.createdAt&&x.createdAt<old14&&mine(x)).sort((a,b)=>String(a.name).localeCompare(String(b.name),"it",{sensitivity:"base"}));
   if(nl.length)I.push({lead:1,why:"Lead da qualificare",name:nl.length===1?nl[0].name:nl.length+' lead "Da contattare"',what:"da più di 14 giorni",
     meta:"Lead · "+nl.slice(0,3).map(x=>x.name).join(", ")+(nl.length>3?"…":""),pill:String(nl.length),go:"Vedi",k:1e6,one:nl.length===1?nl[0]:null});
-  U.sort((a,b)=>a.k-b.k);I.sort((a,b)=>a.k-b.k);return{U,I};
+  // a pari urgenza: nome dell'azienda, poi testo, poi id, così l'ordine non cambia a ogni aggiornamento (il database non garantisce l'ordine)
+  const ord=(a,b)=>a.k-b.k||String(a.name).localeCompare(String(b.name),"it",{sensitivity:"base"})||String(a.what).localeCompare(String(b.what),"it")||String(a.act?.id||a.p?.id||"").localeCompare(String(b.act?.id||b.p?.id||""));
+  U.sort(ord);I.sort(ord);return{U,I};
 }
 function renderTodo(){
   const os=owners().filter(o=>o!=="TBD");for(const n of tMe)if(!os.includes(n))os.push(n);
