@@ -758,3 +758,22 @@ form.ctOn>.msg:empty{display:none}
 .cc.ced{background:var(--soft,#f5f7f7);border-color:var(--teal)}
 .cc.ced .f{margin-bottom:8px}
 .cc.ced .msg:empty{display:none}
+
+/* Lista per Outlook */
+.olk{width:min(560px,calc(100vw - 24px));font-size:14px}
+.olk p.sub{color:var(--mut);margin:0 0 16px;line-height:1.45;white-space:normal}
+.olk p.sub b,.olk p.sm b{color:var(--ink)}
+.olk fieldset{border:0;padding:0;margin:0 0 14px;min-width:0}
+.olk legend{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--mut);margin-bottom:6px;padding:0}
+.olk .opt{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid var(--rule);border-radius:10px;margin-bottom:6px;cursor:pointer}
+.olk .opt.on{border-color:var(--teal);background:var(--soft)}
+.olk .opt small{display:block;color:var(--mut)}
+.olk .sum{background:var(--soft);border-radius:10px;padding:12px 14px;margin:0 0 14px;line-height:1.5;overflow-wrap:anywhere}
+.olk .sum b{font-size:17px}
+.olk .sum .w{color:light-dark(#8a6100,#f0c96a)}
+.olk .to{display:flex;align-items:center;gap:10px;border:1px solid var(--rule);border-radius:10px;padding:10px 12px;margin:0 0 8px;overflow-wrap:anywhere}
+.olk .to span{color:var(--mut)}
+.olk .to b{font-weight:600;min-width:0}
+.olk .to i{margin-left:auto;font-style:normal;font-size:12px;color:var(--mut);white-space:nowrap}
+.olk p.sm{margin:0;white-space:normal}
+.olk .msg{margin:0 0 12px}

@@ -92,7 +92,7 @@ function setUser(u){
   $("whoAv").textContent=ini;$("whoName").textContent=name;$("whoMail").textContent=u?u.email:"non nominativo";
   $("uName").textContent=u?name:"";mnMe=u?String(u.email).split("@")[0].toLowerCase():"";
   // backup solo per chi è entrato con Microsoft
-  $("sideBk").hidden=$("uMenu").hidden=!u;$("logoutBtn").hidden=$("uName").hidden=!!u;$("uMenu").open=false;
+  $("sideBk").hidden=$("uMenu").hidden=!u;for(const b of document.querySelectorAll("[data-olk]"))b.hidden=!u;olkMe=u?u.email:"";$("logoutBtn").hidden=$("uName").hidden=!!u;$("uMenu").open=false;
   $("umName").textContent=u?name:"";$("umMail").textContent=u?u.email:"";
 }
 async function showApp(){
@@ -130,6 +130,7 @@ function renderContratti(){
   $("cYear").innerHTML=`<option value="">tutti gli anni</option>`+ys.map(y=>`<option ${y===yf?"selected":""}>${y}</option>`).join("")+(all.some(x=>!x.c.closeDate)?`<option value="none" ${yf==="none"?"selected":""}>senza data</option>`:"");
   const rows=all.filter(({a,c})=>(!yf||(yf==="none"?!c.closeDate:c.closeDate.slice(0,4)===yf))&&(!t||[a.name,c.name,a.sub,a.curr,a.future,c.note].join(" ").toLowerCase().includes(t)));
   const col=CCOLS.find(x=>x[0]===cSortK)||CCOLS[2];
+  SHOWN.clienti=[...new Set(rows.map(r=>r.a))];
   rows.sort((x,y)=>{const u=col[2](x),v=col[2](y);if(u==null&&v==null)return 0;if(u==null)return 1;if(v==null)return -1;return(u<v?-1:u>v?1:0)*cSortDir});
   $("cCount").textContent=`${rows.length} di ${all.length} contratti`;
   $("cTable").tHead.innerHTML=`<tr>${CCOLS.map(([k,l])=>`<th class="${/^20|tcv/.test(k)?"num":""}" aria-sort="${k===cSortK?(cSortDir>0?"ascending":"descending"):"none"}"><button type="button" data-csort="${k}">${l}<span class="ar" aria-hidden="true">${k===cSortK?(cSortDir>0?" ▲":" ▼"):""}</span></button></th>`).join("")}</tr>`;
@@ -158,7 +159,7 @@ function renderClienti(){
   const t=st.q.toLowerCase();
   const rows=A.filter(a=>msPass(FIDS.clienti,a)&&(!t||[a.name,a.sub,a.prev,a.curr,a.future,a.note].join(" ").toLowerCase().includes(t)))
     .sort((x,y)=>(x.n||999)-(y.n||999)||String(x.name).localeCompare(y.name));
-  sortRows(rows,"clienti");drawSort("clienti",rows.length,A.length);
+  sortRows(rows,"clienti");SHOWN.clienti=rows;drawSort("clienti",rows.length,A.length);
   $("clr").hidden=!(anyF("clienti")||st.q);
   $("tb").innerHTML=rows.length?rows.map(a=>{const k=quad(a);return `<tr tabindex="0" data-id="${esc(a.id)}" class="${a.stato==="Chiuso"?"closed":""}">
     <td class="sm c-n">${esc(a.n||"")}</td><td class="c-name">${CS(a).length>1?`<button type="button" class="cexp" data-exp="${esc(a.id)}" aria-expanded="${cOpen.has(a.id)}" aria-label="${cOpen.has(a.id)?"Chiudi":"Apri"} i ${CS(a).length} contratti di ${esc(a.name)}">${cOpen.has(a.id)?"▾":"▸"}</button>`:""}<span class="nm">${esc(a.name)}</span>${CS(a).length>1?` <span class="ccount">${CS(a).length} contratti</span>`:""}${a.sub&&a.sub!=="-"&&a.sub!=="NA"?`<br><span class="sm">via ${esc(a.sub)}</span>`:""}</td>
@@ -404,6 +405,57 @@ function confirmBox({title,html,ok,danger}){
 function openPanel(id){closeAll(true);$(id).classList.add("open");$(id).setAttribute("aria-hidden","false");document.body.classList.add("open")}
 function closeAll(keepScrim){for(const d of document.querySelectorAll(".dr")){d.classList.remove("open");d.setAttribute("aria-hidden","true")}if(!keepScrim)document.body.classList.remove("open");editing=null;pEditing=null;lEditing=null}
 
+// ---------- Lista per Outlook ----------
+// Le mail dei contatti delle aziende in vista (filtri e ricerca compresi) arrivano alla mail di chi è entrato con
+// Microsoft, pronte da incollare in Ccn. Qui si contano soltanto: la lista vera la costruisce il server dai dati salvati.
+const SHOWN={lead:[],prospect:[],clienti:[]},OLK_L={lead:"Lead",prospect:"Prospect",clienti:"Clienti"};
+let olkKind="",olkMe="";
+const olkCts=x=>Array.isArray(x.contacts)?x.contacts:(x.contact||x.email)?[{name:x.contact||"",role:x.role||"",email:x.email||"",primary:true}]:[];
+function olkCount(items,mode){
+  const seen=new Set(),no=[];let n=0,dup=0,people=0;
+  for(const x of items)for(const c of olkCts(x).filter(c=>mode==="tutti"||c.primary)){people++;
+    if(!c.email){no.push(`${c.name||c.phone} – ${x.name}`);continue}
+    const k=c.email.toLowerCase();if(seen.has(k)){dup++;continue}seen.add(k);n++}
+  return {n,no,dup,people};
+}
+function olkFiltri(k){
+  const f=[];
+  if(k==="clienti"&&cView==="contratti"){if($("cYear").value)f.push(`contratti firmati nel ${$("cYear").value==="none"?"(senza data)":$("cYear").value}`)}
+  else f.push(...fpIds(k).filter(msActive).map(id=>`${MS[id].l}: ${msLabel(MS[id])}`));
+  const q=(k==="clienti"?st.q:k==="lead"?lst.q:pst.q).trim();if(q)f.push(`ricerca “${q}”`);
+  if(k==="prospect"){if(pArch)f.push("convertiti in cliente");if(pst.due)f.push("prossima azione scaduta");if(pst.special)f.push(pst.special==="late"?"chiusura scaduta":"senza data di chiusura")}
+  return f.join(" · ");
+}
+function olkSum(){
+  const items=SHOWN[olkKind],mode=$("olkB").querySelector("input[name=olkM]:checked")?.value||"tutti",c=olkCount(items,mode);
+  for(const o of $("olkB").querySelectorAll(".opt"))o.classList.toggle("on",o.querySelector("input").checked);
+  $("olkS").innerHTML=c.n?`<b>${c.n} ${c.n===1?"indirizzo":"indirizzi"}</b> nella lista`
+    +(c.no.length?`<br><span class="w">${c.no.length} ${c.no.length===1?"contatto senza mail non c'è":"contatti senza mail non ci sono"}</span> (${esc(c.no.slice(0,6).join(", "))}${c.no.length>6?"…":""})`:"")
+    +(c.dup?`<br>${c.dup} ${c.dup===1?"doppione tolto":"doppioni tolti"} (stessa mail)`:"")
+    :`<b>Nessun indirizzo</b>: ${items.length?"i contatti di queste aziende non hanno la mail.":"non ci sono aziende in vista."} Aggiungi le mail nella scheda Contatti o cambia i filtri.`;
+  $("olkSend").disabled=!c.n;
+}
+function olkOpen(k){
+  olkKind=k;const items=SHOWN[k],f=olkFiltri(k),a=olkCount(items,"principali"),b=olkCount(items,"tutti");
+  $("olkB").innerHTML=`<p class="sub">Da <b>${OLK_L[k]}</b> come li vedi ora: <b>${items.length} ${items.length===1?"azienda":"aziende"}</b> · ${f?esc(f):"senza filtri"}</p>
+    <fieldset><legend>Quali contatti</legend>
+    <label class="opt"><input type="radio" name="olkM" value="principali"><span>Solo il principale di ogni azienda<small>${a.people} ${a.people===1?"persona":"persone"}</small></span></label>
+    <label class="opt"><input type="radio" name="olkM" value="tutti" checked><span>Tutti i contatti<small>${b.people} ${b.people===1?"persona":"persone"}</small></span></label></fieldset>
+    <div class="sum" id="olkS"></div>
+    <fieldset><legend>Arriva a</legend><div class="to"><span>A:</span><b>${esc(olkMe)}</b><i>la tua mail</i></div>
+    <p class="sm">Nella mail trovi gli indirizzi da incollare in <b>Ccn</b> su Outlook, la tabella dei contatti e un file CSV per Excel.</p></fieldset>`;
+  $("olkMsg").textContent="";olkSum();$("olk").showModal();
+}
+document.addEventListener("click",e=>{const b=e.target.closest("[data-olk]");if(b)olkOpen(b.dataset.olk)});
+$("olkB").addEventListener("change",olkSum);
+$("olkSend").addEventListener("click",async()=>{
+  const mode=$("olkB").querySelector("input[name=olkM]:checked")?.value||"tutti";
+  $("olkSend").disabled=true;$("olkMsg").textContent="Invio…";
+  try{const r=await api("/api/backup?action=lista",{method:"POST",body:{kind:olkKind,ids:SHOWN[olkKind].map(x=>x.id),mode,filtri:olkFiltri(olkKind)}});
+    $("olk").close();toast(`Lista mandata a ${r.to}: ${r.sent} ${r.sent===1?"indirizzo":"indirizzi"}.`,false)}
+  catch(e){$("olkMsg").textContent=e.message;$("olkSend").disabled=false}
+});
+
 // ---------- Contatti: più persone per azienda (cliente, prospect, lead) ----------
 // Ogni pannello lavora su una copia dei contatti, salvata con il pulsante Salva del pannello.
 // In prospect e lead, Referente / Ruolo / Mail della scheda Dati sono il contatto principale.
@@ -626,7 +678,7 @@ function renderProspect(){
   const rows=P.filter(p=>conv(p)===pArch&&msPass(pArch?FIDS.prospect.filter(id=>id!=="pFase"):FIDS.prospect,p)
       &&(!pst.due||(isOpen(p)&&p.nextDate&&p.nextDate<t0))&&(!pst.special||(isOpen(p)&&(pst.special==="late"?!!p.closeDate&&p.closeDate<t0:!p.closeDate)))&&(!t||[p.name,p.contact,p.role,p.email,...(p.prodotti||[]),p.owner,p.nextAction,p.note,p.lostReason].join(" ").toLowerCase().includes(t)))
     .sort((x,y)=>(isOpen(y)-isOpen(x))||(isOpen(x)?((x.nextDate||"9999")<(y.nextDate||"9999")?-1:(x.nextDate||"9999")>(y.nextDate||"9999")?1:0):(y.updatedAt||0)-(x.updatedAt||0))||String(x.name).localeCompare(y.name));
-  sortRows(rows,"prospect");
+  sortRows(rows,"prospect");SHOWN.prospect=rows;
   $("pClr").hidden=!(anyF("prospect")||pst.due||pst.q||pst.special);
   $("pSpec").hidden=!pst.special;$("pSpec").textContent=pst.special==="late"?"Solo con chiusura scaduta ✕":"Solo senza data di chiusura ✕";
   $("ptb").innerHTML=rows.length?rows.map(p=>{const o=isOpen(p),late=o&&p.nextDate&&p.nextDate<t0,tod=o&&p.nextDate===t0;
@@ -826,7 +878,7 @@ function renderKanban(){
   $("board").hidden=$("kInfo").hidden=!kb;$("vProspect").classList.toggle("xl",!kb);$("pTable").hidden=$("pNote").hidden=kb;$("pPhases").hidden=kb||pArch;document.querySelector("#vProspect .k-seg").hidden=pArch;
   document.querySelectorAll("[data-view]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.view===pView)));
   if(!kb)return null;
-  const t0=today(),V=P.filter(p=>!conv(p)&&kVisible(p,t0));
+  const t0=today(),V=P.filter(p=>!conv(p)&&kVisible(p,t0));SHOWN.prospect=V;
   if(kDrag&&kDrag.on){kPending=true;return V.length}
   const sumV=L=>fmtK(r1(L.reduce((s,p)=>s+(Number(p.valore)||0),0))),sumW=L=>fmtK(r1(L.reduce((s,p)=>s+weighted(p),0)));
   let h=APERTE.map(f=>{
@@ -1166,7 +1218,7 @@ function renderLead(){
   const t=lst.q.toLowerCase();
   const rows=L.filter(x=>msPass(LMS,x)&&(!t||[x.name,x.contact,x.role,x.email,...(x.prodotti||[]),x.owner,x.note,x.lostReason].join(" ").toLowerCase().includes(t)))
     .sort((a,b)=>String(a.name).localeCompare(b.name,"it",{sensitivity:"base"})||String(a.contact).localeCompare(b.contact,"it"));
-  sortRows(rows,"lead");drawSort("lead",rows.length,L.length);
+  sortRows(rows,"lead");SHOWN.lead=rows;drawSort("lead",rows.length,L.length);
   $("lClr").hidden=!(anyF("lead")||lst.q);
   $("ltb").innerHTML=rows.length?rows.map(x=>`<tr tabindex="0" data-id="${esc(x.id)}" class="${x.stato==="Scartato"?"done":""}">
     <td class="c-ln"><span class="nm">${esc(x.name)}</span></td><td class="c-lc">${esc(x.contact)}</td><td class="sm c-lr">${esc(x.role)}</td>

@@ -7,6 +7,7 @@ const { accounts, prospects, leads, subscribers, budget } = require("../lib/stor
 const { legacyContracts, contactsOf } = require("../lib/validate");
 const { workbook } = require("../lib/xlsx");
 const { send, handler } = require("../lib/http");
+const { lista } = require("../lib/lista");
 
 const YEARS = ["2026", "2027", "2028", "2029"];
 const day = ms => (ms ? new Date(ms).toISOString().slice(0, 10) : "");
@@ -14,6 +15,8 @@ const yr = (rev, y) => { const v = rev && rev[y]; return Array.isArray(v) ? v.re
 const r1 = v => Math.round(v * 10) / 10;
 
 module.exports = handler(async (req, res) => {
+  // Lista per Outlook: qui dentro perché il piano Vercel ammette al massimo 12 funzioni in api/.
+  if (req.method === "POST" && new URL(req.url, "http://x").searchParams.get("action") === "lista") return lista(req, res);
   if (req.method !== "GET") return send(res, 405, { error: "Metodo non consentito." });
   const s = session(req);
   if (!s || !s.u) return send(res, 403, { error: "Il backup si scarica solo entrando con Microsoft." });
