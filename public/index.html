@@ -41,6 +41,7 @@
   <aside class="side" aria-label="Navigazione">
     <img class="logo-side" src="/techstar-logo.svg" alt="Techstar" width="1210" height="164">
     <img class="mark-side" src="/techstar-mark.svg" alt="Techstar" width="64" height="64">
+    <button type="button" class="gs" id="gsBtn" data-tip="Cerca ovunque" aria-label="Cerca ovunque: clienti, contratti, prospect, lead" aria-keyshortcuts="Control+K /"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><span class="lbl">Cerca ovunque…</span><kbd class="gsk">Ctrl K</kbd></button>
     <nav class="tabs" role="tablist" aria-label="Viste" aria-orientation="vertical">
       <button type="button" role="tab" id="tabTodo" data-tab="todo" data-tip="Da fare" aria-controls="vTodo"><span class="tic"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11l3 3 8-8"/><path d="M20 12v7a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h11"/></svg></span><span class="tl">Da fare</span><span class="ts">Da fare</span> <span class="tdn" id="nTodo"><b class="tu" id="nTodoU" title="Urgenti"></b><b class="ti2" id="nTodoI" title="Importanti"></b></span></button><span class="tgrp" aria-hidden="true">Percorso commerciale</span>
       <button type="button" role="tab" id="tabLead" data-tab="lead" data-tip="Lead" aria-controls="vLead"><span class="tic"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18l-7 8v6l-4-2v-4z"/></svg></span><span class="tl">Lead</span><span class="ts">Lead</span> <span class="tn" id="nLead"></span></button><span class="tar" data-step="qualifica" aria-hidden="true">›</span>
@@ -66,6 +67,7 @@
   </aside>
   <div class="ubar">
     <img class="logo-app" src="/techstar-logo.svg" alt="Techstar" width="1210" height="164">
+    <button type="button" class="gsm" id="gsMob" aria-label="Cerca ovunque: clienti, contratti, prospect, lead"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></button>
     <a class="udoc" href="https://techstarsrl.sharepoint.com/Area%20Marketing/Forms/AllItems.aspx" target="_blank" rel="noopener noreferrer" title="Documenti · Area Marketing (SharePoint)" aria-label="Documenti, Area Marketing su SharePoint (si apre in un'altra scheda)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></a>
     <details class="bell mbell" id="mBell" hidden><summary aria-label="Menzioni"><span class="bic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg><b class="bn" hidden></b></span></summary>
       <div class="bpop"><h4>Menzioni<button type="button" class="ball">Segna tutte lette</button></h4><ul></ul></div></details>
@@ -355,6 +357,11 @@
 </aside>
 
 <!-- Finestra di conferma (eliminazione, conversione) -->
+<dialog class="gp" id="gs" aria-label="Cerca ovunque">
+  <div class="gp-in"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="gsQ" type="search" autocomplete="off" spellcheck="false" placeholder="Cerca clienti, contratti, prospect, lead…" role="combobox" aria-expanded="true" aria-controls="gsL" aria-autocomplete="list" aria-label="Cerca ovunque"><button type="button" class="gp-x" id="gsX" aria-label="Chiudi la ricerca">Esc</button></div>
+  <div class="gp-b" id="gsL" role="listbox" aria-label="Risultati"></div>
+  <div class="gp-f"><span><kbd>↑</kbd> <kbd>↓</kbd> scegli</span><span><kbd>Invio</kbd> apri la scheda</span><span><kbd class="gsk">Ctrl K</kbd> o <kbd>/</kbd> da ogni pagina</span></div>
+</dialog>
 <dialog class="cfm" id="cfm" aria-labelledby="cfmT" aria-describedby="cfmX">
   <form method="dialog">
     <h2 id="cfmT"></h2>
