@@ -1928,4 +1928,56 @@ document.addEventListener("click",e=>{const d=$("tMeBox");if(d.open&&!d.contains
 document.addEventListener("keydown",e=>{const d=$("tMeBox");if(e.key==="Escape"&&d.open){d.open=false;d.querySelector("summary").focus()}});
 document.querySelector("#vTodo .k-seg").addEventListener("click",e=>{const b=e.target.closest("[data-tmine]");if(!b)return;tMine=b.dataset.tmine==="1";localStorage.setItem(T_MINE,tMine?"1":"0");renderTodo();if(tMine&&!tMe.length)$("tMeBox").open=true});
 let rzT;addEventListener("resize",()=>{clearTimeout(rzT);rzT=setTimeout(()=>{if(tab==="dashboard")renderDash()},150)});
+
+// ---------- ricerca globale (Ctrl K o /) ----------
+// Cerca in clienti, contratti, prospect e lead (archivio compreso): nel nome e nei referenti (nome, ruolo, email),
+// senza badare a maiuscole e accenti. Al massimo GS_MAX risultati per gruppo; Invio o clic apre la scheda.
+const GS_MAX=5,gsMac=/Mac|iPhone|iPad/.test(navigator.platform||"");
+const gsN=s=>String(s??"").split("").map(c=>c.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase()[0]||c).join("");
+function gsMark(s,q){s=String(s??"");const i=gsN(s).indexOf(q);return i<0?esc(s):esc(s.slice(0,i))+"<mark>"+esc(s.slice(i,i+q.length))+"</mark>"+esc(s.slice(i+q.length))}
+// 0 = il nome inizia con il testo, 1 = il nome lo contiene, 2 = lo contiene un referente; null = nessuna corrispondenza.
+function gsHit(x,q){const n=gsN(x.name);if(n.startsWith(q))return{r:0};if(n.includes(q))return{r:1};
+  const c=olkCts(x).find(c=>[c.name,c.role,c.email].some(v=>gsN(v).includes(q)));return c?{r:2,c}:null}
+const gsWho=h=>h.c?" · referente "+(h.c.name||h.c.email):"";
+const gsEur=c=>{let t=0,any=false;for(const y of cYears(c)){const v=cRev(c,y);if(v!=null){t+=v;any=true}}return any?" · "+numIt(Math.round(t*100000)/100)+" €":""};
+let gsRes=[],gsOn=0,gsBack=null;
+function gsFind(q){
+  const sort=(a,b)=>a.r-b.r||String(a.t).localeCompare(String(b.t),"it");
+  const cl=[],co=[],pr=[],le=[];
+  for(const a of A){const h=gsHit(a,q);
+    if(h)cl.push({r:h.r,t:a.name,ic:"🏢",s:`Cliente · ${a.stato||"Attivo"}${a.stato==="Chiuso"&&a.lostCause?" ("+a.lostCause+")":""} · owner ${a.curr||"TBD"}${gsWho(h)}`,go:()=>{setTab("clienti",true);openDr(a)}});
+    if(Array.isArray(a.contracts))for(const c of a.contracts){const n=gsN(c.name);if(n.includes(q))co.push({r:n.startsWith(q)?0:1,t:c.name||"Contratto",ic:"📄",s:`Contratto di ${a.name}${c.closeDate?" · firmato "+fmtDay(c.closeDate):""}${gsEur(c)}`,go:()=>{setTab("clienti",true);openDr(a,c.id)}})}}
+  for(const p of P){const h=gsHit(p,q);if(h)pr.push({r:h.r,t:p.name,ic:"📈",s:`Prospect · ${p.fase}${p.fase==="Perso"&&p.lostCause?" ("+p.lostCause+")":""}${p.convertedTo?" · in archivio":""}${p.valore!=null&&p.valore!==""?" · "+fmtK(p.valore)+" k€":""} · ${p.owner||"TBD"}${gsWho(h)}`,go:()=>{setTab("prospect",true);openPr(p)}})}
+  for(const x of L){const h=gsHit(x,q);if(h)le.push({r:h.r,t:x.name,ic:"🎯",s:`Lead · ${x.stato||"Da contattare"}${x.stato==="Non interessato"&&x.lostCause?" ("+x.lostCause+")":""} · ${x.owner||"TBD"}${gsWho(h)}`,go:()=>{setTab("lead",true);openLe(x)}})}
+  return [["Clienti",cl],["Contratti",co],["Prospect",pr],["Lead",le]].filter(g=>g[1].length).map(([h,R])=>[h,R.sort(sort)])}
+function gsDraw(){
+  const raw=$("gsQ").value.trim(),q=gsN(raw);gsRes=[];gsOn=0;
+  if(q.length<2){$("gsL").innerHTML=`<p class="gp-e">Scrivi almeno 2 lettere: cerco in clienti, contratti, prospect e lead, anche nei referenti e in archivio.</p>`;$("gsQ").removeAttribute("aria-activedescendant");return}
+  const G=gsFind(q);
+  $("gsL").innerHTML=G.map(([h,R])=>`<div role="group" aria-label="${h}"><h3 aria-hidden="true"><span>${h}</span><span>${R.length>GS_MAX?`${GS_MAX} di ${R.length}`:R.length}</span></h3>`
+    +R.slice(0,GS_MAX).map(r=>{const i=gsRes.push(r)-1;return `<div class="gp-r" role="option" id="gsR${i}" data-i="${i}" aria-selected="false"><span class="ic" aria-hidden="true">${r.ic}</span><span class="t"><b>${gsMark(r.t,q)}</b><small>${esc(r.s)}</small></span></div>`}).join("")+`</div>`).join("")
+    ||`<p class="gp-e">Nessun risultato per “${esc(raw)}”.</p>`;
+  gsSel(0)}
+function gsSel(i){if(!gsRes.length)return;gsOn=(i+gsRes.length)%gsRes.length;
+  for(const el of $("gsL").querySelectorAll(".gp-r")){const on=+el.dataset.i===gsOn;el.classList.toggle("on",on);el.setAttribute("aria-selected",on)}
+  const el=$("gsR"+gsOn);$("gsQ").setAttribute("aria-activedescendant",el.id);el.scrollIntoView({block:"nearest"})}
+function gsOpen(){if($("appView").hidden||$("gs").open)return;gsBack=document.activeElement;$("gs").showModal();$("gsQ").select();gsDraw()}
+function gsGo(i){const r=gsRes[i];if(!r)return;gsBack=null;$("gs").close();r.go()}
+for(const el of document.querySelectorAll(".gsk"))el.textContent=gsMac?"⌘ K":"Ctrl K";
+if(gsMac)$("gsBtn").setAttribute("aria-keyshortcuts","Meta+K /");
+$("gsBtn").addEventListener("click",gsOpen);$("gsMob").addEventListener("click",gsOpen);
+$("gsX").addEventListener("click",()=>$("gs").close());
+$("gs").addEventListener("close",()=>{if(gsBack&&gsBack.isConnected)gsBack.focus();gsBack=null});
+$("gs").addEventListener("click",e=>{if(e.target===$("gs"))$("gs").close()});
+$("gsQ").addEventListener("input",gsDraw);
+$("gsQ").addEventListener("keydown",e=>{
+  if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();gsSel(gsOn+(e.key==="ArrowDown"?1:-1))}
+  else if(e.key==="Enter"){e.preventDefault();gsGo(gsOn)}
+  else if(e.key==="Escape"){e.preventDefault();e.stopPropagation();$("gs").close()}});
+$("gsL").addEventListener("click",e=>{const r=e.target.closest(".gp-r");if(r)gsGo(+r.dataset.i)});
+$("gsL").addEventListener("mousemove",e=>{const r=e.target.closest(".gp-r");if(r&&+r.dataset.i!==gsOn)gsSel(+r.dataset.i)});
+document.addEventListener("keydown",e=>{
+  if(e.key.toLowerCase()==="k"&&(e.ctrlKey||e.metaKey)&&!e.altKey&&!e.shiftKey){if($("appView").hidden)return;e.preventDefault();if($("gs").open)$("gsQ").select();else if(!document.querySelector("dialog[open]"))gsOpen();return}
+  if(e.key==="/"&&!e.ctrlKey&&!e.metaKey&&!e.altKey){const t=e.target;if(t.closest&&t.closest("input,textarea,select,[contenteditable=''],[contenteditable=true]"))return;
+    if(document.querySelector("dialog[open]"))return;if(!$("appView").hidden){e.preventDefault();gsOpen()}}});
 }
