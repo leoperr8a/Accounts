@@ -254,6 +254,8 @@ h1{font-size:30px}.sub{font-size:13px}
 body.k-dragging,body.k-dragging *{cursor:grabbing!important}
 body.k-dragging .k-board{scroll-snap-type:none}
 .k-closed{display:grid;gap:10px}
+td.c-st .cz{display:block;font-size:12px;color:var(--mut)}
+#e_lostWrap{margin-bottom:14px}
 .k-board.lb{grid-template-columns:repeat(3,minmax(200px,1fr)) minmax(170px,.75fr)}
 .k-zone.ghost{background:var(--soft);color:var(--mut)}
 .k-card .ct{font-size:13px;margin-top:4px}

@@ -234,6 +234,7 @@
       <label class="f"><span>Future owner (3 mesi)</span><select id="e_future"></select></label>
       <label class="f"><span>Stato</span><select id="e_stato"></select></label>
     </div>
+    <div class="row2" id="e_lostWrap" hidden><label class="f"><span>Causa (chiuso)</span><select id="e_cause"></select></label><label class="f"><span>Dettagli (facoltativo)</span><input id="e_lost" maxlength="300" placeholder="es. referente uscito dall'azienda"></label></div>
     <div class="f" role="group" aria-labelledby="e_cL"><span id="e_cL">Contratti firmati · ricavi per anno (€) e data di firma</span>
       <div id="e_cs"></div>
       <button class="btn" type="button" id="e_cAdd">+ Aggiungi contratto</button>
@@ -267,7 +268,7 @@
     <label class="f"><span>Mail referente</span><input id="p_email" type="email" maxlength="120" placeholder="es. maria.rossi@azienda.it"></label>
     <div class="f"><span>Prodotto di interesse</span><div class="prods" id="pProds"></div><input id="p_prodAltro" maxlength="120" placeholder="Altro prodotto (testo libero, separati da virgola)"></div>
     <div class="f"><span>Fase</span><div class="pick pick3" id="pPick"></div></div>
-    <label class="f" id="p_lostWrap"><span>Motivo (perso)</span><input id="p_lost" maxlength="300" placeholder="es. budget, scelto un concorrente…"></label>
+    <div class="row2" id="p_lostWrap"><label class="f"><span>Causa (perso)</span><select id="p_cause"></select></label><label class="f"><span>Dettagli (facoltativo)</span><input id="p_lost" maxlength="300" placeholder="es. scelto il fornitore X"></label></div>
     <div class="row2">
       <label class="f"><span>Owner</span><select id="p_owner"></select></label>
       <label class="f"><span>Fonte</span><select id="p_fonte"></select></label>
@@ -311,7 +312,7 @@
     <label class="f"><span>Mail referente</span><input id="l_email" type="email" maxlength="120" placeholder="es. maria.rossi@azienda.it"></label>
     <div class="f"><span>Prodotto di interesse</span><div class="prods" id="lProds"></div><input id="l_prodAltro" maxlength="120" placeholder="Altro prodotto (testo libero, separati da virgola)"></div>
     <div class="f"><span>Stato</span><div class="pick pick3" id="lPick"></div></div>
-    <label class="f" id="l_lostWrap"><span>Motivo (non interessato)</span><input id="l_lost" maxlength="300" placeholder="es. non in target, nessun budget…"></label>
+    <div class="row2" id="l_lostWrap"><label class="f"><span>Causa (non interessato)</span><select id="l_cause"></select></label><label class="f"><span>Dettagli (facoltativo)</span><input id="l_lost" maxlength="300" placeholder="es. rimandato al 2028"></label></div>
     <div class="row2">
       <label class="f"><span>Owner</span><select id="l_owner"></select></label>
       <label class="f"><span>Fonte</span><select id="l_fonte"></select></label>
