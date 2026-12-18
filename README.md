@@ -88,6 +88,22 @@ Come funziona:
 - ogni notifica contiene i link "Gestisci preferenze" e "Non ricevere più queste notifiche", che funziona senza accedere al sito; Gmail e Outlook mostrano anche il loro pulsante "Annulla iscrizione";
 - dal pannello si vede chi è iscritto, a cosa, e si possono modificare le preferenze o rimuovere chiunque.
 
+### Report settimanale del venerdì
+
+Ogni venerdì verso le 9 (ora italiana) parte il **report della settimana** agli iscritti che hanno la casella
+"Report settimanale" (chi era già iscritto la trova spuntata e può toglierla). Contiene: pipeline aperta e pesata
+(con il confronto con il venerdì prima), contratti firmati, prospect e lead che si sono mossi, clienti chiusi,
+attività registrate per persona, Da fare e chiusure previste nei prossimi 7 giorni.
+
+Da attivare una volta su Vercel, **Settings → Environment Variables** (tipo Secret, ambiente Production):
+- `CRON_SECRET` = una stringa casuale lunga (almeno 32 caratteri; ad esempio generata da un gestore di password).
+  Vercel la manda da solo al report programmato: nessun altro può farlo partire.
+- consigliato: `APP_URL` = `https://techstar-accounts.vercel.app`, così i link nel report puntano sempre al sito giusto.
+
+Poi **Redeploy**. Gli orari sono in `vercel.json` (`crons`): due orari UTC, 7 e 8, perché l'ora legale sposta l'ora
+italiana; parte solo quello che cade alle 9 di Roma e una sola volta al giorno. Nel pannello 🔔 Notifiche ci sono
+**Anteprima** (il report che partirebbe adesso) e **Inviami una prova** (alla propria mail, per chi è entrato con Microsoft).
+
 ## Prova in locale
 
 Serve Node.js 20 o successivo, senza dipendenze da installare.

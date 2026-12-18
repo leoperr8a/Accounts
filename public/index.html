@@ -342,7 +342,7 @@
 <!-- Notifiche prospect -->
 <aside class="dr" id="nDr" aria-label="Notifiche prospect" aria-hidden="true">
   <h2>Notifiche</h2>
-  <p>Ricevi un'email quando cambia qualcosa nei prospect. Scegli tu per quali eventi e, per i cambi di fase, verso quali fasi.</p>
+  <p>Ricevi un'email quando cambia qualcosa nei prospect, e il venerdì il report della settimana. Scegli tu per quali eventi e, per i cambi di fase, verso quali fasi.</p>
   <p class="msg" id="nState" hidden></p>
   <p class="sm" id="nVia"></p>
   <form id="nForm" autocomplete="on">
@@ -351,6 +351,8 @@
     <p class="msg" id="nMsg"></p>
     <div class="acts"><button class="btn pri" type="submit" id="nSub">Iscrivimi</button><button class="btn" type="button" data-close>Chiudi</button></div>
   </form>
+  <div class="nwk"><b>Report settimanale</b><p class="sm">Ogni venerdì verso le 9 arriva a chi ha la casella "Report settimanale": numeri, movimenti della settimana, attività e scadenze dei prossimi 7 giorni.</p>
+    <div class="acts" style="position:static;background:none;padding:0"><a class="btn sm2" id="nWkPrev" href="/api/notify?action=weekly-preview" target="_blank" rel="noopener">Anteprima</a><button class="btn sm2" type="button" id="nWkTest">Inviami una prova</button></div></div>
   <p class="sm">Dopo l'iscrizione arriva un'email con il link per confermarla. Ogni notifica contiene i link per cambiare le preferenze o smettere di riceverle.</p>
   <h3>Iscritti</h3>
   <ul class="nlist" id="nList"></ul>

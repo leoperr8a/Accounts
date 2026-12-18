@@ -12,8 +12,14 @@
 // i filtri antivirus delle email aprono i link da soli e non devono iscrivere o disiscrivere nessuno.
 const { subscribers } = require("../lib/store");
 const { isLoggedIn } = require("../lib/auth");
+// Report del venerdì:
+//   GET  /api/notify?action=weekly          dal cron di Vercel, con Authorization: Bearer <CRON_SECRET>
+//   GET  /api/notify?action=weekly-preview  anteprima (serve l'accesso)
+//   POST /api/notify?action=weekly-test     prova alla propria mail Microsoft (serve l'accesso con Microsoft)
 const { send, body, handler } = require("../lib/http");
 const N = require("../lib/notify");
+const W = require("../lib/weekly");
+const { session, safeEqual } = require("../lib/auth");
 
 function page(res, code, title, html) {
   res.statusCode = code;
@@ -93,7 +99,36 @@ async function fromLink(req, res, qs) {
 
 module.exports = handler(async (req, res) => {
   const qs = new URL(req.url, "http://x").searchParams;
-  if (qs.get("action")) return fromLink(req, res, qs);
+  const action = qs.get("action") || "";
+  if (action === "weekly") {
+    const secret = process.env.CRON_SECRET;
+    if (!secret) return send(res, 503, { error: "CRON_SECRET non impostato su Vercel." });
+    if (!safeEqual(req.headers.authorization || "", "Bearer " + secret)) return send(res, 401, { error: "Non autorizzato." });
+    if (!N.enabled()) return send(res, 503, { error: "Invio email non configurato." });
+    return send(res, 200, await W.cron(req));
+  }
+  if (action.startsWith("weekly-")) {
+    if (!isLoggedIn(req)) return send(res, 401, { error: "Accesso richiesto." });
+    if (action === "weekly-preview" && req.method === "GET") {
+      res.statusCode = 200;
+      res.setHeader("Content-Type", "text/html; charset=utf-8");
+      res.setHeader("Cache-Control", "no-store");
+      res.setHeader("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'");
+      return res.end(await W.preview(req));
+    }
+    if (action === "weekly-test" && req.method === "POST") {
+      if (!String(req.headers["content-type"] || "").startsWith("application/json")) return send(res, 415, { error: "Content-Type non valido." });
+      if (!N.enabled()) return send(res, 503, { error: "Le notifiche non sono ancora attive: manca la configurazione dell'invio email su Vercel." });
+      const s = session(req), to = s && s.u && s.u.e ? String(s.u.e).toLowerCase() : "";
+      if (!to) return send(res, 400, { error: "Per ricevere la prova entra con Microsoft: il report va alla tua mail aziendale." });
+      N.normEmail(to);
+      const r = await W.run(req, { to });
+      if (r.failed) return send(res, 502, { error: "Non sono riuscito a inviare il report. Riprova più tardi." });
+      return send(res, 200, { ok: true, to });
+    }
+    return send(res, 405, { error: "Metodo non consentito." });
+  }
+  if (action) return fromLink(req, res, qs);
 
   // Da qui in poi: richieste dal sito, con accesso e JSON.
   if (!isLoggedIn(req)) return send(res, 401, { error: "Accesso richiesto." });

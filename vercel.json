@@ -1,6 +1,10 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "outputDirectory": "public",
+  "crons": [
+    { "path": "/api/notify?action=weekly", "schedule": "0 7 * * 5" },
+    { "path": "/api/notify?action=weekly", "schedule": "0 8 * * 5" }
+  ],
   "headers": [
     {
       "source": "/(.*)",

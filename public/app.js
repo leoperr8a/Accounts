@@ -978,6 +978,9 @@ $("nForm").addEventListener("submit",async e=>{
   catch(err){$("nMsg").textContent=err.message}
   finally{$("nSub").disabled=!(nInfo&&nInfo.enabled)}
 });
+$("nWkTest").addEventListener("click",async()=>{const b=$("nWkTest");b.disabled=true;$("nMsg").textContent="Invio del report di prova…";
+  try{const r=await api("/api/notify?action=weekly-test",{method:"POST",body:{}});$("nMsg").textContent=`Fatto: report di prova inviato a ${r.to}. Controlla la posta (anche lo spam).`}
+  catch(err){$("nMsg").textContent=err.message}finally{b.disabled=false}});
 $("nList").addEventListener("click",async e=>{
   const li=e.target.closest("[data-sub]");
   if(li&&e.target.closest("[data-pedit]")){
