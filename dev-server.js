@@ -7,7 +7,7 @@ const path = require("node:path");
 const routes = { "/api/login": require("./api/login"), "/api/logout": require("./api/logout"), "/api/me": require("./api/me"), "/api/sso": require("./api/sso"), "/api/accounts": require("./api/accounts"), "/api/prospects": require("./api/prospects"), "/api/leads": require("./api/leads"), "/api/notify": require("./api/notify"), "/api/budget": require("./api/budget"), "/api/backup": require("./api/backup"), "/api/online": require("./api/online"), "/api/mentions": require("./api/mentions") };
 const REWRITES = require("./vercel.json").rewrites.map(r => [new RegExp("^" + r.source.replace(/\(\.\*\)/g, ".*") + "$"), new URL(r.destination, "http://x").searchParams.get("r")]);
 const PUB = path.join(__dirname, "public");
-const TYPES = { ".html": "text/html; charset=utf-8", ".css": "text/css", ".js": "text/javascript", ".svg": "image/svg+xml" };
+const TYPES = { ".html": "text/html; charset=utf-8", ".css": "text/css", ".js": "text/javascript", ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon", ".webmanifest": "application/manifest+json" };
 http.createServer((req, res) => {
   const p = new URL(req.url, "http://x").pathname;
   // Come i "rewrites" di vercel.json (connettore Claude).
