@@ -40,15 +40,21 @@ function page(res, status, title, inner, cookies = []) {
   res.setHeader("Content-Type", "text/html; charset=utf-8");
   res.setHeader("Cache-Control", "no-store");
   // form-action: Chrome lo applica anche al redirect verso Claude dopo il "Consenti".
-  res.setHeader("Content-Security-Policy", "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; form-action 'self' https://claude.ai https://claude.com; frame-ancestors 'none'; base-uri 'none'");
+  res.setHeader("Content-Security-Policy", "default-src 'none'; img-src 'self'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; form-action 'self' https://claude.ai https://claude.com; frame-ancestors 'none'; base-uri 'none'");
   if (cookies.length) res.setHeader("Set-Cookie", cookies);
+  // Stessi caratteri, colori e pulsanti della pagina di accesso dell'app (public/style.css).
   res.end(`<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title>
-<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#f4f6fa;font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;color:#1c2333}
-.card{background:#fff;border:1px solid #e3e7ef;border-radius:14px;box-shadow:0 6px 24px rgba(20,30,60,.08);padding:28px 30px;max-width:440px;width:calc(100% - 40px);box-sizing:border-box}
-.logo{height:26px;display:block;margin-bottom:18px}h1{font-size:20px;margin:0 0 10px}p{margin:8px 0;color:#3a4256}.who{background:#f4f6fa;border-radius:8px;padding:8px 12px;margin:14px 0}
-ul{margin:8px 0 4px;padding-left:20px;color:#3a4256}li{margin:3px 0}.small{font-size:13px;color:#6b7385}.row{display:flex;gap:10px;justify-content:flex-end;margin-top:22px}
-button{font:inherit;font-weight:600;border-radius:8px;padding:9px 18px;cursor:pointer;border:1px solid #cfd5e1;background:#fff;color:#1c2333}button.ok{background:#1f4fd8;border-color:#1f4fd8;color:#fff}</style></head>
-<body><main class="card"><img class="logo" src="/techstar-logo.svg" alt="Techstar">${inner}</main></body></html>`);
+<link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" href="/techstar-mark.svg" type="image/svg+xml">
+<link href="https://fonts.googleapis.com/css2?family=Libre+Caslon+Text:wght@700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>:root{color-scheme:light dark;--bg:light-dark(#fff,#0d1416);--ink:light-dark(#14161a,#e7ecec);--mut:light-dark(#5d6670,#9aa7ab);--rule:light-dark(#e3e6e8,#22302f);--teal:light-dark(#0b5d63,#5cc3c9);--soft:light-dark(#f3f7f7,#122022)}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:20px;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif}
+main{width:min(400px,100%)}.logo{display:block;width:200px;height:auto;margin:0 0 28px}
+h1{font:700 30px/1.1 "Libre Caslon Text",Georgia,serif;margin:0 0 14px;text-wrap:balance}p{margin:8px 0;color:var(--mut)}
+.who{background:var(--soft);border:1px solid var(--rule);border-radius:8px;padding:10px 14px;margin:18px 0}.who strong{color:var(--ink);font-weight:600}.who .small{color:var(--mut)}
+ul{margin:6px 0 4px;padding-left:20px}li{margin:3px 0}.small{font-size:14px}.row{display:flex;gap:10px;margin-top:24px}
+button{flex:1;font:inherit;font-weight:500;min-height:44px;padding:0 18px;border-radius:8px;cursor:pointer;border:1px solid var(--rule);background:var(--bg);color:var(--ink)}
+button.ok{background:var(--teal);border-color:var(--teal);color:light-dark(#fff,#071012)}</style></head>
+<body><main><img class="logo" src="/techstar-logo.svg" alt="Techstar" width="1210" height="164">${inner}</main></body></html>`);
 }
 const errorPage = (res, msg, cookies) => page(res, 400, "Connettore Claude", `<h1>Collegamento non riuscito</h1><p>${esc(msg)}</p><p class="small">Chiudi questa finestra e riprova da Claude: Impostazioni → Connettori → Techstar Portfolio → Connetti.</p>`, cookies);
 
