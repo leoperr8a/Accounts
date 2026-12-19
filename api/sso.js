@@ -3,11 +3,18 @@
 //   GET /api/sso                 → manda alla pagina di accesso Microsoft
 //   GET /api/sso?code=…&state=…  → ritorno da Microsoft: controlla, apre la sessione e torna all'app
 // Gli errori tornano alla pagina di accesso come /?sso=<codice> (annullato, scaduto, dominio, errore, spento).
+//
+// Qui passa anche il connettore Claude (lib/oauth.js, lib/mcp.js), per non superare le 12 funzioni di Vercel:
+// vercel.json riscrive /mcp, /.well-known/oauth-*, /oauth/* verso /api/sso?r=…
+// /oauth/authorize passa sempre dall'accesso Microsoft (il cookie dell'app è SameSite=Strict e non arriva
+// da claude.ai); al ritorno, invece di aprire la sessione, mostra la pagina "Consenti a Claude".
 const { makeCookie, seal, unseal, readCookie } = require("../lib/auth");
 const sso = require("../lib/sso");
-const { handler } = require("../lib/http");
+const O = require("../lib/oauth");
+const mcp = require("../lib/mcp");
+const { handler, send } = require("../lib/http");
 
-const TX_MIN = 10;
+const TX_MIN = 10, CONSENT_MIN = 10;
 function origin(req) {
   const host = req.headers["x-forwarded-host"] || req.headers.host;
   const local = /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(host);
@@ -26,7 +33,100 @@ function go(res, url, cookies = []) {
   res.end();
 }
 
-module.exports = handler(async (req, res) => {
+// ---- Connettore Claude ----
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+function page(res, status, title, inner, cookies = []) {
+  res.statusCode = status;
+  res.setHeader("Content-Type", "text/html; charset=utf-8");
+  res.setHeader("Cache-Control", "no-store");
+  // form-action: Chrome lo applica anche al redirect verso Claude dopo il "Consenti".
+  res.setHeader("Content-Security-Policy", "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; form-action 'self' https://claude.ai https://claude.com; frame-ancestors 'none'; base-uri 'none'");
+  if (cookies.length) res.setHeader("Set-Cookie", cookies);
+  res.end(`<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title>
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#f4f6fa;font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;color:#1c2333}
+.card{background:#fff;border:1px solid #e3e7ef;border-radius:14px;box-shadow:0 6px 24px rgba(20,30,60,.08);padding:28px 30px;max-width:440px;width:calc(100% - 40px);box-sizing:border-box}
+.logo{height:26px;display:block;margin-bottom:18px}h1{font-size:20px;margin:0 0 10px}p{margin:8px 0;color:#3a4256}.who{background:#f4f6fa;border-radius:8px;padding:8px 12px;margin:14px 0}
+ul{margin:8px 0 4px;padding-left:20px;color:#3a4256}li{margin:3px 0}.small{font-size:13px;color:#6b7385}.row{display:flex;gap:10px;justify-content:flex-end;margin-top:22px}
+button{font:inherit;font-weight:600;border-radius:8px;padding:9px 18px;cursor:pointer;border:1px solid #cfd5e1;background:#fff;color:#1c2333}button.ok{background:#1f4fd8;border-color:#1f4fd8;color:#fff}</style></head>
+<body><main class="card"><img class="logo" src="/techstar-logo.svg" alt="Techstar">${inner}</main></body></html>`);
+}
+const errorPage = (res, msg, cookies) => page(res, 400, "Connettore Claude", `<h1>Collegamento non riuscito</h1><p>${esc(msg)}</p><p class="small">Chiudi questa finestra e riprova da Claude: Impostazioni → Connettori → Techstar Portfolio → Connetti.</p>`, cookies);
+
+function consentPage(res, p, cookies) {
+  page(res, 200, "Consenti a Claude", `<h1>Consenti a Claude l'accesso al Portfolio</h1>
+<div class="who"><strong>${esc(p.u.n || p.u.e)}</strong><br><span class="small">${esc(p.u.e)}</span></div>
+<p>Claude${p.cn && p.cn !== "Claude" ? ` (${esc(p.cn)})` : ""} potrà, a tuo nome:</p>
+<ul><li>leggere e cercare clienti, contratti, prospect e lead</li><li>leggere attività, Da fare e referenti</li></ul>
+<p class="small">Ogni operazione la chiedi tu in chat. L'accesso dura finché resti collegato (al massimo 90 giorni, poi ricolleghi); puoi toglierlo da Claude in qualsiasi momento.</p>
+<form method="post" action="/api/sso?r=consent"><input type="hidden" name="p" value="${esc(seal(p))}">
+<div class="row"><button name="ok" value="0">Annulla</button><button class="ok" name="ok" value="1">Consenti</button></div></form>`, cookies);
+}
+
+// Corpo della richiesta: su Vercel arriva già letto in req.body (JSON o form), in locale va letto dallo stream.
+async function readBody(req) {
+  let v;
+  try { v = req.body; } catch { return { bad: true }; } // Vercel: JSON non valido
+  if (v === undefined) {
+    const chunks = []; let size = 0;
+    for await (const c of req) { size += c.length; if (size > 100_000) return { bad: true }; chunks.push(c); }
+    v = Buffer.concat(chunks).toString("utf8");
+  }
+  if (Buffer.isBuffer(v)) v = v.toString("utf8");
+  if (typeof v !== "string") return { value: v || {} };
+  const ct = String(req.headers["content-type"] || "");
+  if (ct.startsWith("application/x-www-form-urlencoded")) return { value: Object.fromEntries(new URLSearchParams(v)) };
+  try { return { value: v ? JSON.parse(v) : {} }; } catch { return { bad: true }; }
+}
+const oauthErr = (res, e) => send(res, e.status || 400, { error: e.oauth || "invalid_request", error_description: e.message });
+
+async function connector(r, req, res, cfg) {
+  const o = O.origin(req);
+  if (r === "prm") return send(res, 200, O.resourceMeta(o), { "Access-Control-Allow-Origin": "*" });
+  if (r === "asm") return send(res, 200, O.serverMeta(o), { "Access-Control-Allow-Origin": "*" });
+  if (r === "mcp") { const b = req.method === "POST" ? await readBody(req) : {}; return mcp.handle(req, res, b.bad ? undefined : b.value); }
+  if (r === "register" || r === "token") {
+    if (req.method !== "POST") return send(res, 405, { error: "invalid_request", error_description: "Usa POST." });
+    const b = await readBody(req);
+    if (b.bad) return send(res, 400, { error: "invalid_request", error_description: "Corpo non valido." });
+    try { return r === "register" ? send(res, 201, await O.register(b.value)) : send(res, 200, await O.token(b.value), { Pragma: "no-cache" }); }
+    catch (e) { if (!e.oauth) throw e; return oauthErr(res, e); }
+  }
+  if (r === "authorize") {
+    if (!cfg) return errorPage(res, "L'accesso con Microsoft non è attivo su questo sito.");
+    let a;
+    try { a = await O.checkAuthorize(new URL(req.url, "http://x").searchParams); }
+    catch (e) { if (!e.oauth) throw e; return errorPage(res, e.message); }
+    if (a.error) return go(res, O.redirectWith(a.ru, { error: a.error, state: a.st }));
+    const tx = sso.newTx(), oa = { cid: a.cid, ru: a.ru, st: a.st, cc: a.cc, cn: a.cn };
+    return go(res, sso.authorizeUrl(cfg, `${origin(req)}/api/sso`, tx), [txCookie(req, seal({ ...tx, t: "tx", oa, exp: Date.now() + TX_MIN * 60_000 }), TX_MIN * 60)]);
+  }
+  if (r === "consent") {
+    if (req.method !== "POST") return errorPage(res, "Richiesta non valida.");
+    const og = req.headers.origin;
+    if (og && og !== "null" && og !== origin(req) && og !== o) return errorPage(res, "Richiesta non valida.");
+    const b = await readBody(req), p = b.value && unseal(b.value.p);
+    if (!p || p.t !== "consent" || !p.u) return errorPage(res, "La pagina è scaduta.");
+    if (b.value.ok !== "1") return go(res, O.redirectWith(p.ru, { error: "access_denied", state: p.st }));
+    const code = await O.issueCode(p, p.u);
+    console.log("Connettore Claude collegato:", p.u.e);
+    return go(res, O.redirectWith(p.ru, { code, state: p.st }));
+  }
+  return send(res, 404, { error: "Non trovato." });
+}
+// Ritorno da Microsoft per il connettore: pagina "Consenti" oppure errore verso Claude.
+async function connectorReturn(req, res, cfg, q, tx, clear, redirectUri) {
+  const oa = tx.oa;
+  if (q.has("error")) return go(res, O.redirectWith(oa.ru, { error: "access_denied", state: oa.st }), [clear]);
+  try {
+    const user = await sso.verify(cfg, await sso.redeem(cfg, redirectUri, q.get("code"), tx), tx);
+    consentPage(res, { t: "consent", ...oa, u: { n: user.name, e: user.email }, exp: Date.now() + CONSENT_MIN * 60_000 }, [clear]);
+  } catch (e) {
+    console.error("SSO Microsoft (connettore):", e.message);
+    errorPage(res, e.code === "dominio" ? "Serve un account Microsoft Techstar." : "Accesso Microsoft non riuscito.", [clear]);
+  }
+}
+
+const app = handler(async (req, res) => {
   const cfg = sso.config();
   const q = new URL(req.url, "http://x").searchParams;
   if (!cfg) return go(res, "/?sso=spento");
@@ -34,11 +134,12 @@ module.exports = handler(async (req, res) => {
 
   if (!q.has("code") && !q.has("error")) {
     const tx = sso.newTx();
-    return go(res, sso.authorizeUrl(cfg, redirectUri, tx), [txCookie(req, seal({ ...tx, exp: Date.now() + TX_MIN * 60_000 }), TX_MIN * 60)]);
+    return go(res, sso.authorizeUrl(cfg, redirectUri, tx), [txCookie(req, seal({ ...tx, t: "tx", exp: Date.now() + TX_MIN * 60_000 }), TX_MIN * 60)]);
   }
 
   const clear = txCookie(req, "", 0);
   const tx = unseal(readCookie(req, "sso_tx"));
+  if (tx && tx.oa && q.get("state") === tx.state) return connectorReturn(req, res, cfg, q, tx, clear, redirectUri);
   if (q.has("error")) {
     const e = q.get("error");
     if (e !== "access_denied") console.error("SSO Microsoft:", e, String(q.get("error_description") || "").split("\n")[0]);
@@ -53,3 +154,7 @@ module.exports = handler(async (req, res) => {
     go(res, `/?sso=${e.code || "errore"}`, [clear]);
   }
 }, { auth: false });
+
+// Le richieste del connettore non passano dal controllo CSRF dell'app (token e form non sono JSON).
+const conn = handler((req, res) => connector(new URL(req.url, "http://x").searchParams.get("r"), req, res, sso.config()), { auth: false, csrf: false });
+module.exports = (req, res) => new URL(req.url, "http://x").searchParams.has("r") ? conn(req, res) : app(req, res);

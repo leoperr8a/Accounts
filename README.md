@@ -104,6 +104,27 @@ Poi **Redeploy**. Gli orari sono in `vercel.json` (`crons`): due orari UTC, 7 e 
 italiana; parte solo quello che cade alle 9 di Roma e una sola volta al giorno. Nel pannello 🔔 Notifiche ci sono
 **Anteprima** (il report che partirebbe adesso) e **Inviami una prova** (alla propria mail, per chi è entrato con Microsoft).
 
+## Claude: connettore "Techstar Portfolio" (piano Team)
+
+Con il connettore, Claude su claude.ai (piano Team Techstar) può leggere il Portfolio dentro una chat:
+"com'è messa Zeta Energia?", "cosa ho in scadenza questa settimana?", "pipeline di Luca per fase".
+Per ora **solo lettura** (cerca, scheda, elenco con filtri, Da fare, riepilogo); niente da installare né chiavi API.
+
+**Una volta sola, chi è Owner del workspace Claude Techstar:**
+claude.ai → **Impostazioni dell'organizzazione → Connettori → Aggiungi → Personalizzato → Web**,
+nome `Techstar Portfolio`, URL `https://techstar-accounts.vercel.app/mcp`, senza client ID né segreto
+(Claude si registra da solo). Nessun cambiamento in Entra ID: l'accesso usa lo stesso indirizzo di ritorno dell'SSO (`/api/sso`).
+
+**Ogni collega, una volta:** claude.ai → Impostazioni → Connettori → Techstar Portfolio → **Connetti** →
+accesso Microsoft Techstar → **Consenti**. Poi, in una chat, "+" → Connettori → attiva Techstar Portfolio.
+Claude chiede conferma prima di usare il connettore ("Consenti una volta / sempre").
+
+Come funziona: il sito fa da server OAuth 2.1 (PKCE, registrazione automatica solo per i ritorni di claude.ai)
+e da server MCP su `/mcp` (`lib/oauth.js`, `lib/mcp.js`, passano da `api/sso.js` per il limite di 12 funzioni).
+Claude riceve un token di 1 ora che si rinnova da solo fino a 90 giorni dall'accesso; vale solo per `/mcp`, non per
+il sito. Per togliere l'accesso a tutti subito basta cambiare `SESSION_SECRET` su Vercel (chiude anche le sessioni del sito).
+Consigliato `APP_URL` = `https://techstar-accounts.vercel.app`.
+
 ## Prova in locale
 
 Serve Node.js 20 o successivo, senza dipendenze da installare.
@@ -120,7 +141,7 @@ Per lavorare sui dati veri, copia in locale `KV_REST_API_URL` e `KV_REST_API_TOK
 
 ```
 public/            la pagina (index.html, style.css, app.js) e il logo Techstar (techstar-logo.svg, icona techstar-mark.svg)
-api/               funzioni Vercel: login, logout, me, accounts, prospects, leads, notify, budget
+api/               funzioni Vercel: login, logout, me, accounts, prospects, leads, notify, budget; sso.js serve anche il connettore Claude (/mcp, /oauth/*)
 lib/               accesso (cookie firmato), archivio Redis, controlli sui dati, notifiche email, dati iniziali
 dev-server.js      server per la prova in locale
 vercel.json        configurazione Vercel
