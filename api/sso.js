@@ -62,7 +62,8 @@ function consentPage(res, p, cookies) {
   page(res, 200, "Consenti a Claude", `<h1>Consenti a Claude l'accesso al Portfolio</h1>
 <div class="who"><strong>${esc(p.u.n || p.u.e)}</strong><br><span class="small">${esc(p.u.e)}</span></div>
 <p>Claude${p.cn && p.cn !== "Claude" ? ` (${esc(p.cn)})` : ""} potrà, a tuo nome:</p>
-<ul><li>leggere e cercare clienti, contratti, prospect e lead</li><li>leggere attività, Da fare e referenti</li></ul>
+<ul><li>leggere e cercare clienti, contratti, prospect e lead</li><li>leggere attività, Da fare e referenti</li><li>registrare attività e Da fare, aggiungere o aggiornare referenti</li><li>creare lead e prospect, aggiornarne fase e dati, aggiornare i dati dei clienti</li></ul>
+<p class="sub">Niente si può cancellare. Ogni modifica è firmata "via Claude" e resta nelle Modifiche della scheda.</p>
 <p class="small">Ogni operazione la chiedi tu in chat. L'accesso dura finché resti collegato (al massimo 90 giorni, poi ricolleghi); puoi toglierlo da Claude in qualsiasi momento.</p>
 <form method="post" action="/api/sso?r=consent"><input type="hidden" name="p" value="${esc(seal(p))}">
 <div class="row"><button name="ok" value="0">Annulla</button><button class="ok" name="ok" value="1">Consenti</button></div></form>`, cookies);

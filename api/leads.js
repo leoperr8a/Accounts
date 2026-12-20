@@ -98,22 +98,26 @@ module.exports = handler(async (req, res) => {
     return send(res, 200, { ok: true, updatedAt: d.updatedAt });
   }
 
-  if (req.method === "POST" && old && action === "convert") {
-    // Stessi campi, stessi nomi: il prospect nasce in fase Qualificato con tutto quello che c'era nel lead.
-    const p = cleanProspect({
-      name: old.name, contacts: contactsOf(old), prodotti: old.prodotti,
-      owner: old.owner, fonte: old.fonte, fase: "Qualificato", note: old.note,
-    });
-    p.createdAt = p.updatedAt = Date.now();
-    p.fromLead = id;
-    const pid = newId("p");
-    await prospects.save(pid, p);
-    await leads.remove(id);
-    await acts.moveAll("lead", id, "prospect", pid);
-    await acts.logSys("prospect", pid, `Creato dal lead "${old.name}"${old.fonte ? ` (fonte ${old.fonte})` : ""}`, session(req));
-    await acts.syncProspect(pid);
-    await notifyProspect(req, { type: "create", prospect: p });
-    return send(res, 201, { prospectId: pid });
-  }
+  if (req.method === "POST" && old && action === "convert") return send(res, 201, { prospectId: await convertLead(req, id, old) });
   send(res, 405, { error: "Metodo non consentito." });
 });
+
+// Lead qualificato → prospect (dalla pagina e dal connettore Claude). Stessi campi, stessi nomi: il prospect nasce
+// in fase Qualificato con tutto quello che c'era nel lead, che passa al prospect insieme alle sue attività.
+async function convertLead(req, id, old) {
+  const p = cleanProspect({
+    name: old.name, contacts: contactsOf(old), prodotti: old.prodotti,
+    owner: old.owner, fonte: old.fonte, fase: "Qualificato", note: old.note,
+  });
+  p.createdAt = p.updatedAt = Date.now();
+  p.fromLead = id;
+  const pid = newId("p");
+  await prospects.save(pid, p);
+  await leads.remove(id);
+  await acts.moveAll("lead", id, "prospect", pid);
+  await acts.logSys("prospect", pid, `Creato dal lead "${old.name}"${old.fonte ? ` (fonte ${old.fonte})` : ""}`, session(req));
+  await acts.syncProspect(pid);
+  await notifyProspect(req, { type: "create", prospect: p });
+  return pid;
+}
+module.exports.convertLead = convertLead;
