@@ -106,9 +106,18 @@ italiana; parte solo quello che cade alle 9 di Roma e una sola volta al giorno. 
 
 ## Claude: connettore "Techstar Portfolio" (piano Team)
 
-Con il connettore, Claude su claude.ai (piano Team Techstar) può leggere il Portfolio dentro una chat:
-"com'è messa Zeta Energia?", "cosa ho in scadenza questa settimana?", "pipeline di Luca per fase".
-Per ora **solo lettura** (cerca, scheda, elenco con filtri, Da fare, riepilogo); niente da installare né chiavi API.
+Con il connettore, Claude su claude.ai (piano Team Techstar) legge e aggiorna il Portfolio dentro una chat:
+"com'è messa Zeta Energia?", "cosa ho in scadenza questa settimana?", "pipeline di Luca per fase",
+oppure, incollando una mail o gli appunti di una call, "registra l'incontro e metti come prossima azione la proposta entro il 10".
+Niente da installare né chiavi API.
+
+- **Lettura**: cerca, scheda, elenco con filtri, Da fare, riepilogo.
+- **Scrittura**: registra attività (chiamata, incontro, mail, nota), aggiungi e completa Da fare, aggiungi o aggiorna referenti,
+  crea lead e prospect (prima controlla i nomi simili), aggiorna lead (stato, qualifica → prospect), prospect (fase, valore,
+  probabilità, chiusura) e clienti (stato, owner, quadrante target).
+- **Non si può cancellare niente**: non esiste uno strumento che cancella; i campi lasciati vuoti restano com'erano,
+  le note si aggiungono in fondo, i referenti si aggiungono o si aggiornano ma non si tolgono, contratti e ricavi non si toccano.
+  Ogni modifica è firmata "Nome · via Claude", va nelle Modifiche della scheda e manda le stesse notifiche e @menzioni della pagina.
 
 **Una volta sola, chi è Owner del workspace Claude Techstar:**
 claude.ai → **Impostazioni dell'organizzazione → Connettori → Aggiungi → Personalizzato → Web**,
