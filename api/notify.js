@@ -27,10 +27,10 @@ function page(res, code, title, html) {
   res.setHeader("Cache-Control", "no-store");
   res.setHeader("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'");
   res.end(`<!DOCTYPE html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title>
-<style>body{margin:0;font:16px/1.5 system-ui,sans-serif;background:#f3f7f7;color:#14161a;display:grid;place-items:center;min-height:100vh;padding:16px;box-sizing:border-box}
+<style>body{margin:0;font:16px/1.5 system-ui,sans-serif;background:#F7F9FC;color:#14263D;display:grid;place-items:center;min-height:100vh;padding:16px;box-sizing:border-box}
 main{background:#fff;border-radius:14px;padding:28px;max-width:440px}fieldset{border:0;padding:0;margin:0 0 16px}legend{font-weight:600;margin-bottom:6px}
-label{display:flex;gap:8px;align-items:center;padding:4px 0}.sub{margin-left:26px}h1{font-size:22px;margin:0 0 10px}p{color:#5d6670}
-button{font:inherit;font-weight:600;border:0;border-radius:8px;padding:12px 20px;background:#0b5d63;color:#fff;cursor:pointer}a{color:#0b5d63}</style></head>
+label{display:flex;gap:8px;align-items:center;padding:4px 0}.sub{margin-left:26px}h1{font-size:22px;margin:0 0 10px}p{color:#526477}
+button{font:inherit;font-weight:600;border:0;border-radius:999px;padding:12px 20px;background:#2A47C6;color:#fff;cursor:pointer}a{color:#2A47C6}</style></head>
 <body><main><h1>${title}</h1>${html}</main></body></html>`);
 }
 const escH = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));

@@ -45,15 +45,15 @@ function page(res, status, title, inner, cookies = []) {
   // Stessi caratteri, colori e pulsanti della pagina di accesso dell'app (public/style.css).
   res.end(`<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title>
 <link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" href="/techstar-mark.svg" type="image/svg+xml">
-<link href="https://fonts.googleapis.com/css2?family=Libre+Caslon+Text:wght@700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-<style>:root{color-scheme:light dark;--bg:light-dark(#fff,#0d1416);--ink:light-dark(#14161a,#e7ecec);--mut:light-dark(#5d6670,#9aa7ab);--rule:light-dark(#e3e6e8,#22302f);--teal:light-dark(#0b5d63,#5cc3c9);--soft:light-dark(#f3f7f7,#122022)}
-*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:20px;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif}
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600&family=Plus+Jakarta+Sans:wght@800&display=swap" rel="stylesheet">
+<style>:root{color-scheme:light dark;--bg:light-dark(#F7F9FC,#0b1430);--ink:light-dark(#14263D,#E9F0F7);--mut:light-dark(#526477,#9FB3C8);--rule:light-dark(#DCE5EF,#22324d);--teal:light-dark(#2A47C6,#9AAEF2);--soft:light-dark(#fff,#0f1a2e)}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:20px;background:var(--bg);color:var(--ink);font:16px/1.5 "Hanken Grotesk",system-ui,sans-serif}
 main{width:min(400px,100%)}.logo{display:block;width:200px;height:auto;margin:0 0 28px}
-h1{font:700 30px/1.1 "Libre Caslon Text",Georgia,serif;margin:0 0 14px;text-wrap:balance}p{margin:8px 0;color:var(--mut)}
+h1{font:800 30px/1.1 "Plus Jakarta Sans","Hanken Grotesk",system-ui,sans-serif;letter-spacing:-.03em;margin:0 0 14px;text-wrap:balance}p{margin:8px 0;color:var(--mut)}
 .who{background:var(--soft);border:1px solid var(--rule);border-radius:8px;padding:10px 14px;margin:18px 0}.who strong{color:var(--ink);font-weight:600}.who .small{color:var(--mut)}
 ul{margin:6px 0 4px;padding-left:20px}li{margin:3px 0}.small{font-size:14px}.row{display:flex;gap:10px;margin-top:24px}
-button{flex:1;font:inherit;font-weight:500;min-height:44px;padding:0 18px;border-radius:8px;cursor:pointer;border:1px solid var(--rule);background:var(--bg);color:var(--ink)}
-button.ok{background:var(--teal);border-color:var(--teal);color:light-dark(#fff,#071012)}</style></head>
+button{flex:1;font:inherit;font-weight:600;min-height:44px;padding:0 18px;border-radius:999px;cursor:pointer;border:1px solid var(--rule);background:var(--soft);color:var(--ink)}
+button.ok{background:var(--teal);border-color:var(--teal);color:light-dark(#fff,#0b1430)}</style></head>
 <body><main><img class="logo" src="/techstar-logo.svg" alt="Techstar" width="1210" height="164">${inner}</main></body></html>`);
 }
 const errorPage = (res, msg, cookies) => page(res, 400, "Connettore Claude", `<h1>Collegamento non riuscito</h1><p>${esc(msg)}</p><p class="small">Chiudi questa finestra e riprova da Claude: Impostazioni → Connettori → Techstar Portfolio → Connetti.</p>`, cookies);

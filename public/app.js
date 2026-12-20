@@ -481,7 +481,7 @@ $("olkSend").addEventListener("click",async()=>{
 // ---------- Contatti: più persone per azienda (cliente, prospect, lead) ----------
 // Ogni pannello lavora su una copia dei contatti, salvata con il pulsante Salva del pannello.
 // In prospect e lead, Referente / Ruolo / Mail della scheda Dati sono il contatto principale.
-const CC_COL=["#1d6fb8","#7a4fb3","#c2571a","#2f855a","#b83280","#0b5d63"];
+const CC_COL=["#2A47C6","#7a4fb3","#c2571a","#2f855a","#b83280","#14263D"];
 const ccOk=e=>!e||/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e);
 function ctBox(pfx,legacy){
   const tabs=$(pfx+"Tabs"),form=tabs.closest("form"),box=$(pfx+"Ct");
@@ -1778,7 +1778,7 @@ $("imp").addEventListener("drop",e=>{e.preventDefault();const f=e.dataTransfer.f
 // ---------- Online ora ----------
 // Colleghi entrati con Microsoft che hanno la pagina aperta (visti negli ultimi 2 minuti), solo nome.
 // Arriva con il caricamento dei dati ogni 15 secondi. Nessuno online: il riquadro non compare.
-const ONL_COL=["#0b5d63","#7a4fb3","#c2571a","#1d6fb8","#a23b72","#4d7c0f","#b45309","#475569"];
+const ONL_COL=["#2A47C6","#7a4fb3","#c2571a","#1d6fb8","#a23b72","#4d7c0f","#b45309","#475569"];
 const onlCol=n=>{let h=0;for(const c of n)h=(h*31+c.charCodeAt(0))>>>0;return ONL_COL[h%ONL_COL.length]};
 const onlIni=n=>(String(n).split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0]).join("")||"?").toUpperCase();
 function renderOnline(us){
