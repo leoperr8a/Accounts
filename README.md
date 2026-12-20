@@ -118,6 +118,8 @@ Niente da installare né chiavi API.
 - **Non si può cancellare niente**: non esiste uno strumento che cancella; i campi lasciati vuoti restano com'erano,
   le note si aggiungono in fondo, i referenti si aggiungono o si aggiornano ma non si tolgono, contratti e ricavi non si toccano.
   Ogni modifica è firmata "Nome · via Claude", va nelle Modifiche della scheda e manda le stesse notifiche e @menzioni della pagina.
+- **Prima conferma, poi scrive**: per ogni scrittura Claude mostra prima un'anteprima (cosa cambia, prima → dopo) e scrive
+  solo dopo il tuo sì in chat; il Portfolio accetta solo una scrittura identica all'anteprima confermata.
 
 **Una volta sola, chi è Owner del workspace Claude Techstar:**
 claude.ai → **Impostazioni dell'organizzazione → Connettori → Aggiungi → Personalizzato → Web**,
