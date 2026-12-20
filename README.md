@@ -1,4 +1,4 @@
-# Techstar · Account Portfolio Review
+# Techstar Portfolio
 
 La pagina dell'artifact "Techstar Account Portfolio" (matrice Value Realization × Expansion Potential),
 pubblicata su **Vercel** con:
@@ -74,7 +74,7 @@ Finché non è configurato, il pannello 🔔 Notifiche avvisa che il servizio no
 2. Chiedi anche quale **indirizzo mittente** si può usare (es. `notifiche@techstar.it`): deve essere del dominio autorizzato su SendGrid.
 3. Su Vercel, **Settings → Environment Variables** (tipo Secret, ambienti Production e Preview):
    - `SENDGRID_API_KEY` = la chiave
-   - `NOTIFY_FROM` = `Account Portfolio <notifiche@techstar.it>` (con l'indirizzo concordato)
+   - `NOTIFY_FROM` = `Techstar Portfolio <notifiche@techstar.it>` (con l'indirizzo concordato)
    - facoltativo: `APP_URL` = l'indirizzo del sito (es. `https://techstar-accounts.vercel.app`), usato nei link delle email;
      senza, si usa l'indirizzo da cui è stata fatta la modifica.
    - se c'era `RESEND_API_KEY`, eliminala: non serve più.

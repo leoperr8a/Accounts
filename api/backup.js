@@ -28,7 +28,7 @@ module.exports = handler(async (req, res) => {
 
   const sheets = [
     { name: "Info", filter: false, cols: [{ h: "Voce", w: 26 }, { h: "Valore", w: 50 }], rows: [
-      ["App", "Techstar Account Portfolio"],
+      ["App", "Techstar Portfolio"],
       ["Esportato il", now.toISOString().replace("T", " ").slice(0, 16) + " UTC"],
       ["Da", `${s.u.n || ""} <${s.u.e || ""}>`],
       ["Clienti", A.length], ["Contratti", A.reduce((n, a) => n + legacyContracts(a).length, 0)],
