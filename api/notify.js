@@ -25,13 +25,21 @@ function page(res, code, title, html) {
   res.statusCode = code;
   res.setHeader("Content-Type", "text/html; charset=utf-8");
   res.setHeader("Cache-Control", "no-store");
-  res.setHeader("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'");
-  res.end(`<!DOCTYPE html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title>
-<style>body{margin:0;font:16px/1.5 system-ui,sans-serif;background:#F7F9FC;color:#14263D;display:grid;place-items:center;min-height:100vh;padding:16px;box-sizing:border-box}
-main{background:#fff;border-radius:14px;padding:28px;max-width:440px}fieldset{border:0;padding:0;margin:0 0 16px}legend{font-weight:600;margin-bottom:6px}
-label{display:flex;gap:8px;align-items:center;padding:4px 0}.sub{margin-left:26px}h1{font-size:22px;margin:0 0 10px}p{color:#526477}
-button{font:inherit;font-weight:600;border:0;border-radius:999px;padding:12px 20px;background:#2A47C6;color:#fff;cursor:pointer}a{color:#2A47C6}</style></head>
-<body><main><h1>${title}</h1>${html}</main></body></html>`);
+  res.setHeader("Content-Security-Policy", "default-src 'none'; img-src 'self'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
+  // Stesso stile della pagina di accesso e della pagina Consenti (logo, caratteri, colori, tema scuro).
+  res.end(`<!DOCTYPE html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title} · Techstar Portfolio</title>
+<link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" href="/techstar-mark.svg" type="image/svg+xml">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600&family=Plus+Jakarta+Sans:wght@800&display=swap" rel="stylesheet">
+<style>:root{color-scheme:light dark;--bg:light-dark(#F7F9FC,#0b1430);--ink:light-dark(#14263D,#E9F0F7);--mut:light-dark(#526477,#9FB3C8);--rule:light-dark(#DCE5EF,#22324d);--teal:light-dark(#2A47C6,#9AAEF2);--soft:light-dark(#fff,#0f1a2e)}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:20px;background:var(--bg);color:var(--ink);font:16px/1.5 "Hanken Grotesk",system-ui,sans-serif}
+main{width:min(440px,100%)}.logo{display:block;width:200px;height:auto;margin:0 0 28px}
+h1{font:800 28px/1.15 "Plus Jakarta Sans","Hanken Grotesk",system-ui,sans-serif;letter-spacing:-.03em;margin:0 0 14px;text-wrap:balance}p{color:var(--mut)}
+.card{background:var(--soft);border:1px solid var(--rule);border-radius:12px;padding:18px 20px;margin:16px 0}
+fieldset{border:0;padding:0;margin:0 0 16px}legend{font-weight:600;margin-bottom:6px;color:var(--ink)}
+label{display:flex;gap:8px;align-items:center;padding:4px 0}.sub{margin-left:26px}input{accent-color:var(--teal)}
+button{font:inherit;font-weight:600;min-height:44px;border:1px solid var(--teal);border-radius:999px;padding:0 22px;background:var(--teal);color:light-dark(#fff,#0b1430);cursor:pointer}a{color:var(--teal)}
+.ok,.err{padding:10px 12px;border-radius:8px}.ok{background:light-dark(#e6f4ec,#12301f);color:light-dark(#1e7a4a,#8fd6ac)}.err{background:light-dark(#fbe9e7,#3a1714);color:light-dark(#b3261e,#f2a59e)}</style></head>
+<body><main><img class="logo" src="/techstar-logo.svg" alt="Techstar" width="1210" height="164"><h1>${title}</h1>${html}</main></body></html>`);
 }
 const escH = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
@@ -77,8 +85,8 @@ async function fromLink(req, res, qs) {
         const { id, ...d } = sub;
         await subscribers.save(email, { ...d, prefs });
         sub.prefs = prefs;
-        note = `<p style="background:#e6f4ec;color:#1e7a4a;padding:10px 12px;border-radius:8px">Preferenze salvate.</p>`;
-      } catch (e) { note = `<p style="background:#fbe9e7;color:#b3261e;padding:10px 12px;border-radius:8px">${escH(e.message)}</p>`; }
+        note = `<p class="ok">Preferenze salvate.</p>`;
+      } catch (e) { note = `<p class="err">${escH(e.message)}</p>`; }
     }
     return page(res, 200, "Preferenze notifiche", `<p>Per <b>${escH(email)}</b>.</p>${note}${prefsForm(sub)}
 <p style="font-size:14px;margin-top:18px">Non vuoi più nessuna email? <a href="?action=unsubscribe&e=${encodeURIComponent(email)}&t=${encodeURIComponent(token)}">Annulla l'iscrizione</a></p>`);
