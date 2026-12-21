@@ -104,6 +104,11 @@ Poi **Redeploy**. Gli orari sono in `vercel.json` (`crons`): due orari UTC, 7 e 
 italiana; parte solo quello che cade alle 9 di Roma e una sola volta al giorno. Nel pannello 🔔 Notifiche ci sono
 **Anteprima** (il report che partirebbe adesso) e **Inviami una prova** (alla propria mail, per chi è entrato con Microsoft).
 
+## Link all'Experience Portal
+
+In Risorse, sotto Documenti, c'è "Experience Portal". L'indirizzo si imposta su Vercel nella variabile `PORTAL_URL`
+(poi Redeploy): non sta nel codice e lo vede solo chi ha fatto l'accesso. Senza variabile la voce non compare.
+
 ## Claude: connettore "Techstar Portfolio" (piano Team)
 
 Con il connettore, Claude su claude.ai (piano Team Techstar) legge e aggiorna il Portfolio dentro una chat:

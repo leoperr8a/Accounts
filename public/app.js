@@ -103,7 +103,10 @@ function setUser(u){
   $("sideBk").hidden=$("uMenu").hidden=!u;for(const b of document.querySelectorAll("[data-olk]"))b.hidden=!u;olkMe=u?u.email:"";$("logoutBtn").hidden=$("uName").hidden=!!u;$("uMenu").open=false;
   $("umName").textContent=u?name:"";$("umMail").textContent=u?u.email:"";
 }
-async function showApp(){
+// Experience Portal: link solo se su Vercel c'è PORTAL_URL (arriva da /api/me dopo l'accesso).
+async function loadLinks(){try{const r=await fetch("/api/me",{credentials:"same-origin"});if(!r.ok)return;const u=((await r.json()).links||{}).portal||"";
+  for(const id of ["sPortal","uPortal"]){const a=$(id);if(!a)continue;if(u){a.href=u;a.hidden=false}else{a.removeAttribute("href");a.hidden=true}}}catch{}}
+async function showApp(){loadLinks();
   $("loginView").hidden=true;$("appView").hidden=false;$("msg").textContent="";
   await load();
   if(deep){const[t,i]=deep;deep=null;openDeep(t,i)}

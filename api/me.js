@@ -7,5 +7,7 @@ const { send, handler } = require("../lib/http");
 module.exports = handler(async (req, res) => {
   const s = session(req);
   if (!s) return send(res, 401, { error: "Accesso richiesto.", sso: !!sso.config() });
-  send(res, 200, { ok: true, user: s.u ? { name: s.u.n, email: s.u.e } : null });
+  // Link a risorse esterne che non stanno nel codice (il repository è pubblico): solo a chi ha fatto l'accesso.
+  const portal = /^https:\/\/[^\s"<>]+$/.test(process.env.PORTAL_URL || "") ? process.env.PORTAL_URL : "";
+  send(res, 200, { ok: true, user: s.u ? { name: s.u.n, email: s.u.e } : null, links: { portal } });
 }, { auth: false });
